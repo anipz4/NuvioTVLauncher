@@ -387,7 +387,7 @@ private fun SearchTopResult(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 26.dp, vertical = 6.dp)
+            .padding(vertical = 6.dp)
             .then(holdKeys)
             .onFocusChanged { focused = it.isFocused }
             .musicHighlight(focused, RoundedCornerShape(16.dp), MusicPalette.surfaceRaised)
@@ -450,7 +450,7 @@ private fun SearchGroupHeader(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 26.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
