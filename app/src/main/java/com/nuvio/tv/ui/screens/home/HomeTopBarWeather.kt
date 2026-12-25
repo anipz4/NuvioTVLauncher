@@ -153,7 +153,8 @@ internal object HomeWeather {
 @Composable
 internal fun HomeTopBarWeather() {
     val context = LocalContext.current
-    LaunchedEffect(Unit) {
+    val prefRev by com.nuvio.tv.islamic.IslamicFamilyPrefs.revision.collectAsState()
+    LaunchedEffect(prefRev) {
         while (true) {
             com.nuvio.tv.core.launcher.LauncherInFront.await()
             com.nuvio.tv.islamic.MalaysiaWeatherService.refresh(context)
