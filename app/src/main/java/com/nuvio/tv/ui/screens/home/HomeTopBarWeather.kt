@@ -156,20 +156,24 @@ internal fun HomeTopBarWeather() {
     LaunchedEffect(Unit) {
         while (true) {
             com.nuvio.tv.core.launcher.LauncherInFront.await()
-            HomeWeather.refresh(context)
+            com.nuvio.tv.islamic.MalaysiaWeatherService.refresh(context)
             delay(5 * 60_000L)
         }
     }
-    val now by HomeWeather.now.collectAsState()
-    val weather = now ?: return
+    val data by com.nuvio.tv.islamic.MalaysiaWeatherService.data.collectAsState()
+    val weather = data ?: return
+    val icon = when {
+        weather.weatherCode >= 51 -> Icons.Default.Grain
+        weather.weatherCode >= 2 -> Icons.Default.Cloud
+        else -> Icons.Default.WbSunny
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box {
-            // A soft dark copy just behind the icon, the icon's version of the text shadow.
-            Icon(weather.icon, contentDescription = null, tint = Color.Black.copy(alpha = 0.85f), modifier = Modifier.size(16.dp).offset(0.dp, 1.dp))
-            Icon(weather.icon, contentDescription = null, tint = WeatherGrey, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = Color.Black.copy(alpha = 0.85f), modifier = Modifier.size(16.dp).offset(0.dp, 1.dp))
+            Icon(icon, contentDescription = null, tint = WeatherGrey, modifier = Modifier.size(16.dp))
         }
         Text(
-            text = "${weather.degrees}°",
+            text = "${Math.round(weather.tempC)}°",
             style = topBarTextStyle().copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
             color = WeatherGrey,
             maxLines = 1
@@ -184,10 +188,15 @@ private val WeatherGrey = Color(0xFFD3D6DB)
 /** The same reading in the gear panel, beside the date and in its style. Shows nothing until Home has fetched it. */
 @Composable
 internal fun HomeWeatherInline() {
-    val weather = HomeWeather.now.collectAsState().value ?: return
+    val weather = com.nuvio.tv.islamic.MalaysiaWeatherService.data.collectAsState().value ?: return
+    val icon = when {
+        weather.weatherCode >= 51 -> Icons.Default.Grain
+        weather.weatherCode >= 2 -> Icons.Default.Cloud
+        else -> Icons.Default.WbSunny
+    }
     val color = com.nuvio.tv.ui.theme.NuvioTheme.colors.TextPrimary // white like the time, apart from the grey date
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(weather.icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        Text("${weather.degrees}°", style = androidx.tv.material3.MaterialTheme.typography.titleMedium, color = color, maxLines = 1)
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text("${Math.round(weather.tempC)}°", style = androidx.tv.material3.MaterialTheme.typography.titleMedium, color = color, maxLines = 1)
     }
 }

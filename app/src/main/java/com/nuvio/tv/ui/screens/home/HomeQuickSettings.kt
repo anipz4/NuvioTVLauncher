@@ -29,7 +29,11 @@ import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material.icons.filled.Tv
@@ -137,15 +141,26 @@ internal fun HomeQuickSettingsPanel(
     // Settings app found by [pageNames] (when [namedFirst]), the standard page (TV Settings first, so Sound and
     // Display don't pop up a chooser), its page by name, and last the main Settings page, so it always leads somewhere.
     fun openSystem(action: String, pageNames: List<String> = emptyList(), namedFirst: Boolean = false) {
-        val named = { settingsPageByName(context, pageNames)?.let { start(it) } == true }
-        val standard = listOf(TV_SETTINGS_PACKAGE, null).map { pkg ->
-            { start(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).also { if (pkg != null) it.setPackage(pkg) }) }
+        val launch = {
+            val named = { settingsPageByName(context, pageNames)?.let { start(it) } == true }
+            val standard = listOf(TV_SETTINGS_PACKAGE, null).map { pkg ->
+                { start(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).also { if (pkg != null) it.setPackage(pkg) }) }
+            }
+            val main = listOf(TV_SETTINGS_PACKAGE, null).map { pkg ->
+                { start(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).also { if (pkg != null) it.setPackage(pkg) }, mainIsFine = true) }
+            }
+            val attempts = if (namedFirst) listOf(named) + standard + main else standard + listOf(named) + main
+            startFirstThatStays(attempts)
         }
-        val main = listOf(TV_SETTINGS_PACKAGE, null).map { pkg ->
-            { start(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).also { if (pkg != null) it.setPackage(pkg) }, mainIsFine = true) }
+        val guardNeeded = com.nuvio.tv.islamic.KidsTimerEngine.activeIsKids.value &&
+            com.nuvio.tv.islamic.IslamicFamilyPrefs.hasPin(context) &&
+            !com.nuvio.tv.islamic.IslamicFamilyPrefs.isSettingsBypassActive(context)
+        if (guardNeeded) {
+            onDismiss()
+            com.nuvio.tv.islamic.IslamicOverlayRequests.requestSettingsWithPin(launch)
+        } else {
+            launch()
         }
-        val attempts = if (namedFirst) listOf(named) + standard + main else standard + listOf(named) + main
-        startFirstThatStays(attempts)
     }
 
     // The clock moves on while the panel is open.
@@ -169,7 +184,7 @@ internal fun HomeQuickSettingsPanel(
                 // A thin divider and the weather in the clock's white keep it a separate item from the date.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(dateText, style = MaterialTheme.typography.titleMedium, color = NuvioTheme.colors.TextSecondary)
-                    if (HomeWeather.now.collectAsState().value != null) {
+                    if (com.nuvio.tv.islamic.MalaysiaWeatherService.data.collectAsState().value != null) {
                         Box(Modifier.width(1.dp).height(16.dp).background(NuvioTheme.colors.TextSecondary.copy(alpha = 0.35f)))
                     }
                     HomeWeatherInline()
@@ -210,6 +225,22 @@ internal fun HomeQuickSettingsPanel(
                     com.nuvio.tv.launcher.SettingsCategoryLaunch.pending.value = com.nuvio.tv.ui.screens.settings.SettingsCategory.APPEARANCE
                     onOpenNuvioSettings()
                 }
+            },
+            QuickTile(Icons.Default.Lock, "Family Admin", null) {
+                onDismiss()
+                com.nuvio.tv.islamic.IslamicOverlayRequests.request(com.nuvio.tv.islamic.IslamicOverlayRequests.Request.ADMIN)
+            },
+            QuickTile(Icons.Default.QrCode2, "QR Control", null) {
+                onDismiss()
+                com.nuvio.tv.islamic.IslamicOverlayRequests.request(com.nuvio.tv.islamic.IslamicOverlayRequests.Request.QR_CONTROL)
+            },
+            QuickTile(Icons.Default.Cloud, "Weather District", com.nuvio.tv.islamic.IslamicFamilyPrefs.getWeatherCity(context)) {
+                onDismiss()
+                com.nuvio.tv.islamic.IslamicOverlayRequests.request(com.nuvio.tv.islamic.IslamicOverlayRequests.Request.WEATHER_DISTRICT)
+            },
+            QuickTile(Icons.Default.DeleteSweep, "Ad & Bloat", null) {
+                onDismiss()
+                com.nuvio.tv.islamic.IslamicOverlayRequests.request(com.nuvio.tv.islamic.IslamicOverlayRequests.Request.BLOAT_CLEAN)
             },
             QuickTile(Icons.Default.SettingsEthernet, stringResource(R.string.quick_settings_network), null) { openSystem(Settings.ACTION_WIFI_SETTINGS) },
             QuickTile(Icons.Default.Bluetooth, stringResource(R.string.quick_settings_bluetooth), null) { openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, BLUETOOTH_PAGES) },

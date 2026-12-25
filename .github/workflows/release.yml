@@ -183,10 +183,10 @@ jobs:
             -PlivetvBuildNumber=${{ github.run_number }} \
             -PlivetvVersionName=${{ inputs.version }}
 
-      # Users on 1.1.x can only update in place if this APK is signed with the same key.
-      - name: Check the signing certificate matches 1.1.x
+      # Updates install in place only if signed with our permanent Nuvio Islamic TV keystore.
+      - name: Check the signing certificate matches our fork keystore
         env:
-          EXPECTED: 9a9d096552dcb8ee8a7e27d0632ef4888fbd6b6ec34774f9ec0cb5ccbd2138b5
+          EXPECTED: 1f53d849baa9ca8b285ebb9c564c10f0c45f770ee09c2453fb0aec1078489e5c
           ALLOW: ${{ inputs.allow_different_key }}
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -195,10 +195,9 @@ jobs:
           echo "Signing certificate SHA-256: $got"
           if [ "$got" != "$EXPECTED" ]; then
             if [ "$ALLOW" = "true" ]; then
-              echo "::warning::Signed with a different key than 1.1.x: users cannot update in place."
+              echo "::warning::Signed with a different key than our fork keystore: users cannot update in place."
             else
-              echo "This APK is not signed with the key 1.1.x used, so those users could not update in place." >&2
-              echo "Add the original key as the NUVIO_RELEASE_* secrets, or re-run with 'allow_different_key' ticked." >&2
+              echo "This APK is not signed with our fork keystore, so users could not update in place." >&2
               exit 1
             fi
           fi
@@ -233,11 +232,11 @@ jobs:
         with:
           tag_name: ${{ inputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Nuvio TV Launcher ${{ inputs.version }}
+          name: Nuvio Islamic TV ${{ inputs.version }}
           prerelease: ${{ inputs.prerelease }}
           files: |
             out/*.apk
           body: |
-            Nuvio TV Launcher ${{ inputs.version }}.
+            Nuvio Islamic TV ${{ inputs.version }}.
 
             ${{ inputs.notes }}

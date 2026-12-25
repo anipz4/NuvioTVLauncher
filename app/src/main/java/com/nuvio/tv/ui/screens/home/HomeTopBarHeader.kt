@@ -142,9 +142,13 @@ fun HomeTopBarHeader(
         }
     }
 
-    Row(
+    Column(
         modifier = modifier
             .padding(end = com.nuvio.tv.mobile.mobileHomeRowPadding(48.dp), top = 28.dp), // Phone edge
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+    Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -312,6 +316,8 @@ fun HomeTopBarHeader(
         // and only by the extra. Both sit a little tighter to Settings (drawn shifted, so nothing else moves), which
         // also keeps the weather further from the screen's edge.
         ClockWithWeather(Modifier.offset(x = -CLOCK_PULL))
+    }
+        com.nuvio.tv.islamic.ui.IslamicTopBarStrip()
     }
 }
 

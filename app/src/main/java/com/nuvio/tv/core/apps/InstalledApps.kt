@@ -397,6 +397,21 @@ class InstalledAppsRepository @Inject constructor(
 
     /** Opens the app [packageName] (also a side-menu shortcut). False when it has nothing to open. */
     fun launch(packageName: String): Boolean {
+        when (com.nuvio.tv.islamic.KidsTimerEngine.shouldBlockForegroundPackage(context, packageName)) {
+            com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.LOCKED_APP -> {
+                com.nuvio.tv.islamic.KidsTimerEngine.triggerLockOverlay()
+                return false
+            }
+            com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.SETTINGS_GUARD -> {
+                com.nuvio.tv.islamic.IslamicOverlayRequests.requestSettingsWithPin { launchUnchecked(packageName) }
+                return false
+            }
+            com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.NONE -> Unit
+        }
+        return launchUnchecked(packageName)
+    }
+
+    private fun launchUnchecked(packageName: String): Boolean {
         val intent = pm.getLeanbackLaunchIntentForPackage(packageName)
             ?: pm.getLaunchIntentForPackage(packageName)
             ?: return false

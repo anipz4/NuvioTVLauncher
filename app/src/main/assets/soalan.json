@@ -1,0 +1,152 @@
+{
+  "a": {
+    "bm": [
+      {"q": "Huruf pertama perkataan BOLA?", "o": ["B", "A", "L", "O"], "a": 0},
+      {"q": "Lawan bagi perkataan \"besar\"?", "o": ["kecil", "tinggi", "panjang", "banyak"], "a": 0},
+      {"q": "Lengkapkan nama haiwan: ku_ing", "o": ["c", "s", "k", "t"], "a": 0},
+      {"q": "Huruf pertama perkataan IKAN?", "o": ["I", "K", "A", "N"], "a": 0},
+      {"q": "Warna daun yang biasa?", "o": ["Hijau", "Merah", "Ungu", "Hitam"], "a": 0}
+    ],
+    "arab": [
+      {"q": "Huruf ب dibaca", "o": ["Ba", "Alif", "Ta", "Tha"], "a": 0},
+      {"q": "Huruf ت dibaca", "o": ["Ta", "Ba", "Nun", "Ya"], "a": 0},
+      {"q": "Huruf pertama dalam abjad Arab?", "o": ["ا", "ب", "م", "ي"], "a": 0},
+      {"q": "Huruf م dibaca", "o": ["Mim", "Nun", "Lam", "Kaf"], "a": 0},
+      {"q": "Berapa titik pada huruf ث?", "o": ["3", "1", "2", "4"], "a": 0}
+    ],
+    "sains": [
+      {"q": "Haiwan manakah boleh terbang?", "o": ["Burung", "Kucing", "Ikan", "Lembu"], "a": 0},
+      {"q": "Kita melihat menggunakan…", "o": ["Mata", "Telinga", "Hidung", "Tangan"], "a": 0},
+      {"q": "Ikan hidup di dalam…", "o": ["Air", "Pasir", "Pokok", "Awan"], "a": 0},
+      {"q": "Kita mendengar menggunakan…", "o": ["Telinga", "Mata", "Kaki", "Lidah"], "a": 0},
+      {"q": "Matahari terbit pada waktu…", "o": ["Pagi", "Malam", "Tengah malam", "Petang"], "a": 0}
+    ],
+    "pi": [
+      {"q": "Berapakah bilangan Rukun Islam?", "o": ["5", "3", "4", "6"], "a": 0},
+      {"q": "Kita membaca … sebelum makan.", "o": ["Bismillah", "Alhamdulillah", "Subhanallah", "Allahuakbar"], "a": 0},
+      {"q": "Kitab suci umat Islam ialah…", "o": ["Al-Quran", "Taurat", "Injil", "Zabur"], "a": 0},
+      {"q": "Nabi terakhir ialah…", "o": ["Nabi Muhammad SAW", "Nabi Musa AS", "Nabi Isa AS", "Nabi Nuh AS"], "a": 0},
+      {"q": "Ucapan selepas makan ialah…", "o": ["Alhamdulillah", "Bismillah", "Assalamualaikum", "Insya-Allah"], "a": 0}
+    ]
+  },
+  "b": {
+    "bm": [
+      {"q": "Lawan bagi perkataan \"tinggi\"?", "o": ["rendah", "besar", "panjang", "jauh"], "a": 0},
+      {"q": "Penjodoh bilangan untuk kereta?", "o": ["sebuah", "seekor", "sebiji", "sehelai"], "a": 0},
+      {"q": "Penjodoh bilangan untuk ikan?", "o": ["seekor", "sebuah", "sebatang", "sekeping"], "a": 0},
+      {"q": "Sinonim bagi perkataan \"cantik\"?", "o": ["indah", "hodoh", "kotor", "lama"], "a": 0},
+      {"q": "Perkataan tanya untuk bertanya tentang orang?", "o": ["Siapakah", "Bilakah", "Di manakah", "Berapakah"], "a": 0}
+    ],
+    "arab": [
+      {"q": "Maksud perkataan كِتَاب", "o": ["Buku", "Pen", "Meja", "Rumah"], "a": 0},
+      {"q": "Maksud perkataan قَلَم", "o": ["Pen", "Buku", "Pintu", "Kerusi"], "a": 0},
+      {"q": "Maksud perkataan بَاب", "o": ["Pintu", "Tingkap", "Rumah", "Beg"], "a": 0},
+      {"q": "Maksud perkataan بَيْت", "o": ["Rumah", "Sekolah", "Masjid", "Kedai"], "a": 0},
+      {"q": "Maksud perkataan أَحْمَر", "o": ["Merah", "Biru", "Hijau", "Putih"], "a": 0}
+    ],
+    "sains": [
+      {"q": "Tumbuhan perlukan apa untuk membuat makanan?", "o": ["Cahaya matahari", "Pasir", "Plastik", "Besi"], "a": 0},
+      {"q": "Organ untuk bernafas ialah…", "o": ["Paru-paru", "Jantung", "Perut", "Hati"], "a": 0},
+      {"q": "Air yang membeku menjadi…", "o": ["Ais", "Wap", "Awan", "Garam"], "a": 0},
+      {"q": "Haiwan manakah bertelur?", "o": ["Ayam", "Kucing", "Lembu", "Kambing"], "a": 0},
+      {"q": "Planet yang kita diami ialah…", "o": ["Bumi", "Marikh", "Musytari", "Zuhal"], "a": 0}
+    ],
+    "pi": [
+      {"q": "Solat fardu sehari semalam ada berapa waktu?", "o": ["5", "3", "4", "6"], "a": 0},
+      {"q": "Umat Islam berpuasa pada bulan…", "o": ["Ramadan", "Syawal", "Muharam", "Rejab"], "a": 0},
+      {"q": "Solat Subuh ada berapa rakaat?", "o": ["2", "3", "4", "1"], "a": 0},
+      {"q": "Malaikat yang menyampaikan wahyu ialah…", "o": ["Jibril", "Mikail", "Israfil", "Izrail"], "a": 0},
+      {"q": "Kiblat umat Islam ialah…", "o": ["Kaabah", "Masjid Nabawi", "Masjid al-Aqsa", "Bukit Uhud"], "a": 0}
+    ]
+  },
+  "c": {
+    "bm": [
+      {"q": "\"Bagai aur dengan tebing\" bermaksud?", "o": ["Saling tolong-menolong", "Bermusuhan", "Malas bekerja", "Sombong"], "a": 0},
+      {"q": "\"Seperti katak di bawah tempurung\" bermaksud?", "o": ["Pengetahuan yang sempit", "Sangat rajin", "Suka melompat", "Takut gelap"], "a": 0},
+      {"q": "\"Bagai kacang lupakan kulit\" bermaksud?", "o": ["Lupa jasa orang", "Suka makan kacang", "Sangat jimat", "Selalu bersyukur"], "a": 0},
+      {"q": "\"Berat sama dipikul, ringan sama dijinjing\" bermaksud?", "o": ["Bersama dalam susah dan senang", "Kuat mengangkat barang", "Suka membeli-belah", "Bekerja seorang diri"], "a": 0},
+      {"q": "Kata ganti nama diri pertama ialah…", "o": ["saya", "kamu", "dia", "mereka"], "a": 0}
+    ],
+    "arab": [
+      {"q": "Maksud perkataan مَدْرَسَة", "o": ["Sekolah", "Masjid", "Pasar", "Hospital"], "a": 0},
+      {"q": "Maksud perkataan مُعَلِّم", "o": ["Guru", "Pelajar", "Doktor", "Petani"], "a": 0},
+      {"q": "Maksud perkataan طَالِب", "o": ["Pelajar", "Guru", "Bapa", "Kawan"], "a": 0},
+      {"q": "Maksud perkataan مَاء", "o": ["Air", "Api", "Tanah", "Angin"], "a": 0},
+      {"q": "Maksud perkataan أَكَلَ", "o": ["Makan", "Minum", "Tidur", "Menulis"], "a": 0}
+    ],
+    "sains": [
+      {"q": "Planet terbesar dalam Sistem Suria?", "o": ["Musytari", "Bumi", "Marikh", "Zuhal"], "a": 0},
+      {"q": "Proses tumbuhan membuat makanan dipanggil…", "o": ["Fotosintesis", "Respirasi", "Penyejatan", "Pembiakan"], "a": 0},
+      {"q": "Bahan manakah konduktor elektrik?", "o": ["Dawai kuprum", "Kayu", "Plastik", "Getah"], "a": 0},
+      {"q": "Bulan bergerak mengelilingi…", "o": ["Bumi", "Matahari sahaja", "Marikh", "Bintang"], "a": 0},
+      {"q": "Unit untuk mengukur isi padu cecair?", "o": ["Mililiter", "Kilogram", "Sentimeter", "Celsius"], "a": 0}
+    ],
+    "pi": [
+      {"q": "Kitab suci yang diturunkan kepada Nabi Muhammad SAW?", "o": ["Al-Quran", "Taurat", "Injil", "Zabur"], "a": 0},
+      {"q": "Surah pertama dalam al-Quran ialah…", "o": ["Al-Fatihah", "Al-Baqarah", "An-Nas", "Al-Ikhlas"], "a": 0},
+      {"q": "Solat Maghrib ada berapa rakaat?", "o": ["3", "2", "4", "5"], "a": 0},
+      {"q": "Nabi yang membina Kaabah bersama anaknya Nabi Ismail AS?", "o": ["Nabi Ibrahim AS", "Nabi Musa AS", "Nabi Nuh AS", "Nabi Yusuf AS"], "a": 0},
+      {"q": "Rukun Islam yang kedua ialah…", "o": ["Mendirikan solat", "Mengucap dua kalimah syahadah", "Berpuasa", "Mengerjakan haji"], "a": 0}
+    ]
+  },
+  "d": {
+    "bm": [
+      {"q": "Dia ___ buku itu di atas meja.", "o": ["meletakkan", "letakan", "peletakan", "terletakkan"], "a": 0},
+      {"q": "Kata adjektif dalam ayat \"Rumah itu besar\"?", "o": ["besar", "rumah", "itu", "tiada"], "a": 0},
+      {"q": "Sinonim bagi perkataan \"gigih\"?", "o": ["rajin berusaha", "malas", "lambat", "takut"], "a": 0},
+      {"q": "Antonim bagi perkataan \"jujur\"?", "o": ["khianat", "amanah", "ikhlas", "setia"], "a": 0},
+      {"q": "Kata hubung dalam ayat \"Ali makan dan Abu minum\"?", "o": ["dan", "makan", "minum", "Ali"], "a": 0}
+    ],
+    "arab": [
+      {"q": "Lawan perkataan كَبِير (besar)", "o": ["صَغِير", "طَوِيل", "جَمِيل", "قَدِيم"], "a": 0},
+      {"q": "Jamak bagi طَالِب", "o": ["طُلَّاب", "طَالِبَة", "مُعَلِّمُون", "كُتُب"], "a": 0},
+      {"q": "Maksud perkataan أَنَا", "o": ["Saya", "Kamu", "Dia", "Kami"], "a": 0},
+      {"q": "Maksud perkataan هُوَ", "o": ["Dia (lelaki)", "Dia (perempuan)", "Saya", "Mereka"], "a": 0},
+      {"q": "Maksud nombor ثَلَاثَة", "o": ["Tiga", "Dua", "Lima", "Tujuh"], "a": 0}
+    ],
+    "sains": [
+      {"q": "Formula kimia bagi air?", "o": ["H₂O", "CO₂", "O₂", "NaCl"], "a": 0},
+      {"q": "Unit SI bagi jisim?", "o": ["Kilogram", "Newton", "Liter", "Meter"], "a": 0},
+      {"q": "Organel yang menjalankan respirasi sel?", "o": ["Mitokondria", "Nukleus", "Kloroplas", "Vakuol"], "a": 0},
+      {"q": "Gas yang diperlukan untuk pembakaran?", "o": ["Oksigen", "Nitrogen", "Karbon dioksida", "Helium"], "a": 0},
+      {"q": "Nilai pH larutan neutral?", "o": ["7", "1", "10", "14"], "a": 0}
+    ],
+    "pi": [
+      {"q": "Berapakah bilangan Rukun Iman?", "o": ["6", "4", "5", "7"], "a": 0},
+      {"q": "Peperangan pertama dalam sejarah Islam?", "o": ["Perang Badar", "Perang Uhud", "Perang Khandak", "Perang Tabuk"], "a": 0},
+      {"q": "Khalifah Islam yang pertama?", "o": ["Abu Bakar as-Siddiq", "Umar al-Khattab", "Uthman bin Affan", "Ali bin Abi Talib"], "a": 0},
+      {"q": "Zakat fitrah wajib ditunaikan pada bulan…", "o": ["Ramadan", "Zulhijah", "Muharam", "Safar"], "a": 0},
+      {"q": "Hukum berpuasa Ramadan bagi Muslim yang mukallaf?", "o": ["Wajib", "Sunat", "Harus", "Makruh"], "a": 0}
+    ]
+  },
+  "e": {
+    "bm": [
+      {"q": "Ayat pasif bagi \"Ali menendang bola\"?", "o": ["Bola ditendang oleh Ali", "Ali ditendang bola", "Bola menendang Ali", "Ali tendang bola"], "a": 0},
+      {"q": "Penanda wacana untuk membuat kesimpulan?", "o": ["Kesimpulannya", "Seterusnya", "Selain itu", "Contohnya"], "a": 0},
+      {"q": "Ayat aktif transitif mesti mempunyai…", "o": ["Objek", "Kata seru", "Kata tanya", "Penjodoh bilangan"], "a": 0},
+      {"q": "Imbuhan dalam perkataan \"kesihatan\"?", "o": ["Apitan ke-…-an", "Awalan ber-", "Akhiran -kan", "Sisipan -el-"], "a": 0},
+      {"q": "Manakah kata nama khas?", "o": ["Kuala Lumpur", "bandar", "sungai", "sekolah"], "a": 0}
+    ],
+    "arab": [
+      {"q": "Terjemahan: ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ", "o": ["Pelajar itu pergi ke sekolah", "Guru itu pergi ke sekolah", "Pelajar itu pulang dari sekolah", "Pelajar itu belajar di rumah"], "a": 0},
+      {"q": "Fi'il madhi (kata kerja lampau) bagi \"menulis\"?", "o": ["كَتَبَ", "يَكْتُبُ", "اُكْتُبْ", "كِتَاب"], "a": 0},
+      {"q": "Maksud يَقْرَأُ", "o": ["Dia (lelaki) sedang membaca", "Dia telah menulis", "Bacalah!", "Pembaca"], "a": 0},
+      {"q": "Jamak bagi مَسْجِد", "o": ["مَسَاجِد", "مَسْجِدَان", "سُجُود", "سَاجِد"], "a": 0},
+      {"q": "Lawan perkataan جَدِيد (baru)", "o": ["قَدِيم", "كَبِير", "جَمِيل", "سَرِيع"], "a": 0}
+    ],
+    "sains": [
+      {"q": "Unit SI bagi daya?", "o": ["Newton", "Joule", "Watt", "Pascal"], "a": 0},
+      {"q": "Unit SI bagi tenaga?", "o": ["Joule", "Newton", "Ampere", "Volt"], "a": 0},
+      {"q": "Halaju = …", "o": ["Sesaran ÷ masa", "Jisim × pecutan", "Daya ÷ luas", "Kerja ÷ masa"], "a": 0},
+      {"q": "Nombor proton bagi atom karbon?", "o": ["6", "12", "8", "14"], "a": 0},
+      {"q": "Laju cahaya dalam vakum lebih kurang…", "o": ["3 × 10⁸ m/s", "3 × 10⁵ m/s", "340 m/s", "9.8 m/s"], "a": 0}
+    ],
+    "pi": [
+      {"q": "Hukum solat Jumaat bagi lelaki Muslim yang mukallaf?", "o": ["Fardu ain", "Fardu kifayah", "Sunat", "Harus"], "a": 0},
+      {"q": "Sumber hukum Islam yang pertama?", "o": ["Al-Quran", "Hadis", "Ijmak", "Qiyas"], "a": 0},
+      {"q": "Ijmak bermaksud…", "o": ["Kesepakatan ulama mujtahid", "Pendapat seorang ulama", "Adat setempat", "Undang-undang negara"], "a": 0},
+      {"q": "Haji wajib ke atas Muslim yang…", "o": ["Berkemampuan", "Tinggal di Mekah sahaja", "Berumur 60 tahun", "Mempunyai anak"], "a": 0},
+      {"q": "Lafaz \"Subhanallah\" dipanggil…", "o": ["Tasbih", "Tahmid", "Takbir", "Tahlil"], "a": 0}
+    ]
+  }
+}

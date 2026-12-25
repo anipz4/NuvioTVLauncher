@@ -7,6 +7,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <queries>
         <intent>
             <action android:name="android.settings.HOME_SETTINGS" />
@@ -24,6 +26,17 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- China-market MIUI TV settings + safe ad/bloatware packages for BloatCleanDialog. -->
+        <package android:name="com.xiaomi.mitv.settings" />
+        <package android:name="com.google.android.tvrecommendations" />
+        <package android:name="com.google.android.leanbacklauncher.recommendations" />
+        <package android:name="com.google.android.apps.tv.dreamx" />
+        <package android:name="com.google.android.backdrop" />
+        <package android:name="com.google.android.videos" />
+        <package android:name="com.google.android.play.games" />
+        <package android:name="com.google.android.music" />
+        <package android:name="com.google.android.youtube.tvmusic" />
+        <package android:name="com.google.android.feedback" />
         <!-- Icon Pack and Theme discovery on Android 11+ -->
         <intent>
             <action android:name="org.adw.launcher.THEMES" />

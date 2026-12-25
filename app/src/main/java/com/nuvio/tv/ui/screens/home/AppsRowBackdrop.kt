@@ -122,6 +122,7 @@ private fun AppsRowBackdropLayer(coverHero: Boolean) {
     // Custom with no picture chosen yet shows the glow.
     val wallpaperName = savedWallpaper?.takeIf { mode == com.nuvio.tv.core.apps.AppsBackdropMode.CUSTOM }
     val active by AppsRowFocus.active.collectAsState()
+    if (com.nuvio.tv.islamic.ui.IslamicAppsRowWallpaperBackdrop(active)) return
     // The fade is read only while drawing (graphicsLayer), so it doesn't recompose anything.
     val alpha = animateFloatAsState(
         targetValue = if (active) 1f else 0f,

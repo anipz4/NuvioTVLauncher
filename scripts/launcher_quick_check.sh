@@ -18,3 +18,4 @@ if [ -z "${NUVIO_RELEASE_STORE_FILE:-}" ]; then
 fi
 chmod +x gradlew
 ./gradlew :app:compileFullDebugKotlin --console=plain
+./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.islamic.*" --console=plain

@@ -58,8 +58,14 @@ class LauncherAccessibilityService : AccessibilityService() {
             operational.value = true
             LauncherSetup.noteOverrideWasOn(this)
             openAfterBoot()
-            // With this launcher as the Home app (and no mapped button needing it) this service only costs frame time.
-            HomeOverridePolicy.switchOffIfUnneeded(this)
+            com.nuvio.tv.islamic.KidsTimerEngine.attach(this)
+            com.nuvio.tv.islamic.KidsTimerEngine.setExternalExpiryCallback {
+                forceReturnToKidsLock()
+            }
+            // Keep service active whenever any Nuvio profile is configured as a Kids profile.
+            if (!com.nuvio.tv.islamic.IslamicFamilyPrefs.hasAnyKidsProfile(this)) {
+                HomeOverridePolicy.switchOffIfUnneeded(this)
+            }
             // The user was sent to Settings to turn this on: bring the setup back in front of them.
             if (LauncherSetup.consumeAwaitingSettings(this)) LauncherSetup.bringToFront(this)
         } catch (e: Exception) {
@@ -179,6 +185,24 @@ class LauncherAccessibilityService : AccessibilityService() {
             delivery.onOtherApplicationWindow()
             return
         }
+        when (com.nuvio.tv.islamic.KidsTimerEngine.shouldBlockForegroundPackage(this, pkg)) {
+            com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.SETTINGS_GUARD -> {
+                runCatching {
+                    startActivity(
+                        Intent(this, MainActivity::class.java).apply {
+                            putExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_PARENT_PIN_FOR_SETTINGS, true)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        }
+                    )
+                }
+                return
+            }
+            com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.LOCKED_APP -> {
+                forceReturnToKidsLock()
+                return
+            }
+            com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.NONE -> Unit
+        }
         // Runs for every window change in every app, on the main thread. When Nuvio is the native
         // HOME (the normal case) nothing below applies, so do one cheap resolver check and stop
         // before the full capability scan (several PackageManager/RoleManager binder calls).
@@ -250,12 +274,25 @@ class LauncherAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        com.nuvio.tv.islamic.KidsTimerEngine.setExternalExpiryCallback(null)
         cancelHomeRecheck()
         operational.value = false
         if (activeServiceRef?.get() === this) {
             activeServiceRef = null
         }
         super.onDestroy()
+    }
+
+    private fun forceReturnToKidsLock() {
+        runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java).apply {
+                    putExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK, true)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+            )
+        }.onFailure { Log.e(TAG, "Failed to return to Kids lock screen", it) }
     }
 
     /** When the service last started the launcher, to spot a loop (see [launchHome]). */

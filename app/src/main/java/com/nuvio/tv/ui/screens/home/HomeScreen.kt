@@ -337,6 +337,7 @@ fun HomeScreen(
     ) {
         // The focused Apps-row app's artwork as the background (behind the rows).
         AppsRowBackdrop()
+        com.nuvio.tv.islamic.ui.IslamicRainOverlay(enabled = !showHomeLoader)
         when {
             !uiState.layoutPreferencesReady -> {
                 Unit
@@ -529,6 +530,7 @@ fun HomeScreen(
         }
 
         // Top-right buttons (Downloads now lives in Library, as in Nuvio One).
+        com.nuvio.tv.islamic.ui.IslamicDailyQuranOverlay(active = AppsRowFocus.active.collectAsState().value)
         LauncherHomeOverlays(scrollToTopTrigger, showHomeLoader, onNavigateToSettings, onOpenMusic, onOpenLibrary)
     }
 

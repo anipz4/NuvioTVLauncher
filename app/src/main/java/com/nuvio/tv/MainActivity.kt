@@ -443,6 +443,51 @@ open class MainActivity : ComponentActivity() {
 
     /** True until the first onResume after onCreate completes. */
     private var isFirstResumeAfterCreate = false
+    private var islamicWebServer: com.nuvio.tv.islamic.IslamicWebServer? = null
+    private var islamicQrDialogOpen = false
+
+    private fun handleIslamicIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK, false)) {
+            intent.removeExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK)
+            com.nuvio.tv.islamic.KidsTimerEngine.triggerLockOverlay()
+        }
+        if (intent.getBooleanExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_PARENT_PIN_FOR_SETTINGS, false)) {
+            intent.removeExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_PARENT_PIN_FOR_SETTINGS)
+            com.nuvio.tv.islamic.IslamicOverlayRequests.request(
+                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.PIN_FOR_SETTINGS
+            )
+        }
+    }
+
+    private fun startIslamicWebServerIfConfigured() {
+        if (islamicQrDialogOpen) return
+        val shouldRun = com.nuvio.tv.islamic.IslamicFamilyPrefs.hasPin(this) ||
+            com.nuvio.tv.islamic.IslamicFamilyPrefs.getPhones(this).isNotEmpty()
+        if (!shouldRun) return
+        if (islamicWebServer?.isRunning() == true) return
+        val server = com.nuvio.tv.islamic.IslamicWebServer(this, "").apply {
+            listener = object : com.nuvio.tv.islamic.IslamicWebServer.Listener {
+                override fun onWallpapersChanged() {
+                    com.nuvio.tv.islamic.IslamicWallpaperStore.refresh(this@MainActivity)
+                }
+                override fun onSleepRequested() {
+                    com.nuvio.tv.islamic.ui.AutoSleepController.enterSleep()
+                }
+                override fun onStateChanged() {
+                    com.nuvio.tv.islamic.KidsTimerEngine.syncFromPrefs(this@MainActivity)
+                }
+            }
+        }
+        if (server.start()) {
+            islamicWebServer = server
+        }
+    }
+
+    private fun stopIslamicWebServer() {
+        islamicWebServer?.stop()
+        islamicWebServer = null
+    }
 
     @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
     override fun attachBaseContext(newBase: Context) {
@@ -533,6 +578,8 @@ open class MainActivity : ComponentActivity() {
         captureDeepLinkIntent(intent)
 
         launcher.onCreate(savedInstanceState, intent)
+        com.nuvio.tv.islamic.KidsTimerEngine.attach(this)
+        handleIslamicIntent(intent)
 
         com.nuvio.tv.core.launcher.setLauncherContent(this) { // No accessibility tree while nothing reads it
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
@@ -577,6 +624,9 @@ open class MainActivity : ComponentActivity() {
             }
 
             val activeProfileId by profileManager.activeProfileId.collectAsState()
+            LaunchedEffect(activeProfileId) {
+                com.nuvio.tv.islamic.KidsTimerEngine.setActiveProfile(this@MainActivity, activeProfileId)
+            }
             val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsState()
             val startupLoadingState = remember(activeProfileId, startupSession) { StartupLoadingState() }
             val profiles by profileManager.profiles.collectAsState()
@@ -600,10 +650,13 @@ open class MainActivity : ComponentActivity() {
             val activeProfileHasPin = remember(activeProfileId, profilePinStates) {
                 profilePinStates[activeProfileId] == true
             }
+            val activeProfileIsIslamicLocked = remember(activeProfileId, hasSelectedProfileThisSession) {
+                com.nuvio.tv.islamic.KidsTimerEngine.isProfileLocked(context, activeProfileId)
+            }
 
             var profileSwitchedManually by remember { mutableStateOf(false) }
             val shouldAutoSelectProfile = rememberLastProfileEnabled &&
-                hasEverSelectedProfile && !activeProfileHasPin &&
+                hasEverSelectedProfile && !activeProfileHasPin && !activeProfileIsIslamicLocked &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
             if (shouldAutoSelectProfile && !splashTriggered) {
                 splashTriggered = true
@@ -949,7 +1002,7 @@ open class MainActivity : ComponentActivity() {
                     } else {
 
                     val shouldShowProfileSelection =
-                        !hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin)
+                        !hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin || activeProfileIsIslamicLocked)
 
                     if (shouldShowProfileSelection) {
                         startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
@@ -1518,12 +1571,12 @@ open class MainActivity : ComponentActivity() {
                         }
 
                         LauncherProfileSwitchEffect(launcher) {
-                            if (profiles.size > 1 || activeProfileHasPin) handleSwitchProfile()
+                            if (profiles.size > 1 || activeProfileHasPin || activeProfileIsIslamicLocked) handleSwitchProfile()
                         }
-                        androidx.compose.runtime.SideEffect { com.nuvio.tv.mobile.MobileMode.switchProfile = if (profiles.size > 1 || activeProfileHasPin) handleSwitchProfile else null } // Settings "Switch profile" on a phone
+                        androidx.compose.runtime.SideEffect { com.nuvio.tv.mobile.MobileMode.switchProfile = if (profiles.size > 1 || activeProfileHasPin || activeProfileIsIslamicLocked) handleSwitchProfile else null } // Settings "Switch profile" on a phone
                         val screensaverShowing by ambientIdleController.isShowing.collectAsState()
                         com.nuvio.tv.ui.screens.profile.ProfileIdleReturn(
-                            enabled = (profiles.size > 1 || activeProfileHasPin) && !com.nuvio.tv.mobile.rememberIsMobileView(), // No idle return on a phone
+                            enabled = (profiles.size > 1 || activeProfileHasPin || activeProfileIsIslamicLocked) && !com.nuvio.tv.mobile.rememberIsMobileView(), // No idle return on a phone
                             screensaverShowing = screensaverShowing,
                             onIdle = handleSwitchProfile
                         )
@@ -1649,6 +1702,159 @@ open class MainActivity : ComponentActivity() {
                                 musicActive = musicActive,
                                 onShown = { trailerPlayerPool.stop() }
                             )
+
+                            val kidLocked by com.nuvio.tv.islamic.KidsTimerEngine.isLocked.collectAsState()
+                            val showKidLockOverlay by com.nuvio.tv.islamic.KidsTimerEngine.showLockOverlay.collectAsState()
+                            val islamicOverlay by com.nuvio.tv.islamic.IslamicOverlayRequests.pending.collectAsState()
+
+                            val popPlaybackForKidsLock = {
+                                com.nuvio.tv.music.MusicPlayer.pause()
+                                trailerPlayerPool.stop()
+                                if (navController.currentDestination?.route != Screen.Home.route) {
+                                    navController.popBackStack(Screen.Home.route, inclusive = false)
+                                }
+                            }
+
+                            androidx.compose.runtime.DisposableEffect(navController) {
+                                com.nuvio.tv.islamic.KidsTimerEngine.setInternalExpiryCallback {
+                                    runOnUiThread { popPlaybackForKidsLock() }
+                                }
+                                onDispose {
+                                    com.nuvio.tv.islamic.KidsTimerEngine.setInternalExpiryCallback(null)
+                                }
+                            }
+
+                            LaunchedEffect(kidLocked, currentRoute) {
+                                if (kidLocked && (
+                                        currentRoute?.startsWith("player/") == true ||
+                                            currentRoute == Screen.LiveTvPlayer.route ||
+                                            currentRoute == Screen.LiveTvMultiview.route ||
+                                            currentRoute == Screen.SportsMultiview.route ||
+                                            currentRoute == Screen.Music.route ||
+                                            currentRoute == Screen.YouTube.route
+                                        )
+                                ) {
+                                    popPlaybackForKidsLock()
+                                }
+                            }
+
+                            var showQuizFromLock by remember { mutableStateOf(false) }
+                            var showPinFromLock by remember { mutableStateOf(false) }
+
+                            if (showKidLockOverlay && activeProfile != null) {
+                                com.nuvio.tv.islamic.ui.KidsLockOverlay(
+                                    childName = activeProfile.name,
+                                    onStartQuiz = { showQuizFromLock = true },
+                                    onParentPin = { showPinFromLock = true },
+                                    onSwitchProfile = {
+                                        showQuizFromLock = false
+                                        showPinFromLock = false
+                                        handleSwitchProfile()
+                                    }
+                                )
+                                if (showQuizFromLock) {
+                                    com.nuvio.tv.islamic.ui.KidsQuizDialog(
+                                        profileId = activeProfile.id,
+                                        childName = activeProfile.name,
+                                        age = com.nuvio.tv.islamic.IslamicFamilyPrefs.getKidConfig(context, activeProfile.id)?.age ?: 8,
+                                        onPassed = { showQuizFromLock = false },
+                                        onParentPin = {
+                                            showQuizFromLock = false
+                                            showPinFromLock = true
+                                        },
+                                        onDismiss = { showQuizFromLock = false }
+                                    )
+                                }
+                                if (showPinFromLock) {
+                                    com.nuvio.tv.islamic.ui.ParentPinDialog(
+                                        mode = com.nuvio.tv.islamic.ui.PinDialogMode.VERIFY,
+                                        title = "Parent PIN to Unlock ${activeProfile.name}",
+                                        onSuccess = {
+                                            com.nuvio.tv.islamic.IslamicFamilyPrefs.grantMinutesToKid(
+                                                context,
+                                                activeProfile.id,
+                                                com.nuvio.tv.islamic.IslamicFamilyPrefs.getRewardMinutes(context)
+                                            )
+                                            com.nuvio.tv.islamic.KidsTimerEngine.syncFromPrefs(context)
+                                            showPinFromLock = false
+                                        },
+                                        onDismiss = { showPinFromLock = false }
+                                    )
+                                }
+                            }
+
+                            when (islamicOverlay) {
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.ADMIN -> {
+                                    com.nuvio.tv.islamic.ui.FamilyAdminDialog(
+                                        profiles = profiles,
+                                        onDismiss = {
+                                            com.nuvio.tv.islamic.IslamicOverlayRequests.consume()
+                                            startIslamicWebServerIfConfigured()
+                                        }
+                                    )
+                                }
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.QR_CONTROL -> {
+                                    com.nuvio.tv.islamic.ui.QrControlDialog(
+                                        onStopBackgroundServer = {
+                                            islamicQrDialogOpen = true
+                                            stopIslamicWebServer()
+                                        },
+                                        onRestartBackgroundServer = {
+                                            islamicQrDialogOpen = false
+                                            startIslamicWebServerIfConfigured()
+                                        },
+                                        onSleepNow = { com.nuvio.tv.islamic.ui.AutoSleepController.enterSleep() },
+                                        onDismiss = { com.nuvio.tv.islamic.IslamicOverlayRequests.consume() }
+                                    )
+                                }
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.WEATHER_DISTRICT -> {
+                                    com.nuvio.tv.islamic.ui.WeatherDistrictDialog(
+                                        onDismiss = { com.nuvio.tv.islamic.IslamicOverlayRequests.consume() }
+                                    )
+                                }
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.BLOAT_CLEAN -> {
+                                    com.nuvio.tv.islamic.ui.BloatCleanDialog(
+                                        onDismiss = { com.nuvio.tv.islamic.IslamicOverlayRequests.consume() }
+                                    )
+                                }
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.PIN_FOR_SETTINGS -> {
+                                    com.nuvio.tv.islamic.ui.ParentPinDialog(
+                                        mode = com.nuvio.tv.islamic.ui.PinDialogMode.VERIFY,
+                                        title = "Parent PIN for System Settings",
+                                        onSuccess = {
+                                            com.nuvio.tv.islamic.IslamicFamilyPrefs.grantSettingsBypass(context)
+                                            val action = com.nuvio.tv.islamic.IslamicOverlayRequests.pendingSettingsAction
+                                            com.nuvio.tv.islamic.IslamicOverlayRequests.pendingSettingsAction = null
+                                            com.nuvio.tv.islamic.IslamicOverlayRequests.consume()
+                                            if (action != null) {
+                                                action()
+                                            } else {
+                                                Toast.makeText(context, "Settings unlocked for 3 minutes.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onDismiss = {
+                                            com.nuvio.tv.islamic.IslamicOverlayRequests.pendingSettingsAction = null
+                                            com.nuvio.tv.islamic.IslamicOverlayRequests.consume()
+                                        }
+                                    )
+                                }
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.AUTO_SLEEP_NOW -> {
+                                    LaunchedEffect(Unit) {
+                                        com.nuvio.tv.islamic.IslamicOverlayRequests.consume()
+                                        com.nuvio.tv.islamic.ui.AutoSleepController.enterSleep()
+                                    }
+                                }
+                                com.nuvio.tv.islamic.IslamicOverlayRequests.Request.NONE -> Unit
+                            }
+
+                            com.nuvio.tv.islamic.ui.AutoSleepHost(
+                                allowed = currentRoute == Screen.Home.route &&
+                                    liveTvPlaying == null &&
+                                    !isTrailerPlaying &&
+                                    !musicActive &&
+                                    !showKidLockOverlay &&
+                                    islamicOverlay == com.nuvio.tv.islamic.IslamicOverlayRequests.Request.NONE
+                            )
                         }
                     }
                 } 
@@ -1717,6 +1923,8 @@ open class MainActivity : ComponentActivity() {
         super.onResume()
         ambientIdleController.dismiss()
         launcher.onResume()
+        com.nuvio.tv.islamic.KidsTimerEngine.syncFromPrefs(this)
+        startIslamicWebServerIfConfigured()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = true
         memberAccessRepository.refreshIfStale()
         lifecycleScope.launch {
@@ -1740,6 +1948,7 @@ open class MainActivity : ComponentActivity() {
         captureDeepLinkIntent(intent)
         captureLaunchIntent(intent)
         launcher.onNewIntent(intent)
+        handleIslamicIntent(intent)
     }
 
     private fun captureDeepLinkIntent(intent: Intent?) {
@@ -1769,6 +1978,8 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        com.nuvio.tv.islamic.KidsTimerEngine.persistCurrentRemaining()
+        stopIslamicWebServer()
         launcher.onPause()
         super.onPause()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = false
@@ -1782,6 +1993,7 @@ open class MainActivity : ComponentActivity() {
     // held Back key don't cascade through Compose BackHandlers (e.g. opening the sidebar
     // and then immediately exiting the app).
     val longPressBackHeld = mutableStateOf(false)
+    private var swallowSleepWakeKeyCode: Int? = null
 
     private val ambientIdleController = AmbientIdleController()
 
@@ -1792,6 +2004,33 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            com.nuvio.tv.islamic.ui.AutoSleepController.touch()
+        }
+        if (swallowSleepWakeKeyCode == event.keyCode && event.action == KeyEvent.ACTION_UP) {
+            swallowSleepWakeKeyCode = null
+            return true
+        }
+        if (com.nuvio.tv.islamic.ui.AutoSleepController.sleeping.value) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                swallowSleepWakeKeyCode = event.keyCode
+                com.nuvio.tv.islamic.ui.AutoSleepController.wakeFromSleep()
+            }
+            return true
+        }
+        if (com.nuvio.tv.islamic.ui.AutoSleepController.promptShowing.value &&
+            event.action == KeyEvent.ACTION_DOWN &&
+            event.keyCode !in setOf(
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER
+            )
+        ) {
+            com.nuvio.tv.islamic.ui.AutoSleepController.dismissPrompt()
+            return true
+        }
         if (launcher.onDispatchKeyEvent(event)) return true
         // Remember when the remote was last used (the home screen's Live TV row
         // only claims the first highlight while nobody has pressed anything yet).
@@ -1849,6 +2088,8 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        com.nuvio.tv.islamic.KidsTimerEngine.persistCurrentRemaining()
+        stopIslamicWebServer()
         launcher.onDestroy()
         super.onDestroy()
         PluginRuntimeHooks.onActivityDestroy()
