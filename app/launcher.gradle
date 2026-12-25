@@ -165,16 +165,3 @@ if (devAbi) {
     rootProject.findProject(":vpn-android")?.tasks?.matching { it.name == goTask }?.configureEach { enabled = false }
     tasks.matching { it.name == "buildRecordingComskip${otherAbi.replace("-", "_")}" }.configureEach { enabled = false }
 }
-
-// Run our fork's Islamic unit tests cleanly without tripping on stale upstream unit tests.
-if ((project.findProperty("islamicTestsOnly") as String)?.toBoolean() == true) {
-    def staleUpstreamTests = [
-        "**/LiveTvMenuProfilePreferencesTest.kt",
-        "**/HomeLibraryPremieresStartupTest.kt",
-        "**/SettingsCatalogTest.kt"
-    ]
-    android.sourceSets.getByName("test").kotlin.exclude(staleUpstreamTests)
-    tasks.withType(org.gradle.api.tasks.SourceTask).matching { it.name.endsWith("UnitTestKotlin") }.configureEach {
-        exclude(staleUpstreamTests)
-    }
-}
