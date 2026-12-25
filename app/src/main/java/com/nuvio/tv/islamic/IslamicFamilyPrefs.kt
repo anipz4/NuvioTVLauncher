@@ -283,10 +283,10 @@ object IslamicFamilyPrefs {
         prefs(ctx).getString("weather_city", "Putrajaya") ?: "Putrajaya"
 
     fun getWeatherLat(ctx: Context): Double =
-        Double.longBitsToDouble(prefs(ctx).getLong("weather_lat", java.lang.Double.doubleToRawLongBits(2.9264)))
+        java.lang.Double.longBitsToDouble(prefs(ctx).getLong("weather_lat", java.lang.Double.doubleToRawLongBits(2.9264)))
 
     fun getWeatherLon(ctx: Context): Double =
-        Double.longBitsToDouble(prefs(ctx).getLong("weather_lon", java.lang.Double.doubleToRawLongBits(101.6964)))
+        java.lang.Double.longBitsToDouble(prefs(ctx).getLong("weather_lon", java.lang.Double.doubleToRawLongBits(101.6964)))
 
     fun setWeatherLocation(ctx: Context, city: String, lat: Double, lon: Double) {
         prefs(ctx).edit()

@@ -21,7 +21,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import com.nuvio.tv.islamic.ui.IslamicDailyQuranOverlay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -530,7 +532,7 @@ fun HomeScreen(
         }
 
         // Top-right buttons (Downloads now lives in Library, as in Nuvio One).
-        com.nuvio.tv.islamic.ui.IslamicDailyQuranOverlay(active = AppsRowFocus.active.collectAsState().value)
+        IslamicDailyQuranOverlay(active = AppsRowFocus.active.collectAsState().value)
         LauncherHomeOverlays(scrollToTopTrigger, showHomeLoader, onNavigateToSettings, onOpenMusic, onOpenLibrary)
     }
 

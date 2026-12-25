@@ -232,7 +232,7 @@ class IslamicWebServer(
             sendJson(out, 400, """{"ok":false,"error":"Only JPG or PNG images are supported"}""")
             return
         }
-        val ext = if (isPng) ".png" : ".jpg"
+        val ext = if (isPng) ".png" else ".jpg"
         val dir = IslamicWallpaperStore.dir(appCtx)
         val name = "custom_${System.currentTimeMillis()}$ext"
         val dst = File(dir, name)
