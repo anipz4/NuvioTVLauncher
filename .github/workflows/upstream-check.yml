@@ -1,0 +1,106 @@
+name: Weekly upstream check
+
+# Checks Br0ck25/NuvioTVLauncher (dev + releases) against this fork (dev) every Sunday at 09:00 MYT (01:00 UTC).
+# Opens or updates an "upstream-update" issue only when upstream has new commits.
+on:
+  schedule:
+    - cron: '0 1 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    if: github.repository != 'Br0ck25/NuvioTVLauncher'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare fork dev against Br0ck25/NuvioTVLauncher dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORK: ${{ github.repository }}
+          UPSTREAM: Br0ck25/NuvioTVLauncher
+        run: |
+          set -euo pipefail
+
+          compare_json=$(gh api "repos/${FORK}/compare/dev...Br0ck25:dev")
+          ahead_by=$(printf '%s' "$compare_json" | jq -r '.ahead_by')
+          compare_url=$(printf '%s' "$compare_json" | jq -r '.html_url')
+          latest_upstream_sha=$(printf '%s' "$compare_json" | jq -r '.commits[-1].sha // ""')
+
+          upstream_rel_json=$(gh api "repos/${UPSTREAM}/releases/latest" 2>/dev/null || echo '{}')
+          upstream_tag=$(printf '%s' "$upstream_rel_json" | jq -r '.tag_name // "none"')
+          upstream_date=$(printf '%s' "$upstream_rel_json" | jq -r '.published_at // ""')
+          upstream_url=$(printf '%s' "$upstream_rel_json" | jq -r '.html_url // ""')
+
+          fork_rel_json=$(gh api "repos/${FORK}/releases/latest" 2>/dev/null || echo '{}')
+          fork_tag=$(printf '%s' "$fork_rel_json" | jq -r '.tag_name // "none"')
+          fork_url=$(printf '%s' "$fork_rel_json" | jq -r '.html_url // ""')
+
+          recent_upstream_releases=$(gh api "repos/${UPSTREAM}/releases?per_page=3" --jq '.[] | "- [\(.tag_name)](\(.html_url)) (\(if .prerelease then "pre-release" else "stable" end), \(.published_at[0:10]))"' 2>/dev/null || echo "- None")
+
+          commits_md=$(printf '%s' "$compare_json" | jq -r '
+            .commits | reverse | .[0:15] |
+            map("- `\(.sha[0:7])` (\(.commit.committer.date[0:10])) \(.commit.message | split("\n")[0])") |
+            join("\n")
+          ')
+
+          {
+            echo "## Weekly Upstream Check"
+            echo ""
+            echo "- Upstream (\`${UPSTREAM}\` \`dev\`): **${ahead_by}** new commit(s) ahead of \`${FORK}\` \`dev\`."
+            echo "- Latest upstream stable release: [${upstream_tag}](${upstream_url}) (${upstream_date:0:10})"
+            echo "- Latest fork release: [${fork_tag}](${fork_url})"
+            echo "- Compare: ${compare_url}"
+            if [ "$ahead_by" -gt 0 ]; then
+              echo ""
+              echo "### New upstream commits (up to 15 newest)"
+              echo "${commits_md}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          existing_issue=$(gh issue list -R "${FORK}" --label upstream-update --state open --json number --jq '.[0].number // ""')
+
+          if [ "$ahead_by" -eq 0 ]; then
+            echo "Fork dev is up to date with ${UPSTREAM} dev (latest upstream release: ${upstream_tag})."
+            if [ -n "$existing_issue" ]; then
+              gh issue close "$existing_issue" -R "${FORK}" --comment "Closed automatically: \`${FORK}\` \`dev\` is now up to date with \`${UPSTREAM}\` \`dev\` (upstream release \`${upstream_tag}\`)."
+            fi
+            exit 0
+          fi
+
+          gh label create upstream-update --color 0E8A16 --description "Upstream ${UPSTREAM} updates available" --force -R "${FORK}" >/dev/null
+
+          issue_title="Upstream update: ${UPSTREAM} (${ahead_by} new commits, latest ${upstream_tag})"
+          body_file=$(mktemp)
+          cat > "$body_file" <<EOF
+          <!-- upstream-sha:${latest_upstream_sha} -->
+          \`${UPSTREAM}\` (\`dev\`) is **${ahead_by}** commit(s) ahead of \`${FORK}\` (\`dev\`).
+
+          - **Latest upstream stable release:** [${upstream_tag}](${upstream_url}) (${upstream_date:0:10})
+          - **Your latest fork release:** [${fork_tag}](${fork_url})
+          - **Full diff:** ${compare_url}
+
+          ### Recent upstream releases
+          ${recent_upstream_releases}
+
+          ### New upstream commits (up to 15 newest)
+          ${commits_md}
+
+          ### How to apply
+          1. Merge \`${UPSTREAM}\` \`dev\` into \`${FORK}\` \`dev\` (or ask Antigravity to merge it).
+          2. Run \`Launcher: quick check\` to verify compile and unit tests.
+          3. Run the \`Release\` workflow with the next version number and update on your TV via \`Settings > About > Check for updates\`.
+          EOF
+
+          if [ -z "$existing_issue" ]; then
+            gh issue create -R "${FORK}" --title "$issue_title" --label upstream-update --body-file "$body_file"
+          else
+            prev_body=$(gh issue view "$existing_issue" -R "${FORK}" --json body --jq '.body // ""')
+            gh issue edit "$existing_issue" -R "${FORK}" --title "$issue_title" --body-file "$body_file"
+            if ! printf '%s' "$prev_body" | grep -Fq "<!-- upstream-sha:${latest_upstream_sha} -->"; then
+              gh issue comment "$existing_issue" -R "${FORK}" --body "New upstream commits detected (\`${latest_upstream_sha:0:7}\`, total **${ahead_by}** ahead, latest upstream release \`${upstream_tag}\`)."
+            fi
+          fi
