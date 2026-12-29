@@ -1,5 +1,6 @@
 package com.nuvio.tv.islamic
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +34,53 @@ class IslamicQuestionBankTest {
                 assertTrue("Answer index out of range in band $band", q.answerIndex in 0..3)
                 assertTrue("Blank option in band $band", q.options.all { it.isNotBlank() })
             }
+        }
+    }
+
+    @Test
+    fun bandAHasAtLeastFiftyUniqueQuestionsPerStaticSubject() {
+        val root = JSONObject(loadSoalanJson())
+        val bandA = root.getJSONObject("a")
+        for (subj in listOf("bm", "arab", "sains", "pi")) {
+            val arr = bandA.getJSONArray(subj)
+            assertTrue("Expected >= 50 questions in band a/$subj, got ${arr.length()}", arr.length() >= 50)
+        }
+    }
+
+    @Test
+    fun allStaticQuestionsAreUniqueWithFourDistinctOptions() {
+        val root = JSONObject(loadSoalanJson())
+        for (band in listOf("a", "b", "c", "d", "e")) {
+            val bandObj = root.getJSONObject(band)
+            for (subj in listOf("bm", "arab", "sains", "pi")) {
+                val arr = bandObj.getJSONArray(subj)
+                val seen = HashSet<String>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val q = o.getString("q").trim()
+                    assertTrue("Blank question at $band/$subj[$i]", q.isNotEmpty())
+                    assertTrue("Duplicate question at $band/$subj: $q", seen.add(q.lowercase()))
+                    val opts = o.getJSONArray("o")
+                    assertEquals("Expected 4 options at $band/$subj[$i]", 4, opts.length())
+                    val optList = (0 until 4).map { opts.getString(it).trim() }
+                    assertTrue("Blank option at $band/$subj[$i]", optList.all { it.isNotEmpty() })
+                    assertEquals("Duplicate option at $band/$subj[$i]: $q", 4, optList.toSet().size)
+                    assertTrue("Invalid answer index at $band/$subj[$i]", o.getInt("a") in 0..3)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun bandAMathGeneratesHundredValidQuestions() {
+        val bank = IslamicQuestionBank(loadSoalanJson(), "a", Random(7))
+        val quiz = bank.buildQuiz(500).filter { it.subject == "math" }
+        assertEquals(100, quiz.size)
+        quiz.forEach { q ->
+            assertTrue("Blank math question", q.text.isNotBlank())
+            assertEquals(4, q.options.size)
+            assertEquals("Math options must be distinct: ${q.text} -> ${q.options}", 4, q.options.toSet().size)
+            assertTrue(q.answerIndex in 0..3)
         }
     }
 

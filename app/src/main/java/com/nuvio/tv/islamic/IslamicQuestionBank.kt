@@ -74,13 +74,39 @@ class IslamicQuestionBank(rawJson: String, band: String, private val rng: Random
     }
 
     private fun generateMath(): Question = when (effectiveBand) {
-        "a" -> {
-            val a = 1 + rng.nextInt(9)
-            val b = 1 + rng.nextInt(9)
-            if (rng.nextBoolean()) {
+        "a" -> when (rng.nextInt(4)) {
+            0 -> {
+                val a = 1 + rng.nextInt(9)
+                val b = 1 + rng.nextInt(9)
                 numeric("$a + $b = ?", a + b)
-            } else {
+            }
+            1 -> {
+                val a = 1 + rng.nextInt(10)
+                val b = 1 + rng.nextInt(10)
                 numeric("${maxOf(a, b)} - ${minOf(a, b)} = ?", maxOf(a, b) - minOf(a, b))
+            }
+            2 -> if (rng.nextBoolean()) {
+                val n = 1 + rng.nextInt(19)
+                numeric("Nombor selepas $n ialah?", n + 1)
+            } else {
+                val n = 2 + rng.nextInt(19)
+                numeric("Nombor sebelum $n ialah?", n - 1)
+            }
+            else -> {
+                val picked = ArrayList<Int>(4)
+                while (picked.size < 4) {
+                    val v = 1 + rng.nextInt(20)
+                    if (v !in picked) picked.add(v)
+                }
+                if (rng.nextBoolean()) {
+                    val ans = picked.max()
+                    val opts = listOf(ans) + picked.filter { it != ans }
+                    shuffled("math", "Nombor manakah paling besar?", opts.map(Int::toString), 0)
+                } else {
+                    val ans = picked.min()
+                    val opts = listOf(ans) + picked.filter { it != ans }
+                    shuffled("math", "Nombor manakah paling kecil?", opts.map(Int::toString), 0)
+                }
             }
         }
         "b" -> when (rng.nextInt(3)) {
