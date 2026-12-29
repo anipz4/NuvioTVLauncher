@@ -198,6 +198,7 @@ fun FamilyAdminDialog(
                             IslamicFamilyPrefs.setForceLocked(context, true)
                             KidsTimerEngine.syncFromPrefs(context)
                             Toast.makeText(context, "Kids profile locked.", Toast.LENGTH_SHORT).show()
+                            onDismiss()
                         }
                     )
 

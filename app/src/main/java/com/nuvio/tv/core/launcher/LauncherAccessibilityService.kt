@@ -60,7 +60,9 @@ class LauncherAccessibilityService : AccessibilityService() {
             openAfterBoot()
             com.nuvio.tv.islamic.KidsTimerEngine.attach(this)
             com.nuvio.tv.islamic.KidsTimerEngine.setExternalExpiryCallback {
-                forceReturnToKidsLock()
+                if (!HomeForegroundDelivery.isResumed) {
+                    forceReturnToProfileSelection()
+                }
             }
             // Keep service active whenever any Nuvio profile is configured as a Kids profile.
             if (!com.nuvio.tv.islamic.IslamicFamilyPrefs.hasAnyKidsProfile(this)) {
@@ -198,7 +200,9 @@ class LauncherAccessibilityService : AccessibilityService() {
                 return
             }
             com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.LOCKED_APP -> {
-                forceReturnToKidsLock()
+                if (!HomeForegroundDelivery.isResumed) {
+                    forceReturnToProfileSelection()
+                }
                 return
             }
             com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.NONE -> Unit
@@ -283,16 +287,33 @@ class LauncherAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun forceReturnToKidsLock() {
-        runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
-        runCatching {
-            startActivity(
-                Intent(this, MainActivity::class.java).apply {
-                    putExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK, true)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-            )
-        }.onFailure { Log.e(TAG, "Failed to return to Kids lock screen", it) }
+    private var lastKidsReturnAtMs = 0L
+
+    private fun forceReturnToProfileSelection() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastKidsReturnAtMs < 1_000L) return
+        lastKidsReturnAtMs = now
+        com.nuvio.tv.islamic.KidsTimerEngine.requestReturnToProfileSelection()
+        fun launch() {
+            runCatching {
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        putExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK, true)
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                        )
+                    }
+                )
+            }.onFailure { Log.e(TAG, "Failed to return to profile selection", it) }
+        }
+        if (LauncherSetup.isDefaultHome(this)) {
+            runCatching { performGlobalAction(GLOBAL_ACTION_HOME) }
+        }
+        launch()
+        mainHandler.postDelayed({ if (!HomeForegroundDelivery.isResumed) launch() }, 500L)
     }
 
     /** When the service last started the launcher, to spot a loop (see [launchHome]). */

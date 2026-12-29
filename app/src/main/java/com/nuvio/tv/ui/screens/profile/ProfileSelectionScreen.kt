@@ -261,6 +261,7 @@ fun ProfileSelectionScreen(
     var pendingIslamicQuizProfile by remember { mutableStateOf<UserProfile?>(null) }
     var pendingIslamicPinForQuiz by remember { mutableStateOf<UserProfile?>(null) }
     var pendingParentSwitchProfile by remember { mutableStateOf<UserProfile?>(null) }
+    var pendingParentAdminAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val onProfileFocusedChange = remember(onProfileFocusChanged, onProfileThemeFocused) {
         { profile: UserProfile? ->
             focusedProfileId = profile?.id
@@ -428,7 +429,8 @@ fun ProfileSelectionScreen(
                         } else if (com.nuvio.tv.islamic.KidsTimerCore.shouldRequirePinToSwitchProfile(
                                 hasPin = com.nuvio.tv.islamic.IslamicFamilyPrefs.hasPin(context),
                                 currentIsKids = com.nuvio.tv.islamic.IslamicFamilyPrefs.isKidsProfile(context, activeProfileId),
-                                targetIsKids = com.nuvio.tv.islamic.IslamicFamilyPrefs.isKidsProfile(context, profile.id)
+                                targetIsKids = com.nuvio.tv.islamic.IslamicFamilyPrefs.isKidsProfile(context, profile.id),
+                                hasAnyKidsProfile = com.nuvio.tv.islamic.IslamicFamilyPrefs.hasAnyKidsProfile(context)
                             )
                         ) {
                             pendingParentSwitchProfile = profile
@@ -437,15 +439,36 @@ fun ProfileSelectionScreen(
                                 pinOverlayError = null
                                 pinOverlayState = ProfilePinOverlayState.Unlock(profile)
                             } else {
+                                com.nuvio.tv.islamic.KidsTimerEngine.setActiveProfile(context, profile.id)
                                 selectProfile(profile.id)
                             }
                         }
                     },
                     onProfileLongPress = { profile ->
-                        suppressOptionsDialogFirstKeyUp = true
-                        longPressedProfile = profile
+                        val openOptions = {
+                            suppressOptionsDialogFirstKeyUp = true
+                            longPressedProfile = profile
+                        }
+                        if (!isManagementMode &&
+                            com.nuvio.tv.islamic.IslamicFamilyPrefs.hasPin(context) &&
+                            com.nuvio.tv.islamic.IslamicFamilyPrefs.hasAnyKidsProfile(context)
+                        ) {
+                            pendingParentAdminAction = openOptions
+                        } else {
+                            openOptions()
+                        }
                     },
-                    onAddProfileClick = { showCreateProfile = true }
+                    onAddProfileClick = {
+                        val openCreate = { showCreateProfile = true }
+                        if (!isManagementMode &&
+                            com.nuvio.tv.islamic.IslamicFamilyPrefs.hasPin(context) &&
+                            com.nuvio.tv.islamic.IslamicFamilyPrefs.hasAnyKidsProfile(context)
+                        ) {
+                            pendingParentAdminAction = openCreate
+                        } else {
+                            openCreate()
+                        }
+                    }
                 )
             } else {
                 ProfilePinOverlay(
@@ -888,6 +911,7 @@ fun ProfileSelectionScreen(
                 childName = kid.name,
                 age = com.nuvio.tv.islamic.IslamicFamilyPrefs.getKidConfig(context, kid.id)?.age ?: 8,
                 onPassed = {
+                    com.nuvio.tv.islamic.KidsTimerEngine.setActiveProfile(context, kid.id)
                     pendingIslamicQuizProfile = null
                     selectProfile(kid.id)
                 },
@@ -909,7 +933,7 @@ fun ProfileSelectionScreen(
                         kid.id,
                         com.nuvio.tv.islamic.IslamicFamilyPrefs.getRewardMinutes(context)
                     )
-                    com.nuvio.tv.islamic.KidsTimerEngine.syncFromPrefs(context)
+                    com.nuvio.tv.islamic.KidsTimerEngine.setActiveProfile(context, kid.id)
                     pendingIslamicPinForQuiz = null
                     selectProfile(kid.id)
                 },
@@ -922,10 +946,28 @@ fun ProfileSelectionScreen(
                 mode = com.nuvio.tv.islamic.ui.PinDialogMode.VERIFY,
                 title = "Parent PIN to Switch Profile",
                 onSuccess = {
+                    com.nuvio.tv.islamic.KidsTimerEngine.setActiveProfile(context, target.id)
                     pendingParentSwitchProfile = null
-                    selectProfile(target.id)
+                    if (profilePinEnabled[target.id] == true) {
+                        pinOverlayError = null
+                        pinOverlayState = ProfilePinOverlayState.Unlock(target)
+                    } else {
+                        selectProfile(target.id)
+                    }
                 },
                 onDismiss = { pendingParentSwitchProfile = null }
+            )
+        }
+
+        pendingParentAdminAction?.let { action ->
+            com.nuvio.tv.islamic.ui.ParentPinDialog(
+                mode = com.nuvio.tv.islamic.ui.PinDialogMode.VERIFY,
+                title = "Parent PIN Required",
+                onSuccess = {
+                    pendingParentAdminAction = null
+                    action()
+                },
+                onDismiss = { pendingParentAdminAction = null }
             )
         }
     }

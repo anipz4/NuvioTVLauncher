@@ -399,7 +399,7 @@ class InstalledAppsRepository @Inject constructor(
     fun launch(packageName: String): Boolean {
         when (com.nuvio.tv.islamic.KidsTimerEngine.shouldBlockForegroundPackage(context, packageName)) {
             com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.LOCKED_APP -> {
-                com.nuvio.tv.islamic.KidsTimerEngine.triggerLockOverlay()
+                com.nuvio.tv.islamic.KidsTimerEngine.requestReturnToProfileSelection()
                 return false
             }
             com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.SETTINGS_GUARD -> {

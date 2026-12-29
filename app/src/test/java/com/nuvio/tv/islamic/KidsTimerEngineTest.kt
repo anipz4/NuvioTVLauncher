@@ -52,15 +52,17 @@ class KidsTimerEngineTest {
     }
 
     @Test
-    fun shouldRequirePinOnlyWhenSwitchingFromKidsToParentWithPin() {
+    fun shouldRequirePinForAdultProfileWhenActiveIsKidsOrAnyKidsProfileExists() {
         assertTrue(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = true, targetIsKids = false))
-        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = false, currentIsKids = true, targetIsKids = false))
-        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = true, targetIsKids = true))
-        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = false, targetIsKids = true))
+        assertTrue(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = false, targetIsKids = false, hasAnyKidsProfile = true))
+        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = false, targetIsKids = false, hasAnyKidsProfile = false))
+        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = false, currentIsKids = true, targetIsKids = false, hasAnyKidsProfile = true))
+        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = true, targetIsKids = true, hasAnyKidsProfile = true))
+        assertFalse(KidsTimerCore.shouldRequirePinToSwitchProfile(hasPin = true, currentIsKids = false, targetIsKids = true, hasAnyKidsProfile = true))
     }
 
     @Test
-    fun shouldBlockForegroundGuardsSettingsAndLockedAppsWhileExemptingSystemUi() {
+    fun shouldBlockForegroundGuardsSettingsAndLockedAppsWhileExemptingSystemUiAndButtonMapper() {
         val selfPkg = "com.nuvio.tv.launcher.islamic"
         assertEquals(
             KidsTimerCore.ForegroundBlock.NONE,
@@ -69,6 +71,14 @@ class KidsTimerEngineTest {
         assertEquals(
             KidsTimerCore.ForegroundBlock.NONE,
             KidsTimerCore.shouldBlockForeground(selfPkg, "com.android.systemui", hasPin = true, activeIsKids = true, kidLocked = true, settingsBypassActive = false)
+        )
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.NONE,
+            KidsTimerCore.shouldBlockForeground(selfPkg, "com.xiaomi.mitv.systemui", hasPin = true, activeIsKids = true, kidLocked = true, settingsBypassActive = false)
+        )
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.NONE,
+            KidsTimerCore.shouldBlockForeground(selfPkg, "flar2.homebutton", hasPin = true, activeIsKids = true, kidLocked = true, settingsBypassActive = false)
         )
         assertEquals(
             KidsTimerCore.ForegroundBlock.NONE,

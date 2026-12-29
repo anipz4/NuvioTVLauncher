@@ -28,6 +28,8 @@ object KidsTimerCore {
 
     val EXEMPT_SYSTEM_PACKAGES = setOf(
         "com.android.systemui",
+        "com.xiaomi.mitv.systemui",
+        "flar2.homebutton",
         "com.google.android.inputmethod.latin",
         "com.android.inputmethod.latin",
         "android"
@@ -93,8 +95,9 @@ object KidsTimerCore {
     fun shouldRequirePinToSwitchProfile(
         hasPin: Boolean,
         currentIsKids: Boolean,
-        targetIsKids: Boolean
-    ): Boolean = hasPin && currentIsKids && !targetIsKids
+        targetIsKids: Boolean,
+        hasAnyKidsProfile: Boolean = false
+    ): Boolean = hasPin && !targetIsKids && (currentIsKids || hasAnyKidsProfile)
 
     fun shouldBlockForeground(
         selfPackage: String,
@@ -171,6 +174,7 @@ object KidsTimerEngine {
     private var currentProfileId: Int = 1
     private var inAutoSleep = false
     private var inLockOrQuizUi = false
+    private var inProfileSelection = false
     private var tickCount = 0
     private var warned5m = false
     private var warned1m = false
@@ -186,8 +190,8 @@ object KidsTimerEngine {
     private val _isLocked = MutableStateFlow(false)
     val isLocked: StateFlow<Boolean> = _isLocked.asStateFlow()
 
-    private val _showLockOverlay = MutableStateFlow(false)
-    val showLockOverlay: StateFlow<Boolean> = _showLockOverlay.asStateFlow()
+    private val _returnToProfileSelection = MutableStateFlow(false)
+    val returnToProfileSelection: StateFlow<Boolean> = _returnToProfileSelection.asStateFlow()
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -229,6 +233,13 @@ object KidsTimerEngine {
         inLockOrQuizUi = showing
     }
 
+    fun setInProfileSelection(showing: Boolean) {
+        if (showing && !inProfileSelection) {
+            persistCurrentRemaining()
+        }
+        inProfileSelection = showing
+    }
+
     fun setExternalExpiryCallback(cb: (() -> Unit)?) {
         onExternalExpired = cb
     }
@@ -237,12 +248,12 @@ object KidsTimerEngine {
         onInternalExpired = cb
     }
 
-    fun triggerLockOverlay() {
-        _showLockOverlay.value = true
+    fun requestReturnToProfileSelection() {
+        _returnToProfileSelection.value = true
     }
 
-    fun clearLockOverlayIfUnlocked() {
-        if (!_isLocked.value) _showLockOverlay.value = false
+    fun consumeReturnToProfileSelection() {
+        _returnToProfileSelection.value = false
     }
 
     fun syncFromPrefs(ctx: Context) {
@@ -265,9 +276,9 @@ object KidsTimerEngine {
         if (rem > 300_000L) warned5m = false
         if (rem > 60_000L) warned1m = false
         if (locked) {
-            _showLockOverlay.value = true
+            if (!inProfileSelection) _returnToProfileSelection.value = true
         } else {
-            _showLockOverlay.value = false
+            _returnToProfileSelection.value = false
         }
     }
 
@@ -330,7 +341,7 @@ object KidsTimerEngine {
         val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val screenInteractive = pm?.isInteractive ?: true
 
-        val shouldCount = hasPin && !paused && !forceLocked && screenInteractive && !inAutoSleep && !inLockOrQuizUi && !_isLocked.value
+        val shouldCount = hasPin && !paused && !forceLocked && screenInteractive && !inAutoSleep && !inLockOrQuizUi && !inProfileSelection && !_isLocked.value
         val result = KidsTimerCore.tick(
             remainingMs = _remainingMs.value,
             elapsedMs = TICK_MS,
@@ -352,18 +363,20 @@ object KidsTimerEngine {
 
         when (result.event) {
             KidsTimerCore.WarningEvent.WARN_5M -> {
-                Toast.makeText(app, "5 minutes left on Kids timer", Toast.LENGTH_LONG).show()
+                runCatching { Toast.makeText(app, "5 minutes left on Kids timer", Toast.LENGTH_LONG).show() }
             }
             KidsTimerCore.WarningEvent.WARN_1M -> {
-                Toast.makeText(app, "1 minute left on Kids timer", Toast.LENGTH_LONG).show()
+                runCatching { Toast.makeText(app, "1 minute left on Kids timer", Toast.LENGTH_LONG).show() }
             }
             KidsTimerCore.WarningEvent.EXPIRED -> {
                 if (!_isLocked.value) {
                     _isLocked.value = true
-                    _showLockOverlay.value = true
-                    Toast.makeText(app, "Time's up! Complete a quiz or ask a parent for PIN.", Toast.LENGTH_LONG).show()
-                    onInternalExpired?.invoke()
-                    onExternalExpired?.invoke()
+                    _returnToProfileSelection.value = true
+                    runCatching {
+                        Toast.makeText(app, "Time's up! Returning to profile selection.", Toast.LENGTH_LONG).show()
+                    }
+                    runCatching { onInternalExpired?.invoke() }
+                    runCatching { onExternalExpired?.invoke() }
                 }
             }
             KidsTimerCore.WarningEvent.NONE -> Unit

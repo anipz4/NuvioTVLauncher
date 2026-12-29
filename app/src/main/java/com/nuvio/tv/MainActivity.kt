@@ -450,7 +450,7 @@ open class MainActivity : ComponentActivity() {
         if (intent == null) return
         if (intent.getBooleanExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK, false)) {
             intent.removeExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_KIDS_LOCK)
-            com.nuvio.tv.islamic.KidsTimerEngine.triggerLockOverlay()
+            com.nuvio.tv.islamic.KidsTimerEngine.requestReturnToProfileSelection()
         }
         if (intent.getBooleanExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_PARENT_PIN_FOR_SETTINGS, false)) {
             intent.removeExtra(com.nuvio.tv.islamic.KidsTimerEngine.EXTRA_PARENT_PIN_FOR_SETTINGS)
@@ -650,11 +650,26 @@ open class MainActivity : ComponentActivity() {
             val activeProfileHasPin = remember(activeProfileId, profilePinStates) {
                 profilePinStates[activeProfileId] == true
             }
-            val activeProfileIsIslamicLocked = remember(activeProfileId, hasSelectedProfileThisSession) {
+            val islamicPrefRev by com.nuvio.tv.islamic.IslamicFamilyPrefs.revision.collectAsState()
+            val kidLocked by com.nuvio.tv.islamic.KidsTimerEngine.isLocked.collectAsState()
+            val returnToProfileReq by com.nuvio.tv.islamic.KidsTimerEngine.returnToProfileSelection.collectAsState()
+            val activeProfileIsIslamicLocked = remember(activeProfileId, hasSelectedProfileThisSession, kidLocked, islamicPrefRev) {
                 com.nuvio.tv.islamic.KidsTimerEngine.isProfileLocked(context, activeProfileId)
             }
 
             var profileSwitchedManually by remember { mutableStateOf(false) }
+            val resetToProfileSelection: () -> Unit = {
+                runCatching { com.nuvio.tv.music.MusicPlayer.pause() }
+                runCatching { trailerPlayerPool.stop() }
+                startupSession++
+                splashTriggered = false
+                profileSwitchedManually = true
+                focusedSplashColor = null
+                focusedSplashBgUrl = null
+                focusedSplashCacheKey = null
+                focusedSplashTheme = null
+                hasSelectedProfileThisSession = false
+            }
             val shouldAutoSelectProfile = rememberLastProfileEnabled &&
                 hasEverSelectedProfile && !activeProfileHasPin && !activeProfileIsIslamicLocked &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
@@ -1003,6 +1018,17 @@ open class MainActivity : ComponentActivity() {
 
                     val shouldShowProfileSelection =
                         !hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin || activeProfileIsIslamicLocked)
+                    LaunchedEffect(shouldShowProfileSelection) {
+                        com.nuvio.tv.islamic.KidsTimerEngine.setInProfileSelection(shouldShowProfileSelection)
+                    }
+                    LaunchedEffect(returnToProfileReq, kidLocked, hasSelectedProfileThisSession) {
+                        if (hasSelectedProfileThisSession && (returnToProfileReq || kidLocked)) {
+                            com.nuvio.tv.islamic.KidsTimerEngine.consumeReturnToProfileSelection()
+                            resetToProfileSelection()
+                        } else if (!hasSelectedProfileThisSession && returnToProfileReq) {
+                            com.nuvio.tv.islamic.KidsTimerEngine.consumeReturnToProfileSelection()
+                        }
+                    }
 
                     if (shouldShowProfileSelection) {
                         startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
@@ -1026,6 +1052,7 @@ open class MainActivity : ComponentActivity() {
                                 }
                             },
                             onProfileSelected = {
+                                com.nuvio.tv.islamic.KidsTimerEngine.syncFromPrefs(this@MainActivity)
                                 hasSelectedProfileThisSession = true
                                 if (authManager.authState.value is AuthState.FullAccount) {
                                     startupSyncService.requestSyncNow()
@@ -1559,16 +1586,7 @@ open class MainActivity : ComponentActivity() {
                             currentRoute != Screen.LiveTvMultiview.route && currentRoute != Screen.SportsMultiview.route &&
                             LauncherSetupWizardPrefs.isDone(this@MainActivity)
                     ) {
-                        val handleSwitchProfile = {
-                            startupSession++
-                            splashTriggered = false
-                            profileSwitchedManually = true
-                            focusedSplashColor = null
-                            focusedSplashBgUrl = null
-                            focusedSplashCacheKey = null
-                            focusedSplashTheme = null
-                            hasSelectedProfileThisSession = false
-                        }
+                        val handleSwitchProfile = resetToProfileSelection
 
                         LauncherProfileSwitchEffect(launcher) {
                             if (profiles.size > 1 || activeProfileHasPin || activeProfileIsIslamicLocked) handleSwitchProfile()
@@ -1703,83 +1721,21 @@ open class MainActivity : ComponentActivity() {
                                 onShown = { trailerPlayerPool.stop() }
                             )
 
-                            val kidLocked by com.nuvio.tv.islamic.KidsTimerEngine.isLocked.collectAsState()
-                            val showKidLockOverlay by com.nuvio.tv.islamic.KidsTimerEngine.showLockOverlay.collectAsState()
                             val islamicOverlay by com.nuvio.tv.islamic.IslamicOverlayRequests.pending.collectAsState()
-
-                            val popPlaybackForKidsLock = {
-                                com.nuvio.tv.music.MusicPlayer.pause()
-                                trailerPlayerPool.stop()
-                                if (navController.currentDestination?.route != Screen.Home.route) {
-                                    navController.popBackStack(Screen.Home.route, inclusive = false)
-                                }
-                            }
 
                             androidx.compose.runtime.DisposableEffect(navController) {
                                 com.nuvio.tv.islamic.KidsTimerEngine.setInternalExpiryCallback {
-                                    runOnUiThread { popPlaybackForKidsLock() }
+                                    runOnUiThread {
+                                        runCatching { com.nuvio.tv.music.MusicPlayer.pause() }
+                                        runCatching { trailerPlayerPool.stop() }
+                                        if (navController.currentDestination?.route != Screen.Home.route) {
+                                            runCatching { navController.popBackStack(Screen.Home.route, inclusive = false) }
+                                        }
+                                        resetToProfileSelection()
+                                    }
                                 }
                                 onDispose {
                                     com.nuvio.tv.islamic.KidsTimerEngine.setInternalExpiryCallback(null)
-                                }
-                            }
-
-                            LaunchedEffect(kidLocked, currentRoute) {
-                                if (kidLocked && (
-                                        currentRoute?.startsWith("player/") == true ||
-                                            currentRoute == Screen.LiveTvPlayer.route ||
-                                            currentRoute == Screen.LiveTvMultiview.route ||
-                                            currentRoute == Screen.SportsMultiview.route ||
-                                            currentRoute == Screen.Music.route ||
-                                            currentRoute == Screen.YouTube.route
-                                        )
-                                ) {
-                                    popPlaybackForKidsLock()
-                                }
-                            }
-
-                            var showQuizFromLock by remember { mutableStateOf(false) }
-                            var showPinFromLock by remember { mutableStateOf(false) }
-
-                            if (showKidLockOverlay && activeProfile != null) {
-                                com.nuvio.tv.islamic.ui.KidsLockOverlay(
-                                    childName = activeProfile.name,
-                                    onStartQuiz = { showQuizFromLock = true },
-                                    onParentPin = { showPinFromLock = true },
-                                    onSwitchProfile = {
-                                        showQuizFromLock = false
-                                        showPinFromLock = false
-                                        handleSwitchProfile()
-                                    }
-                                )
-                                if (showQuizFromLock) {
-                                    com.nuvio.tv.islamic.ui.KidsQuizDialog(
-                                        profileId = activeProfile.id,
-                                        childName = activeProfile.name,
-                                        age = com.nuvio.tv.islamic.IslamicFamilyPrefs.getKidConfig(context, activeProfile.id)?.age ?: 8,
-                                        onPassed = { showQuizFromLock = false },
-                                        onParentPin = {
-                                            showQuizFromLock = false
-                                            showPinFromLock = true
-                                        },
-                                        onDismiss = { showQuizFromLock = false }
-                                    )
-                                }
-                                if (showPinFromLock) {
-                                    com.nuvio.tv.islamic.ui.ParentPinDialog(
-                                        mode = com.nuvio.tv.islamic.ui.PinDialogMode.VERIFY,
-                                        title = "Parent PIN to Unlock ${activeProfile.name}",
-                                        onSuccess = {
-                                            com.nuvio.tv.islamic.IslamicFamilyPrefs.grantMinutesToKid(
-                                                context,
-                                                activeProfile.id,
-                                                com.nuvio.tv.islamic.IslamicFamilyPrefs.getRewardMinutes(context)
-                                            )
-                                            com.nuvio.tv.islamic.KidsTimerEngine.syncFromPrefs(context)
-                                            showPinFromLock = false
-                                        },
-                                        onDismiss = { showPinFromLock = false }
-                                    )
                                 }
                             }
 
@@ -1852,7 +1808,6 @@ open class MainActivity : ComponentActivity() {
                                     liveTvPlaying == null &&
                                     !isTrailerPlaying &&
                                     !musicActive &&
-                                    !showKidLockOverlay &&
                                     islamicOverlay == com.nuvio.tv.islamic.IslamicOverlayRequests.Request.NONE
                             )
                         }
