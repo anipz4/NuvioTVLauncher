@@ -142,4 +142,97 @@ class HomeFallbackPolicyTest {
         // A fresh window after the quiet period gets its budget back.
         assertTrue(policy.grantReassert(1_000 + HomeFallbackPolicy.REASSERT_WINDOW_MS + 1))
     }
+
+    @Test
+    fun `inputs panel and non-home overlays in stock launcher are never treated as home`() {
+        val tvLauncherDeclared = setOf("com.google.android.tvlauncher.MainActivity")
+        assertFalse(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.tvlauncher",
+                "com.google.android.tvlauncher.inputs.InputsPanelActivity",
+                tvLauncherDeclared
+            )
+        )
+        assertFalse(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.tvlauncher",
+                ".inputs.InputsPanelActivity",
+                emptySet()
+            )
+        )
+        assertFalse(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.tvlauncher",
+                "android.widget.FrameLayout",
+                tvLauncherDeclared
+            )
+        )
+        assertFalse(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.tvlauncher",
+                "android.app.Dialog",
+                emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun `declared and fallback stock home activities match with class name normalization`() {
+        val tvLauncherDeclared = setOf("com.google.android.tvlauncher.MainActivity")
+        assertTrue(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.tvlauncher",
+                "com.google.android.tvlauncher.MainActivity",
+                tvLauncherDeclared
+            )
+        )
+        assertTrue(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.tvlauncher",
+                ".MainActivity",
+                tvLauncherDeclared
+            )
+        )
+        assertTrue(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.apps.tv.launcherx",
+                "com.google.android.apps.tv.launcherx.home.HomeActivity",
+                emptySet()
+            )
+        )
+        assertFalse(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.apps.tv.launcherx",
+                "com.google.android.apps.tv.launcherx.quicksettings.QuickSettingsActivity",
+                emptySet()
+            )
+        )
+        assertFalse(
+            StockLauncherWindowPolicy.isStockHomeActivity(
+                "com.google.android.apps.tv.launcherx",
+                "com.google.android.apps.tv.launcherx.inputs.InputsPanelActivity",
+                emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun `normalizeClassName handles relative, short, full, and blank alias target names`() {
+        assertEquals(
+            "com.google.android.tvlauncher.MainActivity",
+            StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", ".MainActivity")
+        )
+        assertEquals(
+            "com.google.android.tvlauncher.MainActivity",
+            StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", "MainActivity")
+        )
+        assertEquals(
+            "com.google.android.tvlauncher.MainActivity",
+            StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", "com.google.android.tvlauncher.MainActivity")
+        )
+        assertEquals(null, StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", ""))
+        assertEquals(null, StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", "   "))
+        assertEquals(null, StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", null))
+    }
 }
+

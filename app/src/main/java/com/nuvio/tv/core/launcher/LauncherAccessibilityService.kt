@@ -21,6 +21,7 @@ class LauncherAccessibilityService : AccessibilityService() {
     private var boundAtElapsed = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
     private var recheckPending = false
+    private val stockHomeActivitiesCache = HashMap<String, Set<String>>()
     private val recheckHome = Runnable {
         recheckPending = false
         if (HomeForegroundDelivery.isResumed) return@Runnable
@@ -48,6 +49,7 @@ class LauncherAccessibilityService : AccessibilityService() {
         activeServiceRef = java.lang.ref.WeakReference(this)
         boundAtElapsed = SystemClock.elapsedRealtime()
         delivery = HomeFallbackPolicy()
+        stockHomeActivitiesCache.clear()
         try {
             val info = serviceInfo ?: AccessibilityServiceInfo()
             info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -187,7 +189,7 @@ class LauncherAccessibilityService : AccessibilityService() {
             delivery.onOtherApplicationWindow()
             return
         }
-        when (com.nuvio.tv.islamic.KidsTimerEngine.shouldBlockForegroundPackage(this, pkg)) {
+        when (com.nuvio.tv.islamic.KidsTimerEngine.shouldBlockForegroundPackage(this, pkg, className)) {
             com.nuvio.tv.islamic.KidsTimerCore.ForegroundBlock.SETTINGS_GUARD -> {
                 runCatching {
                     startActivity(
@@ -219,6 +221,16 @@ class LauncherAccessibilityService : AccessibilityService() {
         // Google's setup recovery screen is not a launcher to take over from: it closes itself at once.
         if (pkg == "com.google.android.tungsten.setupwraith" || pkg == "com.google.android.setupwraith") return
         if (pkg in KNOWN_STOCK_LAUNCHERS) {
+            if (!isLauncherEntry(pkg, className)) {
+                // Non-Home overlays inside the stock launcher package (e.g. Android TV's
+                // InputsPanelActivity for HDMI/AV selection, Quick Settings, dialogs) must
+                // never be covered by Home takeover.
+                if (StockLauncherWindowPolicy.isNonHomePanelClass(className) || isApplicationActivity(pkg, className)) {
+                    cancelHomeRecheck()
+                    delivery.onOtherApplicationWindow()
+                }
+                return
+            }
             val now = SystemClock.uptimeMillis()
             if (delivery.acceptLauncherWindow(now)) {
                 launchHome(now)
@@ -232,7 +244,7 @@ class LauncherAccessibilityService : AccessibilityService() {
         }
         val capabilities = LauncherCapabilities.detect(this)
         val component = ComponentName(pkg, className)
-        if (component in capabilities.selectedHomeActivities) {
+        if (component in capabilities.selectedHomeActivities && !StockLauncherWindowPolicy.isNonHomePanelClass(className)) {
             // A launcher activity transition is only a last resort when firmware withholds HOME
             // keys. Dialogs, SystemUI and arbitrary windows in the launcher package are not HOME.
             val now = SystemClock.uptimeMillis()
@@ -241,18 +253,32 @@ class LauncherAccessibilityService : AccessibilityService() {
             } else if (delivery.shouldScheduleRecheck(now) && !recheckPending) {
                 scheduleHomeRecheck()
             }
-        } else if (isApplicationActivity(pkg, className)) {
+        } else if (StockLauncherWindowPolicy.isNonHomePanelClass(className) || isApplicationActivity(pkg, className)) {
             // Do not rearm on transient system panels/dialogs; they can accompany the same HOME.
+            cancelHomeRecheck()
             delivery.onOtherApplicationWindow()
         }
     }
 
-    /** A stock launcher's own home activity (not a dialog or settings screen in the same package). */
-    private fun isLauncherEntry(pkg: String, className: String): Boolean = runCatching {
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(pkg)
-        @Suppress("DEPRECATION")
-        packageManager.queryIntentActivities(home, 0).any { it.activityInfo.name == className }
-    }.getOrDefault(false)
+    /** A stock launcher's own home activity (not a dialog, input panel, or settings screen in the same package). */
+    private fun isLauncherEntry(pkg: String, className: String): Boolean {
+        val declared = stockHomeActivitiesCache[pkg] ?: runCatching {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(pkg)
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(home, 0).flatMap { resolveInfo ->
+                val info = resolveInfo.activityInfo ?: return@flatMap emptyList()
+                listOfNotNull(
+                    StockLauncherWindowPolicy.normalizeClassName(pkg, info.name),
+                    StockLauncherWindowPolicy.normalizeClassName(pkg, info.targetActivity)
+                )
+            }.toSet()
+        }.getOrDefault(emptySet()).also { resolved ->
+            if (resolved.isNotEmpty()) {
+                stockHomeActivitiesCache[pkg] = resolved
+            }
+        }
+        return StockLauncherWindowPolicy.isStockHomeActivity(pkg, className, declared)
+    }
 
     private fun isApplicationActivity(pkg: String, className: String): Boolean = runCatching {
         @Suppress("DEPRECATION")

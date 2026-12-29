@@ -109,4 +109,70 @@ class KidsTimerEngineTest {
         assertEquals("5m 01s", KidsTimerCore.formatTimerShort(300_500L))
         assertEquals("1h 30m", KidsTimerCore.formatTimerShort(90 * 60_000L))
     }
+
+    @Test
+    fun shouldBlockForegroundAllowsTvInputPopupsWhenUnlockedButKeepsSettingsAndLockGuards() {
+        val selfPkg = "com.nuvio.tv.launcher.islamic"
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.NONE,
+            KidsTimerCore.shouldBlockForeground(
+                selfPkg,
+                "com.xiaomi.mitv.settings",
+                hasPin = true,
+                activeIsKids = true,
+                kidLocked = false,
+                settingsBypassActive = false,
+                targetClassName = "com.xiaomi.mitv.settings.InputSourceActivity"
+            )
+        )
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.NONE,
+            KidsTimerCore.shouldBlockForeground(
+                selfPkg,
+                "com.android.tv.settings",
+                hasPin = true,
+                activeIsKids = true,
+                kidLocked = false,
+                settingsBypassActive = false,
+                targetClassName = "com.android.tv.settings.TvInputActivity"
+            )
+        )
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.SETTINGS_GUARD,
+            KidsTimerCore.shouldBlockForeground(
+                selfPkg,
+                "com.xiaomi.mitv.settings",
+                hasPin = true,
+                activeIsKids = true,
+                kidLocked = false,
+                settingsBypassActive = false,
+                targetClassName = "com.xiaomi.mitv.settings.MainSettingsActivity"
+            )
+        )
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.SETTINGS_GUARD,
+            KidsTimerCore.shouldBlockForeground(
+                selfPkg,
+                "com.xiaomi.mitv.settings",
+                hasPin = true,
+                activeIsKids = true,
+                kidLocked = true,
+                settingsBypassActive = false,
+                targetClassName = "com.xiaomi.mitv.settings.InputSourceActivity"
+            )
+        )
+        assertEquals(
+            KidsTimerCore.ForegroundBlock.LOCKED_APP,
+            KidsTimerCore.shouldBlockForeground(
+                selfPkg,
+                "com.google.android.tvlauncher",
+                hasPin = true,
+                activeIsKids = true,
+                kidLocked = true,
+                settingsBypassActive = false,
+                targetClassName = "com.google.android.tvlauncher.inputs.InputsPanelActivity"
+            )
+        )
+    }
 }
+

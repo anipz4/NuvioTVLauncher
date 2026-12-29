@@ -35,6 +35,21 @@ object KidsTimerCore {
         "android"
     )
 
+    private val TV_INPUT_PICKER_CLASS_TOKENS = listOf(
+        "inputspanel",
+        "inputsource",
+        "tvinput",
+        "tvsource",
+        "sourcepopup",
+        "sourcepanel"
+    )
+
+    fun isTvInputPickerClass(className: String): Boolean {
+        if (className.isBlank()) return false
+        val lower = className.lowercase()
+        return TV_INPUT_PICKER_CLASS_TOKENS.any { it in lower }
+    }
+
     /**
      * Advances the active watch timer by [elapsedMs] when [shouldCountDown] is true.
      * Returns updated remaining ms and any single-shot threshold crossing warning.
@@ -105,11 +120,13 @@ object KidsTimerCore {
         hasPin: Boolean,
         activeIsKids: Boolean,
         kidLocked: Boolean,
-        settingsBypassActive: Boolean
+        settingsBypassActive: Boolean,
+        targetClassName: String = ""
     ): ForegroundBlock {
         if (!hasPin || !activeIsKids) return ForegroundBlock.NONE
         if (targetPackage == selfPackage) return ForegroundBlock.NONE
         if (targetPackage in EXEMPT_SYSTEM_PACKAGES) return ForegroundBlock.NONE
+        if (!kidLocked && isTvInputPickerClass(targetClassName)) return ForegroundBlock.NONE
         if (targetPackage in SETTINGS_AND_INSTALLER_PACKAGES) {
             return if (settingsBypassActive) ForegroundBlock.NONE else ForegroundBlock.SETTINGS_GUARD
         }
@@ -306,7 +323,11 @@ object KidsTimerEngine {
 
     fun activeProfileId(): Int = currentProfileId
 
-    fun shouldBlockForegroundPackage(ctx: Context, targetPkg: String): KidsTimerCore.ForegroundBlock {
+    fun shouldBlockForegroundPackage(
+        ctx: Context,
+        targetPkg: String,
+        targetClassName: String = ""
+    ): KidsTimerCore.ForegroundBlock {
         val app = ctx.applicationContext
         val kid = IslamicFamilyPrefs.getKidConfig(app, currentProfileId)
         val locked = KidsTimerCore.isKidsLocked(
@@ -322,7 +343,8 @@ object KidsTimerEngine {
             hasPin = IslamicFamilyPrefs.hasPin(app),
             activeIsKids = kid != null,
             kidLocked = locked,
-            settingsBypassActive = IslamicFamilyPrefs.isSettingsBypassActive(app)
+            settingsBypassActive = IslamicFamilyPrefs.isSettingsBypassActive(app),
+            targetClassName = targetClassName
         )
     }
 

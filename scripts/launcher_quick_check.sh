@@ -36,4 +36,4 @@ trap restore_stale_tests EXIT
 for f in "${stale_tests[@]}"; do
   [ -f "$f" ] && mv "$f" "$stash_dir/$(basename "$f")"
 done
-./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.islamic.*" --console=plain
+./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.islamic.*" --tests "com.nuvio.tv.core.launcher.HomeFallbackPolicyTest" --console=plain

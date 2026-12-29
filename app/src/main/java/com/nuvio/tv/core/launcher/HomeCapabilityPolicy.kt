@@ -105,3 +105,53 @@ internal class HomeFallbackPolicy {
         const val REASSERT_WINDOW_MS = 20_000L
     }
 }
+
+/** Classifies window events inside stock launcher packages so overlays like InputsPanelActivity are not treated as Home. */
+internal object StockLauncherWindowPolicy {
+    val FALLBACK_STOCK_HOME_ACTIVITIES = setOf(
+        "com.google.android.tvlauncher.MainActivity",
+        "com.google.android.apps.tv.launcherx.home.HomeActivity",
+        "com.google.android.leanbacklauncher.MainActivity"
+    )
+
+    private val NON_HOME_PANEL_TOKENS = listOf(
+        "inputspanel",
+        "inputsource",
+        "tvinput",
+        "tvsource",
+        "sourcepopup",
+        "sourcepanel",
+        "quicksettings",
+        "dashboard"
+    )
+
+    fun normalizeClassName(pkg: String, raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        return when {
+            trimmed.startsWith('.') -> "$pkg$trimmed"
+            '.' in trimmed -> trimmed
+            else -> "$pkg.$trimmed"
+        }
+    }
+
+    fun isNonHomePanelClass(className: String): Boolean {
+        val lower = className.lowercase()
+        return NON_HOME_PANEL_TOKENS.any { it in lower }
+    }
+
+    fun isStockHomeActivity(
+        pkg: String,
+        className: String,
+        declaredHomeActivities: Set<String>
+    ): Boolean {
+        if (className.isBlank() || isNonHomePanelClass(className)) return false
+        val normalized = normalizeClassName(pkg, className) ?: return false
+        return if (declaredHomeActivities.isNotEmpty()) {
+            normalized in declaredHomeActivities
+        } else {
+            normalized in FALLBACK_STOCK_HOME_ACTIVITIES
+        }
+    }
+}
+
