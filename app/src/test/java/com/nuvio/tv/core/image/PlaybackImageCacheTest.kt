@@ -105,5 +105,41 @@ class PlaybackImageCacheTest {
         assertEquals(32 * MIB, second.maxSize)
     }
 
+    @Test fun `clearMemoryCache empties strong entries and trimMemoryCacheToHalf halves size`() {
+        val cache = cache(64)
+        repeat(16) { index ->
+            cache[MemoryCache.Key("poster-$index")] = MemoryCache.Value(
+                Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).asImage()
+            )
+        }
+        assertEquals(16 * MIB, cache.size)
+        val budget = PlaybackImageCacheBudget()
+        budget.attach(cache)
+
+        budget.trimMemoryCacheToHalf()
+        assertEquals(8 * MIB, cache.size)
+
+        budget.clearMemoryCache()
+        assertEquals(0L, cache.size)
+    }
+
+    @Test fun `low-RAM playback limit caps image cache to 4 MiB`() {
+        val cache = cache(48)
+        repeat(16) { index ->
+            cache[MemoryCache.Key("poster-$index")] = MemoryCache.Value(
+                Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).asImage()
+            )
+        }
+        val budget = PlaybackImageCacheBudget { 4 * MIB }
+        budget.attach(cache)
+
+        budget.setOnDemandPlaying(true)
+        assertEquals(4 * MIB, cache.maxSize)
+        assertEquals(4 * MIB, cache.size)
+
+        budget.setOnDemandPlaying(false)
+        assertEquals(48 * MIB, cache.maxSize)
+    }
+
     private companion object { const val MIB = 1024L * 1024 }
 }

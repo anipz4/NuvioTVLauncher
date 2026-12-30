@@ -2035,6 +2035,8 @@ open class MainActivity : ComponentActivity() {
         ) {
             com.nuvio.tv.music.MusicPlayer.pause()
         }
+        if (::trailerPlayerPool.isInitialized) runCatching { trailerPlayerPool.yield() }
+        runCatching { com.nuvio.tv.core.image.PlaybackImageCache.clearMemoryCache() }
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         super.onStop()
         startupSyncService.stopPeriodicSurfacePulls()

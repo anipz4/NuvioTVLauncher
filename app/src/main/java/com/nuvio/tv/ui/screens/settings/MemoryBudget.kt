@@ -80,9 +80,13 @@ object MemoryBudget {
      * (Application.onCreate, before super.onCreate()).
      */
     fun init(context: Context) {
+        val isLowRam = runCatching {
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+        }.getOrDefault(false)
         snapshot = snapshotFor(
             maxHeapMb = runtimeMaxHeapMb(),
             physicalRamBytes = NuvioExoPlayerPerformanceHelper.getDevicePhysicalRamBytes(context),
+            isLowRamDevice = isLowRam,
         )
         Log.i(TAG, "Memory budget: $snapshot")
     }
@@ -112,8 +116,12 @@ object MemoryBudget {
 
     private fun runtimeMaxHeapMb(): Long = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
 
-    internal fun snapshotFor(maxHeapMb: Long, physicalRamBytes: Long): Snapshot {
-        val heapMb = budgetHeapMb(maxHeapMb, physicalRamBytes)
+    internal fun snapshotFor(
+        maxHeapMb: Long,
+        physicalRamBytes: Long,
+        isLowRamDevice: Boolean = false,
+    ): Snapshot {
+        val heapMb = budgetHeapMb(maxHeapMb, physicalRamBytes, isLowRamDevice)
         val lowRamTier = heapMb < HIGH_HEAP_THRESHOLD_MB
         // Pre-cap ratio budget, before the low-RAM reserve trims it below.
         val rawBudgetMb = (heapMb * (if (lowRamTier) LOW_HEAP_RATIO else HIGH_HEAP_RATIO)).toInt()
@@ -136,11 +144,17 @@ object MemoryBudget {
         )
     }
 
-    // Some 1 GB TVs ship dalvik.vm.heapsize=512m, so largeHeap reports a high-RAM heap on a device
-    // that can't back it. Only that case is resized: half the heap, the same 1 GB class as
-    // NuvioExoPlayerPerformanceHelper.getSafeNativeMemoryLimitMb().
-    internal fun budgetHeapMb(maxHeapMb: Long, physicalRamBytes: Long): Long =
-        if (maxHeapMb >= HIGH_HEAP_THRESHOLD_MB && physicalRamBytes in 1 until ONE_GB_CLASS_MAX_BYTES) {
+    // Some 1 GB / 1.8 GB low-RAM TVs ship dalvik.vm.heapsize=512m, so largeHeap reports a high-RAM
+    // heap on a device that can't back it. Resize to half the heap when the system flags low-RAM
+    // or physical RAM is under the 1 GB threshold.
+    internal fun budgetHeapMb(
+        maxHeapMb: Long,
+        physicalRamBytes: Long,
+        isLowRamDevice: Boolean = false,
+    ): Long =
+        if (maxHeapMb >= HIGH_HEAP_THRESHOLD_MB &&
+            (isLowRamDevice || physicalRamBytes in 1 until ONE_GB_CLASS_MAX_BYTES)
+        ) {
             maxHeapMb / 2
         } else {
             maxHeapMb

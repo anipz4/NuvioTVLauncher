@@ -40,12 +40,26 @@ object MemoryPressure {
             override fun onTrimMemory(level: Int) {
                 when {
                     // In the background (and possibly next to be closed), or every screen hidden.
-                    level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> _events.tryEmit(Reason.LEFT_SCREEN)
+                    level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                        com.nuvio.tv.core.image.PlaybackImageCache.clearMemoryCache()
+                        _events.tryEmit(Reason.LEFT_SCREEN)
+                    }
+                    // Critical system memory pressure while on screen.
+                    level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                        com.nuvio.tv.core.image.PlaybackImageCache.clearMemoryCache()
+                        _events.tryEmit(Reason.SYSTEM_LOW)
+                    }
                     // On screen, but the box is running low (older Android versions send this).
-                    level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> _events.tryEmit(Reason.SYSTEM_LOW)
+                    level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                        com.nuvio.tv.core.image.PlaybackImageCache.trimMemoryCacheToHalf()
+                        _events.tryEmit(Reason.SYSTEM_LOW)
+                    }
                 }
             }
-            override fun onLowMemory() { _events.tryEmit(Reason.SYSTEM_LOW) }
+            override fun onLowMemory() {
+                com.nuvio.tv.core.image.PlaybackImageCache.clearMemoryCache()
+                _events.tryEmit(Reason.SYSTEM_LOW)
+            }
             override fun onConfigurationChanged(newConfig: Configuration) = Unit
         })
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
@@ -77,9 +91,9 @@ object MemoryPressure {
      * Pictures sit in the app's own memory, and the picture loader only trims itself on Android's
      * warnings, never when the app's own limit fills up: halve it here (it refills as you browse).
      */
-    private fun trimPictures(context: Context) {
+    private fun trimPictures(@Suppress("UNUSED_PARAMETER") context: Context) {
         runCatching {
-            coil3.SingletonImageLoader.get(context).memoryCache?.let { cache -> cache.trimToSize(cache.size / 2) }
+            com.nuvio.tv.core.image.PlaybackImageCache.trimMemoryCacheToHalf()
         }
     }
 

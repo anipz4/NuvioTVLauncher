@@ -227,12 +227,17 @@ object NuvioExoPlayerPerformanceHelper {
         }
     }
 
+    private fun isLowRamDevice(context: Context): Boolean = runCatching {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    }.getOrDefault(false)
+
     /**
      * Calculates the safe ExoPlayer native target buffer size limit in MB based on RAM tier thresholds.
      */
     fun getSafeNativeMemoryLimitMb(context: Context): Int {
         val totalMem = getDevicePhysicalRamBytes(context)
         val gb = 1024L * 1024L * 1024L
+        if (isLowRamDevice(context) && totalMem in 1L until (2.3 * gb).toLong()) return 100
         return when {
             totalMem <= 0L -> 200 // Safe default
             totalMem < 1.15 * gb -> 100
@@ -251,6 +256,7 @@ object NuvioExoPlayerPerformanceHelper {
     fun getWarningNativeMemoryLimitMb(context: Context): Int {
         val totalMem = getDevicePhysicalRamBytes(context)
         val gb = 1024L * 1024L * 1024L
+        if (isLowRamDevice(context) && totalMem in 1L until (2.3 * gb).toLong()) return 130
         return when {
             totalMem <= 0L -> 260
             totalMem < 1.15 * gb -> 130
@@ -320,8 +326,9 @@ object NuvioExoPlayerPerformanceHelper {
                 .setBackBuffer(resolvedBackBufferMs, true)
                 .build()
         } else {
+            val targetBufferBytes = (if (MemoryBudget.isLowRamTier) 50 else 100) * 1024 * 1024
             DefaultLoadControl.Builder()
-                .setTargetBufferBytes(100 * 1024 * 1024)
+                .setTargetBufferBytes(targetBufferBytes)
                 .setBufferDurationsMs(
                     DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                     70_000,

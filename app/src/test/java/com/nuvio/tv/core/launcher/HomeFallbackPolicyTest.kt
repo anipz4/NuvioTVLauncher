@@ -234,5 +234,12 @@ class HomeFallbackPolicyTest {
         assertEquals(null, StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", "   "))
         assertEquals(null, StockLauncherWindowPolicy.normalizeClassName("com.google.android.tvlauncher", null))
     }
+
+    @Test
+    fun `button mapper and projectivy count as key-only accessibility services`() {
+        assertTrue(isKeyOnlyAccessibilityPackage("flar2.homebutton"))
+        assertTrue(isKeyOnlyAccessibilityPackage("com.spocky.projengmenu"))
+        assertFalse(isKeyOnlyAccessibilityPackage("com.google.android.marvin.talkback"))
+    }
 }
 

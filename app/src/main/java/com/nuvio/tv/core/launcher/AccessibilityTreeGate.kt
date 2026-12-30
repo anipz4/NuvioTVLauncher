@@ -74,11 +74,20 @@ private fun rememberOnlyOwnAccessibilityServices(): Boolean {
 private fun onlyOwnServices(manager: AccessibilityManager?, pkg: String): Boolean = runCatching {
     if (manager == null || !manager.isEnabled || manager.isTouchExplorationEnabled) return@runCatching false
     val services = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-    services.isNotEmpty() && services.all { it.resolveInfo?.serviceInfo?.packageName.let { p -> p != null && (p == pkg || p in KEY_ONLY_SERVICES) } }
+    services.isNotEmpty() && services.all {
+        it.resolveInfo?.serviceInfo?.packageName.let { p ->
+            p != null && (p == pkg || isKeyOnlyAccessibilityPackage(p))
+        }
+    }
 }.getOrDefault(false)
 
+internal fun isKeyOnlyAccessibilityPackage(pkg: String): Boolean = pkg in KEY_ONLY_SERVICES
+
 /**
- * Other launchers' services that only handle keys and never read this app's screen, often left on by people who
- * switched from them. Add a package only once it is known what its service reads.
+ * Other launchers' and key-mapper services that only handle keys and never read this app's screen.
+ * Add a package only once it is known what its service reads.
  */
-private val KEY_ONLY_SERVICES = setOf("com.spocky.projengmenu") // Projectivy Launcher
+private val KEY_ONLY_SERVICES = setOf(
+    "com.spocky.projengmenu", // Projectivy Launcher
+    "flar2.homebutton" // Button Mapper
+)

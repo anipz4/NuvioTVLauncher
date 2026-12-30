@@ -53,16 +53,20 @@ object IslamicWallpaperStore {
         return ok
     }
 
-    suspend fun decodeBounded(file: File): Bitmap? = withContext(Dispatchers.IO) {
+    suspend fun decodeBounded(file: File, lowRam: Boolean = false): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            val maxDim = if (lowRam) 1280 else MAX_DIM_PX
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_DIM_PX) {
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) {
                 sample *= 2
             }
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                if (lowRam) inPreferredConfig = Bitmap.Config.RGB_565
+            }
             BitmapFactory.decodeFile(file.absolutePath, opts)
         }.getOrNull()
     }

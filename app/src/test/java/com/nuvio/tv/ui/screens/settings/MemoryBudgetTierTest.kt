@@ -43,4 +43,18 @@ class MemoryBudgetTierTest {
     fun `unknown physical RAM keeps the heap`() {
         assertEquals(512L, MemoryBudget.budgetHeapMb(maxHeapMb = 512L, physicalRamBytes = 0L))
     }
+
+    @Test
+    fun `2 GB low_ram TV with a 512 MB largeHeap budgets from half the heap`() {
+        val snapshot = MemoryBudget.snapshotFor(
+            maxHeapMb = 512L,
+            physicalRamBytes = twoGbRam,
+            isLowRamDevice = true,
+        )
+        assertEquals(256L, snapshot.heapMb)
+        assertTrue(snapshot.isLowRamTier)
+        assertEquals(100, snapshot.budgetMb)
+        assertEquals(95, snapshot.conversionBudgetMb)
+        assertEquals(16, snapshot.tierMaxChunkMb)
+    }
 }

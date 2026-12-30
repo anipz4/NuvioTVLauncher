@@ -1,5 +1,7 @@
 package com.nuvio.tv.islamic.ui
 
+import android.app.ActivityManager
+import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import com.nuvio.tv.core.launcher.LauncherInFront
 import com.nuvio.tv.islamic.MalaysiaWeatherService
+import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import kotlin.random.Random
 
 private const val DROP_COUNT = 42
@@ -51,9 +56,20 @@ private class RainDrops {
 
 /**
  * Subtle ambient rain overlay rendered only on Home when local Malaysia weather is rainy.
+ * Skipped on low-RAM TVs to avoid continuous 60fps Canvas GPU/CPU redraws.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun IslamicRainOverlay(enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lowRam = remember(context) {
+        val systemLowRam = runCatching {
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+        }.getOrDefault(false)
+        systemLowRam || MemoryBudget.isLowRamTier
+    }
+    if (lowRam) return
+
     val weather by MalaysiaWeatherService.data.collectAsState()
     val rainy = enabled && weather?.let { MalaysiaWeatherService.isRainy(it.weatherCode) } == true
     if (!rainy) return
@@ -63,10 +79,11 @@ fun IslamicRainOverlay(enabled: Boolean = true, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
+            LauncherInFront.await()
             withFrameNanos { now ->
                 if (last != 0L) {
                     val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                    if (drops.initialized) frameNs = now else frameNs = now
+                    frameNs = now
                     last = now
                     if (dt > 0f && drops.initialized) {
                         // Stepping happens inside draw with actual viewport dimensions.

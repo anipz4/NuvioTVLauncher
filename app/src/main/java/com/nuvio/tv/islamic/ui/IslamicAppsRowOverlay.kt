@@ -1,5 +1,7 @@
 package com.nuvio.tv.islamic.ui
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -22,17 +24,26 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import com.nuvio.tv.core.launcher.LauncherInFront
 import com.nuvio.tv.islamic.IslamicFamilyPrefs
 import com.nuvio.tv.islamic.IslamicWallpaperStore
+import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import kotlinx.coroutines.delay
 
 /**
  * Custom QR-uploaded wallpaper rotator shown ONLY while Nuvio's Apps row is focused.
  * Returns true if a custom wallpaper was rendered so AppsRowBackdrop can skip its fallback glow.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun IslamicAppsRowWallpaperBackdrop(active: Boolean): Boolean {
     val context = LocalContext.current
+    val lowRam = remember(context) {
+        val systemLowRam = runCatching {
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+        }.getOrDefault(false)
+        systemLowRam || MemoryBudget.isLowRamTier
+    }
     val files by IslamicWallpaperStore.files.collectAsState()
     val prefRev by IslamicFamilyPrefs.revision.collectAsState()
     val intervalSec = remember(prefRev) { IslamicFamilyPrefs.getWallpaperSeconds(context) }
@@ -48,21 +59,29 @@ fun IslamicAppsRowWallpaperBackdrop(active: Boolean): Boolean {
         if (!active || files.size < 2 || intervalSec <= 0) return@LaunchedEffect
         while (true) {
             delay(intervalSec * 1000L)
+            LauncherInFront.await()
             index = (index + 1) % files.size
         }
     }
 
-    val currentFile = files[index.coerceIn(0, files.lastIndex)]
-    val bitmap by produceState<Bitmap?>(initialValue = null, currentFile.absolutePath, currentFile.lastModified()) {
-        value = IslamicWallpaperStore.decodeBounded(currentFile)
-    }
-    val bmp = bitmap ?: return false
     val alpha by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = tween(durationMillis = if (active) 220 else 420),
         label = "islamicWallAlpha"
     )
-    if (alpha <= 0.01f && !active) return true
+    val needBitmap = active || alpha > 0.01f
+    val currentFile = files[index.coerceIn(0, files.lastIndex)]
+    val bitmap by produceState<Bitmap?>(
+        initialValue = null,
+        needBitmap,
+        currentFile.absolutePath,
+        currentFile.lastModified(),
+        lowRam
+    ) {
+        value = if (needBitmap) IslamicWallpaperStore.decodeBounded(currentFile, lowRam) else null
+    }
+    if (!needBitmap) return true
+    val bmp = bitmap ?: return false
 
     Box(
         modifier = Modifier
