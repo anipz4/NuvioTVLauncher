@@ -584,7 +584,6 @@ open class MainActivity : ComponentActivity() {
                 focusedSplashColor = null
                 focusedSplashBgUrl = null
                 focusedSplashCacheKey = null
-                focusedSplashTheme = null
                 hasSelectedProfileThisSession = false
             }
             val shouldAutoSelectProfile = rememberLastProfileEnabled &&
@@ -1696,6 +1695,10 @@ open class MainActivity : ComponentActivity() {
                                     islamicOverlay == com.nuvio.tv.islamic.IslamicOverlayRequests.Request.NONE
                             )
                         }
+                    }
+                    }
+                    }
+                    }
                     }
 
                     LaunchedEffect(startupDestination, startupLoadingState) {
