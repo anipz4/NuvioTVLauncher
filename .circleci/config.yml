@@ -7,14 +7,24 @@ parameters:
 
 jobs:
   build_release_apk:
-    docker:
-      - image: cimg/android:2026.12
-    resource_class: xlarge
+    machine:
+      image: android:default
+    resource_class: large
     environment:
       ALLOW_MISSING_RELEASE_KEYS: "true"
       RELEASE_VERSION: << pipeline.parameters.release_version >>
     steps:
       - checkout
+
+      - run:
+          name: Add swap headroom and verify resources
+          command: |
+            free -h
+            df -h /
+            if [ ! -f /swapfile ]; then
+              sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+            fi
+            free -h
 
       - run:
           name: Ensure Java 17
@@ -33,10 +43,6 @@ jobs:
             source "$BASH_ENV" || true
             java -version
 
-      - restore_cache:
-          keys:
-            - android-ndk-29.0.14206865-cmake-3.22.1-v1
-
       - run:
           name: Install Android SDK 36, NDK 29.0.14206865, and CMake 3.22.1
           command: |
@@ -44,12 +50,6 @@ jobs:
             echo "SDK_ROOT=$SDK_ROOT"
             yes | sdkmanager --licenses > /dev/null || true
             sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.22.1" > /dev/null
-
-      - save_cache:
-          key: android-ndk-29.0.14206865-cmake-3.22.1-v1
-          paths:
-            - /home/circleci/android-sdk/ndk/29.0.14206865
-            - /home/circleci/android-sdk/cmake/3.22.1
 
       - restore_cache:
           keys:
@@ -176,15 +176,19 @@ jobs:
             fi
 
       - run:
-          name: Build release APKs
+          name: Build release APKs (compile then R8 shrink)
           no_output_timeout: 55m
           command: |
             chmod +x gradlew
-            ./gradlew --console=plain :app:assembleFullRelease --stacktrace --no-daemon --build-cache --max-workers=4 \
-              -Dorg.gradle.jvmargs="-Xmx10240m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
-              -Pkotlin.compiler.execution.strategy=in-process \
-              -PlivetvBuildNumber="${CIRCLE_BUILD_NUM}" \
-              -PlivetvVersionName="${RELEASE_VERSION}"
+            build() {
+              ./gradlew --console=plain "$@" --stacktrace --no-daemon --build-cache \
+                -Dorg.gradle.jvmargs="-Xmx10g -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
+                -Pkotlin.compiler.execution.strategy=in-process \
+                -PlivetvBuildNumber="${CIRCLE_BUILD_NUM}" \
+                -PlivetvVersionName="${RELEASE_VERSION}"
+            }
+            build --max-workers=2 :app:transformFullReleaseClassesWithAsm :app:mergeFullReleaseJavaResource :app:lintVitalFullRelease
+            build --max-workers=1 :app:assembleFullRelease
 
       - run:
           name: Collect and verify APKs
