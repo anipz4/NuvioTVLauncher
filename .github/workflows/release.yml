@@ -218,16 +218,8 @@ jobs:
       - name: APK size guard
         run: bash scripts/check-apk-size.sh out/*.apk
 
-      # Kept for a week, so a failed publish does not throw away a 40 minute build (the APKs can be attached by hand).
-      - name: Keep the APKs
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-apks-${{ inputs.version }}
-          path: out/*.apk
-          retention-days: 7
-          if-no-files-found: error
-
       - name: Publish the release
+        id: publish
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.version }}
@@ -240,3 +232,13 @@ jobs:
             Nuvio Islamic TV ${{ inputs.version }}.
 
             ${{ inputs.notes }}
+
+      # Only kept for 1 day if publishing the release fails, so normal releases use 0 MB of Actions artifact storage.
+      - name: Keep the APKs (fallback on release failure)
+        if: failure() && steps.publish.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apks-${{ inputs.version }}
+          path: out/*.apk
+          retention-days: 1
+          if-no-files-found: ignore
