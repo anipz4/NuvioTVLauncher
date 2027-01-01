@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED-Schwarz</string>
+    <string name="look_fine_tune">"Feinabstimmung"</string>
+    <string name="look_one_theme">Überall ein Design verwenden</string>
+    <string name="look_same_as_theme">Wie das Hauptdesign</string>
+    <string name="look_posters">Poster &amp; Karten</string>
+    <string name="look_title_pages">Titelseiten</string>
+    <string name="look_live">Live-TV &amp; Sport</string>
+    <string name="look_player">Player &amp; Untertitel</string>
+    <string name="look_text">Text &amp; Größe</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Seitenleiste ausblenden</string>
+    <string name="look_hide_until_opened_sub">Zum Öffnen Links drücken</string>
+    <string name="look_divider_lines">Trennlinien</string>
+    <string name="look_divider_lines_sub">Dünne Linien zwischen den Seitengruppen</string>
+    <string name="look_reset">%1$s zurücksetzen</string>
+    <string name="look_reset_sub">Setzt diese Einstellungen auf den Ausgangszustand zurück</string>
+    <string name="look_darkness_sub">Wie dunkel die Programmübersicht und die Wiedergabeleiste sind</string>
+    <string name="look_phone_tablet">Handy &amp; Tablet</string>
+    <string name="look_same_as_tv">Wie auf dem TV</string>
+    <string name="look_same_as_tv_sub">Ausschalten, damit Handys und Tablets ein eigenes Design haben</string>
+    <string name="look_black_about">Reines Schwarz für AMOLED- und OLED-Bildschirme</string>
+    <string name="look_theme">Design</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Seitenleiste: Design</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menüleiste: Design</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Schnelleinstellungen: Design</string>
+    <string name="look_about_classic">Deckende, dunkle Flächen</string>
+    <string name="look_about_glass">Durchsichtige Flächen mit sanfter Unschärfe</string>
+    <string name="look_about_material">Sanfte Pastellfarben und rundere Formen</string>
+</resources>

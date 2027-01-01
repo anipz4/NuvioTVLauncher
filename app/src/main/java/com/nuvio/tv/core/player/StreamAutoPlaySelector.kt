@@ -14,15 +14,21 @@ object StreamAutoPlaySelector {
     fun orderAddonStreams(
         streams: List<AddonStreams>,
         installedOrder: List<String>,
-        preferredNames: Set<String> = emptySet()
+        preferredNames: Set<String> = emptySet(),
+        firstAddonName: String? = null
     ): List<AddonStreams> {
         if (streams.isEmpty()) return streams
         // The On Demand tab goes where it's set in Live TV settings (first, after
         // the first addon, or last), not wherever sorting by installed addons would put it.
         val onDemand = streams.firstOrNull { it.addonName == com.nuvio.tv.livetv.ondemand.OnDemandStreams.GROUP_NAME }
         if (onDemand != null) {
-            val rest = orderAddonStreams(streams.filter { it !== onDemand }, installedOrder, preferredNames)
+            val rest = orderAddonStreams(streams.filter { it !== onDemand }, installedOrder, preferredNames, firstAddonName)
             return com.nuvio.tv.livetv.ondemand.OnDemandStreams.placeTab(rest, onDemand)
+        }
+        // The addon being watched goes ahead of every other source, servers and debrid included.
+        if (!firstAddonName.isNullOrBlank()) {
+            val (first, rest) = streams.partition { isFromAddon(it, firstAddonName) }
+            if (first.isNotEmpty()) return first + orderAddonStreams(rest, installedOrder, preferredNames)
         }
         if (preferredNames.isNotEmpty()) {
             val (preferred, rest) = streams.partition { it.addonName in preferredNames }
@@ -48,6 +54,9 @@ object StreamAutoPlaySelector {
         val orderedAddons = addonEntries.sortedBy { addonRankByName.getValue(orderName(it)) }
         return directDebridEntries + orderedAddons + pluginEntries
     }
+
+    fun isFromAddon(group: AddonStreams, name: String): Boolean =
+        group.addonName == name || group.streams.any { it.addonName == name }
 
     private fun isPlayable(stream: Stream): Boolean {
         // External URL streams (e.g. error pages, web links) are not playable,
@@ -123,6 +132,8 @@ object StreamAutoPlaySelector {
         lowQualityGroups: LowQualityGroups = LowQualityGroups.PUSH_DOWN
     ): Stream? {
         if (streams.isEmpty()) return null
+        // "Play From On Demand First": the provider's copy goes before every rule below.
+        com.nuvio.tv.livetv.ondemand.OnDemandFirst.pick(streams, mode, qualityRules, lowQualityGroups)?.let { return it }
 
         val effectiveSource = if (!AppFeaturePolicy.pluginsEnabled && source == StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
             StreamAutoPlaySource.INSTALLED_ADDONS_ONLY
@@ -147,7 +158,8 @@ object StreamAutoPlaySelector {
                 !com.nuvio.tv.livetv.ondemand.OnDemandStreams.autoPlayAllowed &&
                 preferredBingeGroup?.trim() != com.nuvio.tv.livetv.ondemand.OnDemandStreams.BINGE_GROUP
         }
-        val candidateStreams = sourceScopedStreams.filter { stream ->
+        // Sources that were dead or kept stopping a moment ago wait their turn (Fork).
+        val candidateStreams = SourceHealth.rested(sourceScopedStreams.filter { stream ->
             if (stream.serverTarget != null) {
                 true
             } else if (isAddonStream(stream)) {
@@ -155,7 +167,7 @@ object StreamAutoPlaySelector {
             } else {
                 selectedPlugins.isEmpty() || stream.addonName in selectedPlugins
             }
-        }
+        })
         // Binge group matching takes priority over mode and source filters — even in MANUAL mode,
         // a persisted binge group should auto-play without showing the picker.
         // Search ALL streams, not just candidateStreams, since binge group reuse should

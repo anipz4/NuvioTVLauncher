@@ -15,17 +15,62 @@ class MainSettingsSearchTest {
     }
 
     @Test
-    fun `guide clock result retains its live tab and section`() {
-        val catalogue = settingsSearchCatalogue(mapOf(SettingsCategory.LIVE_TV to "Live TV"), false) { id ->
+    fun `a look setting's result opens its piece of Themes and Look`() {
+        val catalogue = settingsSearchCatalogue(mapOf(SettingsCategory.APPEARANCE to "Themes & Look"), false) { id ->
             when (id) {
                 R.string.iptv_settings_24_hour_clock -> "24-hour clock"
-                R.string.iptv_settings_guide -> "Guide"
+                R.string.look_live -> "Live TV & Sports"
                 else -> "resource $id"
             }
         }
         val result = findSettings(catalogue, "24-hour clock").single()
-        assertEquals("Live TV › Guide", result.breadcrumb)
-        assertEquals(SettingsSearchDestination(SettingsCategory.LIVE_TV, "layout", LiveTvPage.GUIDE), result.destination)
-        assertTrue(catalogue.all { it.category == SettingsCategory.LIVE_TV })
+        assertEquals("Themes & Look › Live TV & Sports", result.breadcrumb)
+        assertEquals(SettingsSearchDestination(SettingsCategory.APPEARANCE, LookPiece.LIVE_TV.name), result.destination)
+        assertTrue(catalogue.all { it.category == SettingsCategory.APPEARANCE })
+    }
+
+    @Test
+    fun `backing up by scanning a code with your phone is not offered on the phone`() {
+        fun titles(phone: Boolean) = settingsSearchCatalogue(mapOf(SettingsCategory.SHARING to "Account"), false, phone) { "resource $it" }.map { it.title }
+        assertTrue("resource ${R.string.iptv_backup_with_phone}" in titles(phone = false))
+        assertTrue("resource ${R.string.iptv_backup_with_phone}" !in titles(phone = true))
+        assertTrue("resource ${R.string.iptv_backup_save_on_tv}" in titles(phone = true))
+    }
+
+    @Test
+    fun `with Discover off its search lines are the ratings only`() {
+        fun titles(on: Boolean) = settingsSearchCatalogue(mapOf(SettingsCategory.DISCOVER to "Discover"), false, discoverOn = on) { "resource $it" }.map { it.title }
+        assertTrue("resource ${R.string.discover_row_picked}" in titles(on = true))
+        assertTrue("resource ${R.string.discover_row_picked}" !in titles(on = false))
+        assertTrue("resource ${R.string.discover_ratings_enabled}" in titles(on = false))
+    }
+
+    @Test
+    fun `sidebar settings are found by the names they had before`() {
+        val catalogue = settingsSearchCatalogue(mapOf(SettingsCategory.SIDE_MENU to "Sidebar", SettingsCategory.APPEARANCE to "Themes & Look"), false) { "resource $it" }
+        fun found(query: String) = findSettings(catalogue, query).map { it.title }
+        assertEquals(listOf("resource ${R.string.iptv_side_menu_put_back_the_usual_order}"), found("Put Back the Usual Order"))
+        assertEquals(listOf("resource ${R.string.iptv_settings_open_the_app_on}"), found("When the App Starts"))
+        assertTrue("resource ${R.string.look_divider_lines}" in found("Line Above nuTube"))
+        assertTrue("resource ${R.string.look_hide_until_opened}" in found("Hide Floating Pill"))
+        assertTrue("resource ${R.string.look_black_background}" in found("AMOLED Mode"))
+    }
+
+    @Test
+    fun `show download buttons toggle is searchable under Playback Downloads`() {
+        val catalogue = settingsSearchCatalogue(mapOf(SettingsCategory.PLAYBACK to "Playback"), false) { id ->
+            when (id) {
+                R.string.dls_title -> "Downloads"
+                R.string.dls_show_download_buttons -> "Show Download Buttons"
+                R.string.dls_show_download_buttons_hint -> "Show download options on movie and series pages and in Home menus."
+                else -> "resource $id"
+            }
+        }
+        val result = findSettings(catalogue, "Show Download Buttons").single()
+        assertEquals("Playback › Downloads", result.breadcrumb)
+        assertEquals(
+            SettingsSearchDestination(SettingsCategory.PLAYBACK, PlaybackSection.DOWNLOADS.name),
+            result.destination
+        )
     }
 }

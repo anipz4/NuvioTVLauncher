@@ -1,5 +1,7 @@
 package com.nuvio.tv.livetv.ui
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.tv.ui.components.NuvioTile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -30,23 +31,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.domain.model.CardDepthSurface
+import com.nuvio.tv.sidebarLabelInline
+import com.nuvio.tv.sidebarLabelText
 import com.nuvio.tv.ui.components.FocusMarqueeText
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.nuvioCardDepth
+import com.nuvio.tv.ui.components.pageRowFade
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.spokenHeading
 
 /**
  * A search results row for Live TV and On Demand, laid out like Nuvio's own catalog rows in
@@ -62,18 +65,23 @@ internal fun SearchResultsRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.md),
+                .padding(start = com.nuvio.tv.mobile.LocalRowStart.current, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = title,
+                text = sidebarLabelText(title), // nuTube's "nu" as in the side menu
+                inlineContent = sidebarLabelInline(NuvioTheme.colors.TextPrimary),
                 style = MaterialTheme.typography.headlineMedium,
                 color = NuvioTheme.colors.TextPrimary,
-                maxLines = 1
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.spokenHeading()
             )
         }
+        val row = rememberLazyListState()
         LazyRow(
-            contentPadding = PaddingValues(start = NuvioTheme.spacing.xxxl, end = 200.dp),
+            modifier = Modifier.pageRowFade(row),
+            state = row,
+            contentPadding = PaddingValues(start = com.nuvio.tv.mobile.LocalRowStart.current, end = 200.dp),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
             content = content
         )
@@ -101,19 +109,17 @@ internal fun SearchResultCard(
     var focused by remember { mutableStateOf(false) }
     val shape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val depth = LocalCardDepthStyle.current
+    val spoken = (listOf(title) + lines).joinToString(", ")
+    val pictured = !poster.isNullOrBlank() || !logo.isNullOrBlank()
     Column(modifier = Modifier.width(posterCardStyle.width)) {
-        Card(
+        NuvioTile(
             onClick = onClick,
             onLongClick = onLongClick,
             modifier = modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused },
-            shape = CardDefaults.shape(shape = shape),
-            colors = CardDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-            border = CardDefaults.border(
-                focusedBorder = Border(border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth), shape = shape)
-            ),
-            scale = CardDefaults.scale(focusedScale = posterCardStyle.focusedScale)
+            shape = shape,
+            fill = Color.Transparent
         ) {
             Box(
                 modifier = Modifier
@@ -127,13 +133,13 @@ internal fun SearchResultCard(
                 when {
                     !poster.isNullOrBlank() -> AsyncImage(
                         model = poster,
-                        contentDescription = title,
+                        contentDescription = spoken,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                     !logo.isNullOrBlank() -> AsyncImage(
                         model = logo,
-                        contentDescription = title,
+                        contentDescription = spoken,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize().padding(18.dp)
                     )
@@ -150,7 +156,8 @@ internal fun SearchResultCard(
                 badge?.invoke(this)
             }
         }
-        Column(modifier = Modifier.fillMaxWidth().padding(top = NuvioTheme.spacing.sm)) {
+        // Under the card, not in it: with a picture, the card says all of this itself.
+        Column(modifier = Modifier.fillMaxWidth().padding(top = NuvioTheme.spacing.sm).then(if (pictured) Modifier.clearAndSetSemantics { } else Modifier)) {
             FocusMarqueeText(
                 text = title,
                 focused = focused,
@@ -191,16 +198,12 @@ internal fun SearchResultWideCard(
 ) {
     val shape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val depth = LocalCardDepthStyle.current
-    Card(
+    NuvioTile(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth(),
-        shape = CardDefaults.shape(shape = shape),
-        colors = CardDefaults.colors(containerColor = NuvioTheme.colors.BackgroundCard, focusedContainerColor = NuvioTheme.colors.BackgroundCard),
-        border = CardDefaults.border(
-            focusedBorder = Border(border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth), shape = shape)
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.03f)
+        shape = shape,
+        fill = NuvioTheme.colors.BackgroundCard
     ) {
         // A fixed card height: long names end in "…" here (the List view shows them whole).
         Row(modifier = Modifier.fillMaxWidth().height(WIDE_CARD_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
@@ -213,8 +216,8 @@ internal fun SearchResultWideCard(
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    !poster.isNullOrBlank() -> AsyncImage(model = poster, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    !logo.isNullOrBlank() -> AsyncImage(model = logo, contentDescription = title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp))
+                    !poster.isNullOrBlank() -> AsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    !logo.isNullOrBlank() -> AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp))
                     else -> Text(text = thumbText, style = MaterialTheme.typography.titleLarge, color = NuvioTheme.colors.TextSecondary, maxLines = 1)
                 }
                 badge?.invoke(this)
@@ -270,16 +273,12 @@ internal fun SearchResultListRow(
 ) {
     val shape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val depth = LocalCardDepthStyle.current
-    Card(
+    NuvioTile(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth(),
-        shape = CardDefaults.shape(shape = shape),
-        colors = CardDefaults.colors(containerColor = NuvioTheme.colors.BackgroundCard, focusedContainerColor = NuvioTheme.colors.BackgroundCard),
-        border = CardDefaults.border(
-            focusedBorder = Border(border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth), shape = shape)
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.01f)
+        shape = shape,
+        fill = NuvioTheme.colors.BackgroundCard
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(end = 14.dp),
@@ -294,8 +293,8 @@ internal fun SearchResultListRow(
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    !poster.isNullOrBlank() -> AsyncImage(model = poster, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    !logo.isNullOrBlank() -> AsyncImage(model = logo, contentDescription = title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(6.dp))
+                    !poster.isNullOrBlank() -> AsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    !logo.isNullOrBlank() -> AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(6.dp))
                     else -> Text(text = thumbText, style = MaterialTheme.typography.titleMedium, color = NuvioTheme.colors.TextSecondary, maxLines = 1)
                 }
                 badge?.invoke(this)

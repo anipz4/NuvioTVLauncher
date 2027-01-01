@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">நேர வரம்புகள்</string>
+    <string name="time_limits_description">தினசரி வரம்பும் பூட்டிய நேரமும், %1$s-இன் PIN மூலம் திறக்கும்</string>
+    <string name="time_limits_off">அணை</string>
+    <string name="time_limits_on">இயக்கம்</string>
+    <string name="time_limits_pin_support">இந்தச் சுயவிவரத்தின் நேர வரம்புகளை மாற்ற முதன்மைச் சுயவிவரத்தின் PIN-ஐ உள்ளிடவும்.</string>
+    <string name="time_limits_watched">இன்று பார்த்தது: %1$s</string>
+    <string name="time_limits_watched_left">இன்று பார்த்தது: %1$s · மீதம்: %2$s</string>
+    <string name="time_limits_nothing">இன்னும் எதுவுமில்லை</string>
+    <string name="time_limits_none_left">எதுவுமில்லை</string>
+    <string name="time_limits_locked_now">%1$s வரை பூட்டப்பட்டுள்ளது</string>
+    <string name="time_limits_daily">தினசரி வரம்பு</string>
+    <string name="time_limits_daily_subtitle">உங்கள் எல்லாச் சாதனங்களிலும் பார்க்கும் திரைப்படங்கள், தொடர்கள், Live TV, nuTube ஆகியவை சேர்த்துக் கணக்கிடப்படும். இசை கணக்கில் இல்லை.</string>
+    <string name="time_limits_locked_hours">பூட்டிய நேரம்</string>
+    <string name="time_limits_locked_hours_subtitle">இந்த நேரத்தில் %1$s-இன் PIN மூலம் மட்டுமே சுயவிவரம் திறக்கும்.</string>
+    <string name="time_limits_starts">தொடக்கம்</string>
+    <string name="time_limits_ends">முடிவு</string>
+    <string name="time_limits_next_day">மறுநாள் %1$s</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">இந்த நேரத்தைப் பயன்படுத்த</string>
+    <string name="time_limits_every_day">ஒவ்வொரு நாளும்</string>
+    <string name="time_limits_weekdays">திங்கள் முதல் வெள்ளி வரை</string>
+    <string name="time_limits_weekend">சனி மற்றும் ஞாயிறு</string>
+    <string name="time_limits_add">நேரம் சேர்</string>
+    <string name="time_limits_add_subtitle">%1$s இன்னும் எவ்வளவு நேரம் பார்க்கலாம்?</string>
+    <string name="time_limits_rest_of_day">இன்றைய மீதி நேரம்</string>
+    <string name="time_limits_added">%1$s-க்கு கூடுதல் நேரம் கிடைத்தது.</string>
+    <string name="time_limits_up_title">இன்றைக்கு இவ்வளவுதான்</string>
+    <string name="time_limits_up_text">%1$s-இன் இன்றைய நேரம் முடிந்தது (%2$s). நாளை மீண்டும் பார்க்கலாம்.</string>
+    <string name="time_limits_locked_title">%1$s வரை பூட்டப்பட்டுள்ளது</string>
+    <string name="time_limits_locked_text">%1$s-இன் சுயவிவரம் தற்போது மூடப்பட்டுள்ளது.</string>
+    <string name="time_limits_up_hint">%1$s-இன் PIN மூலம் இங்கே அல்லது வேறு சாதனத்திலிருந்து நேரம் சேர்க்கலாம்.</string>
+    <string name="time_limits_up_pin_support">நேரம் சேர்க்க முதன்மைச் சுயவிவரத்தின் PIN-ஐ உள்ளிடவும்.</string>
+    <string name="time_limits_switch">சுயவிவரம் மாற்று</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">%1$d நிமிடம் மீதம்</item>
+        <item quantity="other">%1$d நிமிடங்கள் மீதம்</item>
+    </plurals>
+</resources>

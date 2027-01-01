@@ -1,15 +1,6 @@
 package com.nuvio.tv.core.launcher
 
 import android.content.Context
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,35 +8,34 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * First run, set up from the phone: the TV's first screen is the phone's QR code, and the phone carries on after the
- * TV's part is done. It offers Nuvio sign-in (the link the TV's sign-in screen would show as a QR code, opened right
- * on the phone; or Skip), then "You're all set" with optional extras: speed up the app now, check what this TV can
- * play, and test the internet speed. The page and server are [PhonePairingSession] / [LauncherSetupPage].
+ * First run, set up from the phone: the TV's first screen is the phone's QR code. One scan starts both halves: the phone
+ * signs in to Nuvio ([PhoneSignInBridge]) while the TV sets itself up and shows how that goes. The page and server are
+ * [PhonePairingSession] / [LauncherSetupPage].
  */
 internal object PhoneSetupHost {
     private var session: PhonePairingSession? = null
-    /** The phone's page is open, so the phone carries on with sign-in and the TV waits ([PhoneSignInBridge]). */
-    val active = MutableStateFlow(false)
     private var watchdog: Job? = null
+    /** The TV shows the setup: it may be waiting for its owner long after the phone was put away. */
+    @Volatile var onScreen = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** The first-run session, started once. Null where the on-device setup isn't available. */
     fun start(context: Context): PhonePairingSession? = synchronized(this) {
         session?.let { return it }
         val setup = LocalAdbSetupFactory.create(context) ?: return null
-        val s = PhonePairingSession(context, setup, firstRun = true).also { it.startPhoneServer() }
+        val s = PhonePairingSession(context, setup).also { it.startPhoneServer(); it.startWhenReady() }
         session = s
-        active.value = true
         // The page can run tools on this TV, so it doesn't stay open on the network for good: it closes once nobody
         // has used it for a while after the TV's part is done.
         watchdog = scope.launch {
             while (true) {
                 delay(60_000)
-                if (s.idleForMs() > IDLE_CLOSE_MS) {
+                if (!onScreen && s.idleForMs() > IDLE_CLOSE_MS) {
                     stop()
                     break
                 }
@@ -58,48 +48,26 @@ internal object PhoneSetupHost {
         watchdog?.cancel()
         session?.stop()
         session = null
-        active.value = false
     }
 
     private const val IDLE_CLOSE_MS = 15 * 60_000L
 }
 
 /**
- * Nuvio sign-in, from the phone. The TV's sign-in screen publishes its sign-in link here ([Hook], one line in
- * AuthQrSignInScreen) and takes the phone's Skip back from here.
+ * Nuvio sign-in, from the phone. On first run the setup's QR code also signs in: the wizard starts Nuvio's QR login
+ * itself (SetupPhoneSignIn) and publishes its link here for the phone page. The TV hears of the approval from Nuvio, so
+ * nobody has to come back to that page.
  */
 internal object PhoneSignInBridge {
-    /** The link the sign-in QR code holds, while the sign-in screen is up. */
+    /** The link Nuvio's sign-in QR code holds, while the sign-in is still to do. */
     val url = MutableStateFlow<String?>(null)
-    val signedIn = MutableStateFlow(false)
-    /** The sign-in screen is the first-run one, where Skip carries on to Home. */
-    val skippable = MutableStateFlow(false)
+    /** Sign-in is still to do. */
+    val pending = MutableStateFlow(false)
     private val skips = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Skipped, on the phone or on the TV. */
+    val skipRequests: SharedFlow<Unit> = skips
 
-    fun skip(): Boolean = skippable.value && skips.tryEmit(Unit)
-
-    /** Called by the sign-in screen with its link and state; [onSkip] is the screen's own "continue without". */
-    @Composable
-    fun Hook(link: String?, isSignedIn: Boolean, firstRun: Boolean, onSkip: () -> Unit) {
-        val skip by rememberUpdatedState(onSkip)
-        url.value = link
-        signedIn.value = isSignedIn
-        skippable.value = firstRun
-        DisposableEffect(Unit) {
-            onDispose {
-                url.value = null
-                skippable.value = false
-            }
-        }
-        LaunchedEffect(Unit) { skips.collect { skip() } }
-        // First run set up from the phone: the phone is where the sign-in is, so the TV says so instead of showing its
-        // own QR code (still there underneath, for "Sign in on this TV instead" or Back).
-        val phoneActive by PhoneSetupHost.active.collectAsState()
-        var onTv by rememberSaveable { mutableStateOf(false) }
-        if (firstRun && phoneActive && !onTv && !isSignedIn) {
-            com.nuvio.tv.ui.screens.setup.PhoneSignInWaiting(onTvInstead = { onTv = true }, onSkip = { skip() })
-        }
-    }
+    fun skip(): Boolean = pending.value && skips.tryEmit(Unit)
 }
 
 /** Run by the setup right after Home and notifications ([SetupStep.CHECKS]): quick, so nobody has to ask for them. */

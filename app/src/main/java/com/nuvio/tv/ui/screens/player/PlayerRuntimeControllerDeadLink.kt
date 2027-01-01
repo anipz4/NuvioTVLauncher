@@ -29,8 +29,8 @@ internal fun PlayerRuntimeController.dismissDeadLinkCard() {
 }
 
 /**
- * Plays the best source other than the dead one. The dead link is already marked, so the list no
- * longer offers it. Sources come in the order auto source selection would pick them, then in list
+ * Plays the best source other than the dead one. The dead link is already marked, so it is
+ * never picked. Sources come in the order auto source selection would pick them, then in list
  * order. When none of the first few plays, the sources panel opens so the user can choose.
  */
 internal fun PlayerRuntimeController.playNextBestMatchAfterDeadLink() {

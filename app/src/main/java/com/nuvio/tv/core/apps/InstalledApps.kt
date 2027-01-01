@@ -38,7 +38,14 @@ private const val CUSTOM_ICON_MAX_PX = 512
  * An app shown in the side menu: its name (the user's own, if they renamed it) and its logo ([MenuIcons]).
  * [glyph]: the logo is one colour, tinted like the menu's own icons; otherwise it is shown grey.
  */
-data class MenuApp(val packageName: String, val label: String, val icon: Bitmap?, val glyph: Boolean)
+data class MenuApp(
+    val packageName: String,
+    val label: String,
+    val icon: Bitmap?,
+    val glyph: Boolean,
+    /** A link to the picture instead of [icon]: a radio station's logo in Quick Settings. */
+    val picture: String? = null
+)
 
 /** One app that can be opened from the launcher. */
 data class InstalledApp(
@@ -58,8 +65,13 @@ data class InstalledApp(
     /** The user hid this app from the Apps page (this profile). The gear panel's Apps still lists it. */
     val hiddenOnPage: Boolean = false,
     /** Pinned to the side menu, like a taskbar shortcut (this profile). */
-    val pinned: Boolean = false
-)
+    val pinned: Boolean = false,
+    /** The user hid this app from the gear panel's Apps (this profile). Settings > Hidden apps brings it back. */
+    val hiddenInGear: Boolean = false
+) {
+    /** Hidden from at least one place: listed in Settings > Hidden apps. */
+    val hiddenAnywhere: Boolean get() = hidden || hiddenOnPage || hiddenInGear
+}
 
 /**
  * The app tiles' pictures, by app and tile shape. Sized by memory (24 MB), not count: Home's row, the Apps page and
@@ -71,8 +83,8 @@ object AppTileImages {
     val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
-    fun key(app: InstalledApp, shape: AppTileShape) = app.packageName + "|" + app.iconKey + "|" + shape.key
-    fun peek(app: InstalledApp, shape: AppTileShape): Bitmap? = cache.get(key(app, shape))
+    fun key(app: InstalledApp, shape: AppTileShape, look: AppTileLook) = app.packageName + "|" + app.iconKey + "|" + shape.key + "|" + look.name
+    fun peek(app: InstalledApp, shape: AppTileShape, look: AppTileLook): Bitmap? = cache.get(key(app, shape, look))
 }
 
 /**
@@ -84,6 +96,7 @@ object AppTileImages {
 class InstalledAppsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val iconPackManager: IconPackManager,
+    private val ownPackDownload: OwnPackDownload,
     private val profileManager: com.nuvio.tv.core.profile.ProfileManager
 ) {
     private val pm: PackageManager get() = context.packageManager
@@ -104,12 +117,19 @@ class InstalledAppsRepository @Inject constructor(
     private val savedOrder = MutableStateFlow(AppOrder.decode(prefs.getString(KEY_ORDER, null)))
     private val savedLabels = MutableStateFlow(AppLabels.decode(prefs.getString(KEY_LABELS, null)))
     // The icon pack used for every app (a package name), and icons picked for single apps.
-    private val savedPack = MutableStateFlow(prefs.getString(KEY_ICON_PACK, null)?.takeIf { it.isNotBlank() })
+    private val savedPack = MutableStateFlow(packIn(prefs))
+    private val _ownPackInstalled = MutableStateFlow(iconPackManager.isIconPackInstalled(IconPackManager.DEFAULT_PACK))
+    /** Whether Nuvio Launcher Icons is on this device. */
+    val ownPackInstalled: StateFlow<Boolean> = _ownPackInstalled.asStateFlow()
+    // Nuvio Launcher Icons was asked for in Settings, so it replaces the chosen pack once it is installed.
+    @Volatile private var useOwnPackNext = false
     private val savedIcons = MutableStateFlow(AppLabels.decode(prefs.getString(KEY_ICONS, null)))
     // Apps the user hid from the Home row (package names).
     private val savedHidden = MutableStateFlow(AppHidden.decode(prefs.getString(KEY_HIDDEN, null)))
     // Apps the user hid from the Apps page (package names).
     private val savedHiddenPage = MutableStateFlow(AppHidden.decode(prefs.getString(KEY_HIDDEN_PAGE, null)))
+    // Apps the user hid from the gear panel's Apps (package names).
+    private val savedHiddenGear = MutableStateFlow(AppHidden.decode(prefs.getString(KEY_HIDDEN_GEAR, null)))
     // Apps pinned to the side menu (package names), in the order they were pinned.
     private val savedPinned = MutableStateFlow(AppOrder.decode(prefs.getString(KEY_PINNED, null)))
 
@@ -125,27 +145,57 @@ class InstalledAppsRepository @Inject constructor(
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob()).launch {
             settingsRestored.collect { if (it > 0) reload() }
         }
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob()).launch {
+            com.nuvio.tv.mobile.PhoneOwnMenu.state.collect { savedPinned.value = pinnedIn(prefs) }
+        }
     }
 
     /** Settings Sync wrote this profile's arrangement from another TV: read it again. */
     fun reload() = readSaved(prefsFor(com.nuvio.tv.core.profile.ActiveProfile.id))
+
+    /** The pinned apps: a phone's own ones when it keeps its own menu. */
+    private fun pinnedIn(saved: android.content.SharedPreferences) = AppOrder.decode(
+        com.nuvio.tv.mobile.PhoneOwnMenu.of(profileManager.activeProfileId.value)?.pinned ?: saved.getString(KEY_PINNED, null))
+
+    /** The icon pack in use: the one chosen, or Nuvio Launcher Icons when it is installed and nothing was chosen. */
+    private fun packIn(saved: android.content.SharedPreferences): String? =
+        IconChoice.pack(saved.getString(KEY_ICON_PACK, null)) { iconPackManager.isIconPackInstalled(it) }
+
+    /** Nuvio Launcher Icons can have been installed or removed: uses it, or stops using it. */
+    private fun checkOwnPack() {
+        val installed = iconPackManager.isIconPackInstalled(IconPackManager.DEFAULT_PACK)
+        _ownPackInstalled.value = installed
+        if (installed) {
+            ownPackDownload.clear()
+            if (useOwnPackNext) setIconPack(IconPackManager.DEFAULT_PACK)
+            useOwnPackNext = false
+        }
+        savedPack.value = packIn(prefs)
+    }
+
+    /** Downloads Nuvio Launcher Icons; [useForAll] also makes it the pack in use when another one was chosen. */
+    fun downloadOwnPack(useForAll: Boolean) {
+        if (useForAll) useOwnPackNext = true
+        ownPackDownload.start()
+    }
 
     private fun readSaved(next: android.content.SharedPreferences) {
         prefs = next
         images.evictAll()
         savedOrder.value = AppOrder.decode(next.getString(KEY_ORDER, null))
         savedLabels.value = AppLabels.decode(next.getString(KEY_LABELS, null))
-        savedPack.value = next.getString(KEY_ICON_PACK, null)?.takeIf { it.isNotBlank() }
+        savedPack.value = packIn(next)
         savedIcons.value = AppLabels.decode(next.getString(KEY_ICONS, null))
         savedHidden.value = AppHidden.decode(next.getString(KEY_HIDDEN, null))
         savedHiddenPage.value = AppHidden.decode(next.getString(KEY_HIDDEN_PAGE, null))
-        savedPinned.value = AppOrder.decode(next.getString(KEY_PINNED, null))
+        savedHiddenGear.value = AppHidden.decode(next.getString(KEY_HIDDEN_GEAR, null))
+        savedPinned.value = pinnedIn(next)
     }
     val order: StateFlow<List<String>> = savedOrder.asStateFlow()
     val selectedIconPack: StateFlow<String?> = savedPack.asStateFlow()
 
     /** Emits the current list at once, then again whenever the set of apps or their order changes. */
-    val apps: Flow<List<InstalledApp>> = combine(installed(), savedOrder, savedLabels, savedPack, savedIcons, savedHidden, savedHiddenPage, savedPinned) { values ->
+    val apps: Flow<List<InstalledApp>> = combine(installed(), savedOrder, savedLabels, savedPack, savedIcons, savedHidden, savedHiddenPage, savedPinned, savedHiddenGear) { values ->
         @Suppress("UNCHECKED_CAST")
         val list = values[0] as List<InstalledApp>
         @Suppress("UNCHECKED_CAST")
@@ -161,10 +211,12 @@ class InstalledAppsRepository @Inject constructor(
         val hiddenPage = values[6] as Set<String>
         @Suppress("UNCHECKED_CAST")
         val pinned = (values[7] as List<String>).toSet()
+        @Suppress("UNCHECKED_CAST")
+        val hiddenGear = values[8] as Set<String>
         AppOrder.apply(
             list.map { app ->
                 val named = labels[app.packageName]?.let { app.copy(label = it) } ?: app
-                named.copy(iconKey = IconChoice.key(pack, icons[app.packageName]), hidden = app.packageName in hidden, hiddenOnPage = app.packageName in hiddenPage, pinned = app.packageName in pinned)
+                named.copy(iconKey = IconChoice.key(pack, icons[app.packageName]), hidden = app.packageName in hidden, hiddenOnPage = app.packageName in hiddenPage, pinned = app.packageName in pinned, hiddenInGear = app.packageName in hiddenGear)
             },
             order
         )
@@ -187,6 +239,13 @@ class InstalledAppsRepository @Inject constructor(
         savedHiddenPage.value = updated
     }
 
+    /** Hides [app] from the gear panel's Apps ([hidden] true) or shows it there again, for the active profile. */
+    fun setHiddenInGear(app: InstalledApp, hidden: Boolean) {
+        val updated = AppHidden.set(savedHiddenGear.value, app.packageName, hidden)
+        prefs.edit().putString(KEY_HIDDEN_GEAR, AppHidden.encode(updated)).apply()
+        savedHiddenGear.value = updated
+    }
+
     /** The apps pinned to the side menu (package names, in the order pinned), for the profile in use. Where they sit in the menu is part of the page order (SideMenuPages.orderWithApps). */
     val pinned: StateFlow<List<String>> = savedPinned.asStateFlow()
 
@@ -205,14 +264,16 @@ class InstalledAppsRepository @Inject constructor(
     }
 
     private fun savePinned(list: List<String>) {
-        prefs.edit().putString(KEY_PINNED, AppOrder.encode(list)).apply()
+        val own = com.nuvio.tv.mobile.PhoneOwnMenu.edit(profileManager.activeProfileId.value) { it.copy(pinned = AppOrder.encode(list)) }
+        if (!own) prefs.edit().putString(KEY_PINNED, AppOrder.encode(list)).apply()
         savedPinned.value = list
     }
 
     /** Uses the icon pack [packageName] for every app; null goes back to each app's own icon. Per-app picks are kept. */
     fun setIconPack(packageName: String?) {
         val clean = packageName?.takeIf { it.isNotBlank() }
-        prefs.edit().apply { if (clean == null) remove(KEY_ICON_PACK) else putString(KEY_ICON_PACK, clean) }.apply()
+        // Empty, not removed: it means the apps' own icons, not "nothing chosen yet", and Settings Sync would bring it back.
+        prefs.edit().putString(KEY_ICON_PACK, clean.orEmpty()).apply()
         images.evictAll()
         savedPack.value = clean
     }
@@ -295,6 +356,7 @@ class InstalledAppsRepository @Inject constructor(
                 // An icon pack that was updated or removed must be read again.
                 iconPackManager.invalidateCache(i?.data?.schemeSpecificPart)
                 images.evictAll()
+                checkOwnPack()
                 trySend(Unit)
             }
         }
@@ -306,6 +368,7 @@ class InstalledAppsRepository @Inject constructor(
             addDataScheme("package")
         }
         context.registerReceiver(receiver, filter)
+        checkOwnPack()
         trySend(Unit)
         awaitClose { runCatching { context.unregisterReceiver(receiver) } }
     }.refreshSafely(fallback = emptyList()) { query() }.flowOn(Dispatchers.IO)
@@ -317,6 +380,7 @@ class InstalledAppsRepository @Inject constructor(
         private const val KEY_ICONS = "icons"
         private const val KEY_HIDDEN = "hidden"
         private const val KEY_HIDDEN_PAGE = "hidden_page"
+        private const val KEY_HIDDEN_GEAR = "hidden_gear"
         private const val KEY_PINNED = "pinned_menu"
 
         /** Ticks when Settings Sync wrote this TV's app arrangement from another TV (LauncherSettingsSync). */
@@ -345,12 +409,12 @@ class InstalledAppsRepository @Inject constructor(
     }
 
     /** The app's banner (TV apps) or icon for [tileShape], from the icon pack if one applies, loaded off the main thread and remembered. */
-    suspend fun image(app: InstalledApp, tileShape: AppTileShape = AppTileShapeStore.shape.value): Bitmap? {
-        val cacheKey = AppTileImages.key(app, tileShape)
+    suspend fun image(app: InstalledApp, tileShape: AppTileShape = AppTileShapeStore.shape.value, look: AppTileLook = AppTileLook.DARK): Bitmap? {
+        val cacheKey = AppTileImages.key(app, tileShape, look)
         images.get(cacheKey)?.let { return it }
         return withContext(Dispatchers.IO) {
-            chosenIcon(app.packageName, app.componentName)?.let { picked ->
-                val art = if (tileShape.usesIcon) AppTileArt.prepare(picked, tileShape.round) else picked
+            chosenIcon(app.packageName, app.componentName, if (tileShape.usesIcon) PackPicture.ICON else PackPicture.BANNER, look)?.let { picked ->
+                val art = if (tileShape.usesIcon) AppTileArt.prepare(picked, tileShape.round, look) else picked
                 images.put(cacheKey, art)
                 return@withContext art
             }
@@ -374,22 +438,22 @@ class InstalledAppsRepository @Inject constructor(
      * The icon the user chose for [packageName] in Apps: an image picked from a file, an icon picked from a pack, or
      * the icon pack's icon for it. Null for the app's own icon. Call off the main thread.
      */
-    private suspend fun chosenIcon(packageName: String, component: android.content.ComponentName?): Bitmap? {
-        val choice = savedIcons.value[packageName]
-        val pack = savedPack.value
-        IconChoice.fileName(choice)?.let { name ->
+    private suspend fun chosenIcon(packageName: String, component: ComponentName?, picture: PackPicture, look: AppTileLook = AppTileLook.DARK): Bitmap? {
+        IconChoice.fileName(savedIcons.value[packageName])?.let { name ->
             runCatching { BitmapFactory.decodeFile(File(customIconDir(), name).path) }.getOrNull()?.let { return it }
         }
         return runCatching {
-            when {
-                choice == IconChoice.SYSTEM -> null
-                choice != null -> IconChoice.parse(choice)?.let { (packPackage, drawable) ->
-                    iconPackManager.loadSpecificIcon(packPackage, drawable)
-                }
-                pack != null -> iconPackManager.loadIconForApp(packageName, component, pack)
-                else -> null
-            }?.asAndroidBitmap()
+            packDrawable(packageName, component)
+                ?.let { (pack, drawable) -> iconPackManager.loadSpecificIcon(pack, drawable, picture, look) }?.asAndroidBitmap()
         }.getOrNull()
+    }
+
+    /** The pack and drawable [packageName] gets its icon from; null when it uses its own icon or an image. */
+    private fun packDrawable(packageName: String, component: ComponentName?): Pair<String, String>? {
+        val choice = savedIcons.value[packageName]
+        if (choice != null) return IconChoice.parse(choice)
+        val pack = savedPack.value ?: return null
+        return iconPackManager.drawableForApp(packageName, component, pack)?.let { pack to it }
     }
 
     /** Opens the app. False when it has nothing to open (for example it was just removed). */
@@ -417,7 +481,18 @@ class InstalledAppsRepository @Inject constructor(
             ?: return false
         return runCatching {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess.also { opened -> if (opened) RecentApps.note(context, packageName) }
+    }
+
+    /** Opens [link] in the app [packageName]; when it doesn't take the link, its search for [name], or just the app. False when nothing opens. */
+    fun openLink(packageName: String, link: String, name: String): Boolean {
+        fun opens(intent: Intent) = runCatching {
+            context.startActivity(intent.setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
+        val opened = opens(Intent(Intent.ACTION_VIEW, Uri.parse(link)).putExtra("source", "30")) || // Netflix on a TV ignores the link without it
+            opens(Intent(Intent.ACTION_SEARCH).putExtra(android.app.SearchManager.QUERY, name))
+        if (opened) RecentApps.note(context, packageName)
+        return opened || launch(packageName)
     }
 
     /**
@@ -431,7 +506,10 @@ class InstalledAppsRepository @Inject constructor(
         val key = packageName + "|" + IconChoice.key(savedPack.value, savedIcons.value[packageName])
         val icon = menuIcons.get(key) ?: runCatching {
             val component = (pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName))?.component
-            MenuIcons.load(context, pm, packageName, chosenIcon(packageName, component))
+            packDrawable(packageName, component)
+                ?.let { (pack, drawable) -> iconPackManager.loadMenuGlyph(pack, drawable) }
+                ?.let { MenuIcons.glyph(it.asAndroidBitmap()) }
+                ?: MenuIcons.load(context, pm, packageName, chosenIcon(packageName, component, PackPicture.ICON))
         }.getOrNull()?.also { menuIcons.put(key, it) }
         MenuApp(packageName, label, icon?.bitmap, icon?.glyph == true)
     }
@@ -467,6 +545,19 @@ object IconChoice {
         if (choice == null || !choice.startsWith(PREFIX)) return null
         val parts = choice.removePrefix(PREFIX).split(':', limit = 2)
         return if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) parts[0] to parts[1] else null
+    }
+
+    /** The pack in use for a [saved] choice: none saved yet is Nuvio Launcher Icons if it's [installed], empty is no pack. */
+    fun pack(saved: String?, installed: (String) -> Boolean): String? =
+        if (saved == null) IconPackManager.DEFAULT_PACK.takeIf(installed) else saved.takeIf { it.isNotBlank() }
+
+    /**
+     * The drawables of a pack ([every]) to offer first for an app called [label]: its [own], then those named after it.
+     */
+    fun firstFor(label: String, own: String?, every: List<String>): List<String> {
+        val name = label.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        val named = if (name.length < 3) emptyList() else every.filter { "_${it.lowercase()}_".contains("_${name}_") }
+        return (listOfNotNull(own) + named).distinct()
     }
 
     /** Changes whenever the pack or this app's own choice does. */

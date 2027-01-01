@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Czerń AMOLED</string>
+    <string name="look_fine_tune">Dostrojenie</string>
+    <string name="look_one_theme">Jeden motyw wszędzie</string>
+    <string name="look_same_as_theme">Jak motyw główny</string>
+    <string name="look_posters">Plakaty i karty</string>
+    <string name="look_title_pages">Strony tytułów</string>
+    <string name="look_live">Telewizja na żywo i sport</string>
+    <string name="look_player">Odtwarzacz i napisy</string>
+    <string name="look_text">Tekst i rozmiar</string>
+    <string name="look_modern">Nowoczesny</string>
+    <string name="look_hide_until_opened">Ukryj pasek boczny</string>
+    <string name="look_hide_until_opened_sub">Naciśnij W lewo, aby go otworzyć</string>
+    <string name="look_divider_lines">Linie oddzielające</string>
+    <string name="look_divider_lines_sub">Cienkie linie między grupami stron</string>
+    <string name="look_reset">Resetuj: %1$s</string>
+    <string name="look_reset_sub">Przywraca te ustawienia do stanu początkowego</string>
+    <string name="look_darkness_sub">Jak ciemne są przewodnik i pasek odtwarzania</string>
+    <string name="look_phone_tablet">Telefon i tablet</string>
+    <string name="look_same_as_tv">Jak na telewizorze</string>
+    <string name="look_same_as_tv_sub">Wyłącz, aby telefony i tablety miały własny motyw</string>
+    <string name="look_black_about">Pełna czerń na ekrany AMOLED i OLED</string>
+    <string name="look_theme">Motyw</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Pasek boczny: Motyw</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Pasek menu: Motyw</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Szybkie ustawienia: Motyw</string>
+    <string name="look_about_classic">Pełne, ciemne panele</string>
+    <string name="look_about_glass">Przezroczyste panele z lekkim rozmyciem</string>
+    <string name="look_about_material">Łagodne pastelowe kolory i okrąglejsze kształty</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">மூலப் பக்கங்களில் ஸ்ட்ரீமிங் ஆப்ஸ்</string>
+    <string name="app_sources_sub">இந்தச் சாதனத்தில் படம் அல்லது எபிசோடு உள்ள Netflix, Prime Video போன்ற ஸ்ட்ரீமிங் ஆப்ஸை மற்ற மூலங்களுக்குப் பிறகு காட்டி, அங்கேயே திறக்கும். தலைப்பின் பெயரும் உங்கள் நாடும் JustWatch-க்கு அனுப்பப்படும்.</string>
+    <string name="app_sources_group">ஸ்ட்ரீமிங் ஆப்ஸ்</string>
+    <string name="app_sources_watch_on">%1$s-இல் பாருங்கள்</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · ஆப்ஸில் எபிசோடைச் சரிபாருங்கள்</string>
+    <string name="app_sources_subscription">சந்தா</string>
+    <string name="app_sources_free">இலவசம்</string>
+    <string name="app_sources_free_with_ads">விளம்பரங்களுடன் இலவசம்</string>
+    <string name="app_sources_rent">வாடகை</string>
+    <string name="app_sources_buy">வாங்கு</string>
+</resources>

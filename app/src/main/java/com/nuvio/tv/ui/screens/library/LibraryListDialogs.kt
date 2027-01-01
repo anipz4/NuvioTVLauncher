@@ -1,10 +1,18 @@
 package com.nuvio.tv.ui.screens.library
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.tv.ui.components.rowEdgeFade
+import com.nuvio.tv.ui.components.skinShape
+import com.nuvio.tv.ui.components.NuvioActionButton
+import com.nuvio.tv.ui.components.skinPanel
+import com.nuvio.tv.ui.components.NUVIO_TAB_LIFT_ROOM
+import com.nuvio.tv.ui.util.textBoxKeys
+import com.nuvio.tv.ui.util.tryRequestFocus
 import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.getValue
@@ -26,25 +33,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
+import com.nuvio.tv.mobile.MobileTouchDialog as Dialog
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.LibraryListPrivacy
-import kotlinx.coroutines.delay
 import com.nuvio.tv.domain.model.localizedTitle
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -53,6 +55,8 @@ import androidx.compose.ui.text.style.TextDirection
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tracking.TrackingListManagementCapabilities
 import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
+import com.nuvio.tv.ui.screens.collection.requestFocusWhenReady
+import com.nuvio.tv.ui.util.spokenHeading
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -73,36 +77,31 @@ internal fun ManageListsDialog(
     val personalTabs = remember(tabs) { tabs.filter { it.type == LibraryListTab.Type.PERSONAL } }
     val firstFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(personalTabs.size, pending) {
-        if (pending) return@LaunchedEffect
-        val target = firstFocusRequester
-        val focused = runCatching { target.requestFocus() }.isSuccess
-        if (!focused) {
-            delay(16)
-            runCatching { target.requestFocus() }
-        }
-    }
-
     Dialog(onDismissRequest = onDismiss) {
         AmbientDialogEffect(onDismiss)
+        LaunchedEffect(personalTabs.size, pending) {
+            if (pending) return@LaunchedEffect
+            requestFocusWhenReady(firstFocusRequester)
+        }
         Box(
             modifier = Modifier
                 .width(620.dp)
-                .background(NuvioTheme.colors.BackgroundElevated, RoundedCornerShape(NuvioTheme.radii.xl))
+                .skinPanel(skinShape(NuvioTheme.skin.parts.dialogCorner), border = null)
                 .padding(NuvioTheme.spacing.xl)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     text = stringResource(R.string.library_manage_lists),
                     style = MaterialTheme.typography.titleLarge,
-                    color = NuvioTheme.colors.TextPrimary
+                    color = NuvioTheme.colors.TextPrimary,
+                    modifier = Modifier.spokenHeading()
                 )
 
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFFFB6B6)
+                        color = NuvioTheme.colors.ErrorSoft
                     )
                 }
 
@@ -121,7 +120,8 @@ internal fun ManageListsDialog(
                     ) {
                         items(personalTabs, key = { it.key }) { tab ->
                             val selected = tab.key == selectedKey
-                            Button(
+                            NuvioActionButton(
+                                text = tab.localizedTitle(),
                                 onClick = { onSelect(tab.key) },
                                 enabled = !pending,
                                 modifier = (if (tab.key == personalTabs.firstOrNull()?.key) {
@@ -134,76 +134,50 @@ internal fun ManageListsDialog(
                                     role = Role.Tab
                                     this.selected = selected
                                 },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = if (selected) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard,
-                                    contentColor = NuvioTheme.colors.TextPrimary
-                                )
-                            ) {
-                                Text(
-                                    text = tab.localizedTitle(),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                                selected = selected
+                            )
                         }
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
+                    NuvioActionButton(
+                        text = stringResource(R.string.library_list_create),
                         onClick = onCreate,
                         modifier = if (personalTabs.isEmpty()) Modifier.focusRequester(firstFocusRequester) else Modifier,
-                        enabled = !pending,
-                        colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
-                            contentColor = NuvioTheme.colors.TextPrimary
-                        )
-                    ) { Text(stringResource(R.string.library_list_create)) }
-                    Button(
+                        enabled = !pending
+                    )
+                    NuvioActionButton(
+                        text = stringResource(R.string.library_list_edit),
                         onClick = onEdit,
-                        enabled = !pending && selectedKey != null,
-                        colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
-                            contentColor = NuvioTheme.colors.TextPrimary
-                        )
-                    ) { Text(stringResource(R.string.library_list_edit)) }
+                        enabled = !pending && selectedKey != null
+                    )
                     if (capabilities.supportsReordering) {
-                        Button(
+                        NuvioActionButton(
+                            text = stringResource(R.string.library_list_move_up),
                             onClick = onMoveUp,
-                            enabled = !pending && selectedKey != null,
-                            colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
-                                contentColor = NuvioTheme.colors.TextPrimary
-                            )
-                        ) { Text(stringResource(R.string.library_list_move_up)) }
-                        Button(
+                            enabled = !pending && selectedKey != null
+                        )
+                        NuvioActionButton(
+                            text = stringResource(R.string.library_list_move_down),
                             onClick = onMoveDown,
-                            enabled = !pending && selectedKey != null,
-                            colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
-                                contentColor = NuvioTheme.colors.TextPrimary
-                            )
-                        ) { Text(stringResource(R.string.library_list_move_down)) }
+                            enabled = !pending && selectedKey != null
+                        )
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
+                    NuvioActionButton(
+                        text = stringResource(R.string.library_list_delete),
                         onClick = onDelete,
                         enabled = !pending && selectedKey != null,
-                        colors = ButtonDefaults.colors(
-                            containerColor = Color(0xFF4A2323),
-                            contentColor = NuvioTheme.colors.TextPrimary
-                        )
-                    ) { Text(stringResource(R.string.library_list_delete)) }
-                    Button(
+                        danger = true
+                    )
+                    NuvioActionButton(
+                        text = stringResource(R.string.library_list_close),
                         onClick = onDismiss,
-                        enabled = !pending,
-                        colors = ButtonDefaults.colors(
-                            containerColor = NuvioTheme.colors.BackgroundCard,
-                            contentColor = NuvioTheme.colors.TextPrimary
-                        )
-                    ) { Text(stringResource(R.string.library_list_close)) }
+                        enabled = !pending
+                    )
                 }
             }
         }
@@ -262,7 +236,8 @@ internal fun ListEditorDialog(
                         keyboardController?.show()
                     }
                     false
-                },
+                }
+                .textBoxKeys(),
             enabled = !pending,
             readOnly = !nameEditing,
             singleLine = true,
@@ -311,7 +286,8 @@ internal fun ListEditorDialog(
                             keyboardController?.show()
                         }
                         false
-                    },
+                    }
+                    .textBoxKeys(),
                 enabled = !pending,
                 readOnly = !descriptionEditing,
                 minLines = 3,
@@ -340,10 +316,12 @@ internal fun ListEditorDialog(
             color = NuvioTheme.extendedColors.textSecondary
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val privacyRow = rememberLazyListState()
+        LazyRow(modifier = Modifier.rowEdgeFade(privacyRow), state = privacyRow, contentPadding = PaddingValues(horizontal = NUVIO_TAB_LIFT_ROOM), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(capabilities.privacyOptions, key = { it.name }) { privacy ->
                 val selected = privacy == state.privacy
-                Button(
+                NuvioActionButton(
+                    text = privacy.apiValue.replaceFirstChar { it.uppercase() },
                     onClick = { onPrivacyChanged(privacy) },
                     enabled = !pending,
                     modifier = Modifier.semantics {
@@ -352,26 +330,16 @@ internal fun ListEditorDialog(
                         // instead of reading the write-only semantics property.
                         this.selected = privacy == state.privacy
                     },
-                    colors = ButtonDefaults.colors(
-                        containerColor = if (selected) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard,
-                        contentColor = NuvioTheme.colors.TextPrimary
-                    )
-                ) {
-                    Text(privacy.apiValue.replaceFirstChar { it.uppercase() })
-                }
+                    selected = selected
+                )
             }
         }
 
-        Button(
+        NuvioActionButton(
+            text = if (pending) stringResource(R.string.action_saving) else stringResource(R.string.action_save),
             onClick = onSave,
             enabled = !pending,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                contentColor = NuvioTheme.colors.TextPrimary
-            )
-        ) {
-            Text(if (pending) stringResource(R.string.action_saving) else stringResource(R.string.action_save))
-        }
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

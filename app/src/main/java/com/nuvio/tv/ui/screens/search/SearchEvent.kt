@@ -1,8 +1,8 @@
 package com.nuvio.tv.ui.screens.search
 
 sealed interface SearchEvent {
-    /** [cleared]: the Clear button emptied the field, so it is never taken for a recomposition artifact. */
-    data class QueryChanged(val query: String, val cleared: Boolean = false) : SearchEvent
+    data class QueryChanged(val query: String) : SearchEvent
+    data object ClearQuery : SearchEvent
     data object SubmitSearch : SearchEvent
     /** Moving from the text input to the results confirms the current search (see #2928 review). */
     data object RememberSearchFromTextInput : SearchEvent
@@ -15,10 +15,6 @@ sealed interface SearchEvent {
         val type: String
     ) : SearchEvent
 
-    data class SelectDiscoverType(val type: String) : SearchEvent
-    data class SelectDiscoverCatalog(val catalogKey: String) : SearchEvent
-    data class SelectDiscoverGenre(val genre: String?) : SearchEvent
-    data object LoadNextDiscoverResults : SearchEvent
 
     data object Retry : SearchEvent
 }

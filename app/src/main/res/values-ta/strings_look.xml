@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED கருப்பு</string>
+    <string name="look_fine_tune">"நுணுக்கச் சீரமைப்பு"</string>
+    <string name="look_one_theme">எங்கும் ஒரே தீம்</string>
+    <string name="look_same_as_theme">முதன்மை தீம் போலவே</string>
+    <string name="look_posters">போஸ்டர்கள் &amp; அட்டைகள்</string>
+    <string name="look_title_pages">தலைப்புப் பக்கங்கள்</string>
+    <string name="look_live">நேரலை டிவி &amp; விளையாட்டு</string>
+    <string name="look_player">பிளேயர் &amp; வசனங்கள்</string>
+    <string name="look_text">உரை &amp; அளவு</string>
+    <string name="look_modern">நவீனம்</string>
+    <string name="look_hide_until_opened">பக்கப்பட்டியை மறை</string>
+    <string name="look_hide_until_opened_sub">திறக்க இடது பொத்தானை அழுத்தவும்</string>
+    <string name="look_divider_lines">பிரிப்புக் கோடுகள்</string>
+    <string name="look_divider_lines_sub">பக்கக் குழுக்களுக்கு இடையே மெல்லிய கோடுகள்</string>
+    <string name="look_reset">%1$s மீட்டமை</string>
+    <string name="look_reset_sub">இந்த அமைப்புகளைத் தொடக்க நிலைக்குத் திருப்பும்</string>
+    <string name="look_darkness_sub">கையேடும் இயக்கப் பட்டையும் எவ்வளவு இருண்டவை</string>
+    <string name="look_phone_tablet">மொபைல் &amp; டேப்லெட்</string>
+    <string name="look_same_as_tv">டிவி போலவே</string>
+    <string name="look_same_as_tv_sub">மொபைல்களுக்கும் டேப்லெட்டுகளுக்கும் தனி தீம் தர இதை அணைக்கவும்</string>
+    <string name="look_black_about">AMOLED, OLED திரைகளுக்கான முழுக் கருப்பு</string>
+    <string name="look_theme">தீம்</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">பக்கப்பட்டி: தீம்</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">மெனு பட்டி: தீம்</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">விரைவு அமைப்புகள்: தீம்</string>
+    <string name="look_about_classic">அடர்ந்த, இருண்ட பலகைகள்</string>
+    <string name="look_about_glass">மென்மையான மங்கலுடன் ஊடுருவும் பலகைகள்</string>
+    <string name="look_about_material">மென்மையான பேஸ்டல் நிறங்களும் வட்டமான வடிவங்களும்</string>
+</resources>

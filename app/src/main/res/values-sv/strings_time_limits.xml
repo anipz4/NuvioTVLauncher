@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Tidsgränser</string>
+    <string name="time_limits_description">En daglig gräns och låsta timmar, med PIN-koden för %1$s</string>
+    <string name="time_limits_off">Av</string>
+    <string name="time_limits_on">På</string>
+    <string name="time_limits_pin_support">Ange huvudprofilens PIN-kod för att ändra tidsgränserna för den här profilen.</string>
+    <string name="time_limits_watched">Tittat i dag: %1$s</string>
+    <string name="time_limits_watched_left">Tittat i dag: %1$s · Kvar: %2$s</string>
+    <string name="time_limits_nothing">inget än</string>
+    <string name="time_limits_none_left">inget</string>
+    <string name="time_limits_locked_now">Låst till %1$s</string>
+    <string name="time_limits_daily">Daglig gräns</string>
+    <string name="time_limits_daily_subtitle">Filmer, serier, Live TV och nuTube räknas, på alla dina enheter tillsammans. Musik räknas inte.</string>
+    <string name="time_limits_locked_hours">Låsta timmar</string>
+    <string name="time_limits_locked_hours_subtitle">Under de här timmarna öppnas profilen bara med PIN-koden för %1$s.</string>
+    <string name="time_limits_starts">Börjar</string>
+    <string name="time_limits_ends">Slutar</string>
+    <string name="time_limits_next_day">%1$s nästa dag</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Använd de här timmarna för</string>
+    <string name="time_limits_every_day">Varje dag</string>
+    <string name="time_limits_weekdays">Måndag till fredag</string>
+    <string name="time_limits_weekend">Lördag och söndag</string>
+    <string name="time_limits_add">Lägg till tid</string>
+    <string name="time_limits_add_subtitle">Hur mycket längre får %1$s titta?</string>
+    <string name="time_limits_rest_of_day">Resten av dagen</string>
+    <string name="time_limits_added">%1$s har fått mer tid.</string>
+    <string name="time_limits_up_title">Det var allt för i dag</string>
+    <string name="time_limits_up_text">%1$s har använt dagens tid (%2$s). Det finns mer i morgon.</string>
+    <string name="time_limits_locked_title">Låst till %1$s</string>
+    <string name="time_limits_locked_text">Profilen %1$s är stängd just nu.</string>
+    <string name="time_limits_up_hint">%1$s kan lägga till tid här med en PIN-kod, eller från en annan enhet.</string>
+    <string name="time_limits_up_pin_support">Ange huvudprofilens PIN-kod för att lägga till tid.</string>
+    <string name="time_limits_switch">Byt profil</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">%1$d minut kvar</item>
+        <item quantity="other">%1$d minuter kvar</item>
+    </plurals>
+</resources>

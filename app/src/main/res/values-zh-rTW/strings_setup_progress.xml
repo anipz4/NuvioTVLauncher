@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">請在手機上登入 Nuvio。其餘步驟由電視同時完成。</string>
+    <string name="setup_check_phone">請查看手機</string>
+    <string name="setup_waiting_login">正在等待登入 Nuvio</string>
+</resources>

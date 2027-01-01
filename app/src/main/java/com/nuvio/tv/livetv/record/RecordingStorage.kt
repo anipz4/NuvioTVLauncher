@@ -26,12 +26,15 @@ object RecordingStorage {
     ) {
         val isDevice: Boolean get() = id.isEmpty()
         /** The network folder (its free space is what it last said; total 0 = not known). */
-        val isNetwork: Boolean get() = id == NetworkFolderStore.STORAGE_ID
+        val isNetwork: Boolean get() = NetworkFolderStore.ownerOf(id) != null
         /** A folder the user picked on a drive ([DriveFolders]); recordings go straight into it. */
         val isFolder: Boolean get() = DriveFolders.isFolderId(id)
         /** Where Pause and Rewind Anytime keeps its buffer when this is the chosen place. */
         val timeshiftDir: File get() =
             if (isFolder) File(dir, ".timeshift") else File(dir.parentFile ?: dir, "timeshift")
+        /** The recording in [recordingDir] is saved here (network recordings all keep their small part in one folder). */
+        fun holds(recordingDir: String): Boolean = recordingDir.startsWith(dir.absolutePath + File.separator) &&
+            (!isNetwork || NetworkFolderStore.storageId(NetworkMarker.owner(File(recordingDir))) == id)
     }
 
     /** Every place recordings can go right now (this device first). */
@@ -96,12 +99,14 @@ object RecordingStorage {
                 )
             }
         }
-        // The network folder, when one is set up (Settings › Live TV › Recordings).
-        NetworkFolderStore.config(context)?.let { cfg ->
-            val space = NetworkFolderStore.cachedSpace(context)
+        // The network folder, when one is set up (Settings › Live TV › Recordings), then each profile's own.
+        for (owner in NetworkFolderStore.owners(context)) {
+            val cfg = NetworkFolderStore.config(context, owner) ?: continue
+            val space = NetworkFolderStore.cachedSpace(context, owner)
             out += Choice(
-                id = NetworkFolderStore.STORAGE_ID,
-                label = displayContext.getString(R.string.iptv_storage_network_folder, cfg.activeHost),
+                id = NetworkFolderStore.storageId(owner),
+                label = if (owner == NetworkFolderStore.SHARED) displayContext.getString(R.string.iptv_storage_network_folder, cfg.activeHost)
+                    else displayContext.getString(R.string.iptv_storage_network_folder_own) + " (${cfg.activeHost})",
                 dir = NetworkFolderStore.root(context),
                 freeBytes = space?.first ?: 0L,
                 totalBytes = space?.second ?: 0L
@@ -110,6 +115,10 @@ object RecordingStorage {
         return out.distinctBy { it.id }
     }
 
+    /** [choices] as [profile] sees them: other profiles' own network folders are left out. */
+    fun choicesFor(profile: Int, all: List<Choice>): List<Choice> =
+        all.filter { c -> NetworkFolderStore.ownerOf(c.id).let { it == null || it == NetworkFolderStore.SHARED || it == profile } }
+
     /**
      * One place in the lists people see (Save Recordings To, Move To): this device, each drive
      * once, and the network folder. A drive can hold more than one [Choice] (the app's own folder
@@ -117,7 +126,7 @@ object RecordingStorage {
      * for a drive plugged in with nothing set up on it yet (pick a folder to use it).
      */
     data class Place(
-        /** "primary" for this device, the drive's id ([DriveFolders.idOf]), or the network folder's id. */
+        /** "primary" for this device, the drive's id ([DriveFolders.idOf]), or a network folder's id. */
         val key: String,
         val label: String,
         val freeBytes: Long,
@@ -129,7 +138,7 @@ object RecordingStorage {
         val folders: List<Choice>
     ) {
         val isDevice: Boolean get() = key == DriveFolders.PRIMARY
-        val isNetwork: Boolean get() = key == NetworkFolderStore.STORAGE_ID
+        val isNetwork: Boolean get() = NetworkFolderStore.ownerOf(key) != null
         val isDrive: Boolean get() = !isDevice && !isNetwork
         /** Everything on this place recordings can be saved in. */
         val all: List<Choice> get() = listOfNotNull(appFolder) + folders
@@ -144,7 +153,7 @@ object RecordingStorage {
         val displayContext = context.withAppLocale()
         val drives = DriveFolders.drives(context)
         fun driveKeyOf(c: Choice): String = when {
-            c.isNetwork -> NetworkFolderStore.STORAGE_ID
+            c.isNetwork -> c.id
             c.isDevice -> DriveFolders.PRIMARY
             c.isFolder -> DriveFolders.parse(c.id)?.drive ?: c.id
             else -> drives.firstOrNull { d -> !d.primary && (d.id == c.id || DriveFolders.pathOn(d, c.dir) != null) }?.id ?: c.id
@@ -166,7 +175,7 @@ object RecordingStorage {
                 ?: list.firstOrNull { it.isNetwork }
             val label = when {
                 key == DriveFolders.PRIMARY -> displayContext.getString(R.string.iptv_storage_this_device)
-                key == NetworkFolderStore.STORAGE_ID -> list.firstOrNull()?.label.orEmpty()
+                NetworkFolderStore.ownerOf(key) != null -> list.firstOrNull()?.label.orEmpty()
                 app != null -> app.label
                 drive != null -> drive.label
                 else -> folders.firstOrNull()?.label?.substringBefore(" › ").orEmpty()
@@ -253,6 +262,16 @@ object RecordingStorage {
         bytes >= 1024L * 1024 * 1024 -> String.format(locale, "%.1f GB", bytes / (1024.0 * 1024 * 1024))
         bytes >= 1024L * 1024 -> String.format(locale, "%.0f MB", bytes / (1024.0 * 1024))
         else -> String.format(locale, "%d KB", bytes / 1024)
+    }
+
+    /** UI callers: the units come from resources, in the app's language. */
+    fun sizeLabel(context: Context, bytes: Long): String {
+        val c = context.withAppLocale()
+        return when {
+            bytes >= 1024L * 1024 * 1024 -> c.getString(R.string.iptv_size_gb, bytes / (1024.0 * 1024 * 1024))
+            bytes >= 1024L * 1024 -> c.getString(R.string.iptv_size_mb, bytes / (1024.0 * 1024))
+            else -> c.getString(R.string.iptv_size_kb, bytes / 1024)
+        }
     }
 }
 

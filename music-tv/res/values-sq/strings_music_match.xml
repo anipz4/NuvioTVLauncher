@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Korrigjo këngën</string>
+    <string name="music_fix_match_pick">Zgjidh këngën e duhur</string>
+    <string name="music_fix_match_search">Kërko një tjetër</string>
+    <string name="music_fix_match_used">Në përdorim</string>
+    <string name="music_fix_match_note">Zgjedhja jote vlen kudo që ndodhet kjo këngë, edhe në pajisjet e tua të tjera.</string>
+</resources>

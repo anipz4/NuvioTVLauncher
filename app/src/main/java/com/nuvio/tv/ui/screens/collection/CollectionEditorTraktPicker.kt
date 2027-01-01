@@ -37,6 +37,8 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.trakt.TraktPublicListSearchResult
 import com.nuvio.tv.domain.model.TmdbCollectionMediaType
 import com.nuvio.tv.ui.screens.settings.SettingsVerticalScrollIndicators
+import com.nuvio.tv.ui.screens.settings.settingsArrowRoom
+import com.nuvio.tv.ui.util.spokenHeading
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -64,11 +66,11 @@ fun TraktSourcePickerContent(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = traktListState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.settingsArrowRoom(traktListState).fillMaxSize(),
             contentPadding = PaddingValues(
-                top = NuvioTheme.spacing.xxxl,
-                start = NuvioTheme.spacing.xxxl,
-                end = NuvioTheme.spacing.xxxl,
+                top = collectionTop(),
+                start = collectionEdge(),
+                end = collectionEdge(),
                 bottom = NuvioTheme.spacing.xxxl
             ),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
@@ -86,6 +88,7 @@ fun TraktSourcePickerContent(
                             ),
                             style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
                             color = NuvioTheme.colors.TextPrimary,
+                            modifier = Modifier.spokenHeading(),
                         )
                         NuvioButton(
                             onClick = onBack,
@@ -311,7 +314,7 @@ private fun TraktMediaSortControls(
 
 @Composable
 private fun TraktSectionTitle(title: String) {
-    Text(title, style = MaterialTheme.typography.labelLarge, color = NuvioTheme.colors.TextSecondary)
+    Text(title, style = MaterialTheme.typography.labelLarge, color = NuvioTheme.colors.TextSecondary, modifier = Modifier.spokenHeading())
 }
 
 @Composable

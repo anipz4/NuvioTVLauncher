@@ -12,6 +12,7 @@ import com.nuvio.tv.core.tmdb.TmdbEntityRailType
 import com.nuvio.tv.core.tmdb.TmdbEntityMediaType
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
+import com.nuvio.tv.livetv.ui.plainError
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.net.URLDecoder
 import javax.inject.Inject
+import com.nuvio.tv.core.tmdb.fetchEntityBrowse
+import com.nuvio.tv.core.tmdb.fetchEntityRailPage
 
 @HiltViewModel
 class TmdbEntityBrowseViewModel @Inject constructor(
@@ -157,7 +160,7 @@ class TmdbEntityBrowseViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _uiState.value = TmdbEntityBrowseUiState.Error(
-                    e.message ?: context.getString(R.string.tmdb_entity_error_load)
+                    plainError(context, e, context.getString(R.string.tmdb_entity_error_load))
                 )
             }
         }

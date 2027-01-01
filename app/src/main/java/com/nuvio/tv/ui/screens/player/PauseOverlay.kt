@@ -1,22 +1,31 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.tv.ui.components.rowEdgeFade
+import com.nuvio.tv.ui.components.skinRestFill
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import com.nuvio.tv.ui.components.NUVIO_TAB_LIFT_ROOM
+import com.nuvio.tv.ui.components.NuvioScrollDefaults
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -51,9 +58,12 @@ import java.util.Date
 import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.DarkLogos
 import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import com.nuvio.tv.ui.util.toAbsoluteAlignment
+import com.nuvio.tv.ui.components.NuvioPlayerCard
+import com.nuvio.tv.ui.components.PlayerCardRing
 
 @Composable
 fun PauseOverlay(
@@ -79,6 +89,8 @@ fun PauseOverlay(
         modifier = modifier,
         captureKeys = false,
         dismissOnBackgroundClick = true,
+        bottomBandAlpha = 0.6f, // The details are white text over whatever picture is paused
+
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = NuvioTheme.spacing.huge,
             end = NuvioTheme.spacing.huge,
@@ -144,6 +156,7 @@ private fun PauseOverlayClock(modifier: Modifier = Modifier) {
     )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PauseMetadataView(
     title: String,
@@ -171,19 +184,24 @@ private fun PauseMetadataView(
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
 
             if (!logo.isNullOrBlank()) {
-                var logoFailed by remember(logo) { mutableStateOf(false) }
+                var logoFailed by remember(logo) { mutableStateOf(DarkLogos.known(logo)) }
                 if (!logoFailed) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
+                    val context = LocalContext.current
+                    val logoRequest = remember(context, logo) {
+                        ImageRequest.Builder(context)
                             .data(logo)
                             .memoryCacheKey(logo)
                             .crossfade(true)
-                            .build(),
+                            .build()
+                    }
+                    AsyncImage(
+                        model = logoRequest,
                         contentDescription = title,
                         contentScale = ContentScale.Fit,
                         alignment = Alignment.BottomStart,
                         modifier = Modifier.height(96.dp),
-                        onError = { logoFailed = true }
+                        onError = { logoFailed = true },
+                        onSuccess = { if (DarkLogos.check(logo, it.result.image)) logoFailed = true }
                     )
                 } else {
                     Text(
@@ -223,13 +241,16 @@ private fun PauseMetadataView(
 
             if (!episodeTitle.isNullOrBlank()) {
                 val context = LocalContext.current
+                val episodeName = episodeTitle.localizeEpisodeTitle(context)
                 Text(
-                    text = episodeTitle.localizeEpisodeTitle(context),
-                    style = MaterialTheme.typography.titleLarge,
+                    text = episodeName,
+                    style = MaterialTheme.typography.titleLarge.copy(textDirection = episodeName.contentTextDirection()),
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = NuvioTheme.spacing.md)
+                    modifier = Modifier
+                        .align(episodeName.contentTextDirection().toAbsoluteAlignment())
+                        .padding(top = NuvioTheme.spacing.md)
                 )
             }
 
@@ -257,14 +278,21 @@ private fun PauseMetadataView(
 
                 Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
 
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    content = {
-                        items(mergePauseCast(cast).take(8)) { member ->
-                            CastChip(member = member, onClick = { onCastSelected(member) })
+                // Scrolls each name well inside the row: brought only to its edge, it would lose its lift there.
+                CompositionLocalProvider(LocalBringIntoViewSpec provides NuvioScrollDefaults.smoothScrollSpec) {
+                    val castRow = rememberLazyListState()
+                    LazyRow(
+                        modifier = Modifier.offset(x = -NUVIO_TAB_LIFT_ROOM).rowEdgeFade(castRow), // The first name under the heading, its room outside
+                        state = castRow,
+                        contentPadding = PaddingValues(horizontal = NUVIO_TAB_LIFT_ROOM),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        content = {
+                            items(mergePauseCast(cast).take(8)) { member ->
+                                CastChip(member = member, onClick = { onCastSelected(member) })
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }
@@ -275,13 +303,12 @@ private fun CastChip(
     member: MetaCastMember,
     onClick: () -> Unit
 ) {
-    Card(
+    NuvioPlayerCard(
         onClick = onClick,
-        colors = CardDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.1f),
-            focusedContainerColor = Color.White.copy(alpha = 0.18f)
-        ),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md))
+        fill = skinRestFill(Color.White.copy(alpha = 0.1f)),
+        focusFill = Color.White.copy(alpha = 0.18f),
+        ring = PlayerCardRing.STOCK,
+        lift = 1.1f
     ) {
         Text(
             text = member.name,
@@ -329,12 +356,16 @@ private fun CastDetailView(
             verticalAlignment = Alignment.Top
         ) {
             if (!member.photo.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
+                val context = LocalContext.current
+                val photoRequest = remember(context, member.photo) {
+                    ImageRequest.Builder(context)
                         .data(member.photo)
                         .crossfade(true)
-                        .build(),
-                    contentDescription = member.name,
+                        .build()
+                }
+                AsyncImage(
+                    model = photoRequest,
+                    contentDescription = null,
                     modifier = Modifier
                         .size(width = 160.dp, height = 240.dp)
                         .clip(RoundedCornerShape(NuvioTheme.radii.xl)),

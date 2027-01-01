@@ -3,10 +3,13 @@ package com.nuvio.tv.livetv.record
 import android.content.Context
 import android.net.Uri
 import com.nuvio.tv.core.profile.ProtectedProfilePreferences
+import com.nuvio.tv.livetv.data.profileNetworkFolders
+import com.nuvio.tv.livetv.data.setProfileNetworkFolder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The network folder set up for recordings (Settings › Live TV › Recordings). Kept here with
@@ -15,10 +18,24 @@ import java.io.File
  * is saved on a device, that device keeps its own address (a phone reaching home through
  * Tailscale uses a different one from the TVs). Which storage each TV records to stays its own
  * choice.
+ *
+ * A profile can also have a network folder of its own (Own Recording Folder for This Profile). The
+ * calls that take an `owner` mean the shared folder ([SHARED]) unless given that profile's id; a
+ * recording remembers whose folder it is on ([NetworkMarker.owner]), whoever is watching.
  */
 object NetworkFolderStore {
     /** The "Save recordings to" choice for the network folder. */
     const val STORAGE_ID = "network"
+    /** The owner of the folder every profile shares (profiles are numbered from 1). */
+    const val SHARED = 0
+
+    /** The "Save recordings to" choice for [owner]'s network folder. */
+    fun storageId(owner: Int): String = if (owner == SHARED) STORAGE_ID else "$STORAGE_ID:$owner"
+
+    /** Whose network folder the choice [id] is, or null when it's another kind of place. */
+    fun ownerOf(id: String): Int? =
+        if (id == STORAGE_ID) SHARED else if (id.startsWith("$STORAGE_ID:")) id.substringAfter(':').toIntOrNull() else null
+
     /**
      * On the network folder: each recording's details, playlists and join index (and the pieces
      * of one that couldn't be joined). The joined files themselves go in a folder per show.
@@ -33,9 +50,10 @@ object NetworkFolderStore {
     private const val OWN = "own_address"
 
     @Volatile private var appContext: Context? = null
-    @Volatile private var loaded = false
-    @Volatile private var cached: NetworkFolderConfig? = null
-    @Volatile private var folder: SmbFolder? = null
+    /** Owners whose saved folder has been read, and what was read. */
+    private val loaded = ConcurrentHashMap.newKeySet<Int>()
+    private val cached = ConcurrentHashMap<Int, NetworkFolderConfig>()
+    private val folders = HashMap<Int, SmbFolder>()
     @Volatile private var rootPath: String? = null
     @Volatile private var syncPrefs: com.nuvio.tv.livetv.data.LiveTvPreferences? = null
     @Volatile private var syncScope: kotlinx.coroutines.CoroutineScope? = null
@@ -44,21 +62,26 @@ object NetworkFolderStore {
     internal fun appContext(): Context? = appContext
 
     fun init(context: Context) {
-        if (appContext == null) {
-            appContext = context.applicationContext
-            // A Full app VPN lets the network folder through (in case it was set up before that existed).
-            runCatching { tellVpn(context, config(context)) }
+        if (appContext != null) return
+        val app = context.applicationContext
+        appContext = app
+        // Off the main thread (the recorder is created there): the folder's saved details and the
+        // recordings folder are disk reads. A Full app VPN lets the network folder through (in case
+        // it was set up before that existed).
+        kotlin.concurrent.thread(name = "NetworkFolderInit", isDaemon = true) {
+            runCatching { tellVpn(app) }
+            runCatching { root(app) }
         }
-        root(context)
     }
 
-    /** Back to the saved folder's address for the VPN (a Test of another address was left unsaved). */
-    fun restoreVpn(context: Context) { runCatching { tellVpn(context, config(context)) } }
+    /** Back to the saved folders' addresses for the VPN (a Test of another address was left unsaved). */
+    fun restoreVpn(context: Context) { runCatching { tellVpn(context) } }
 
-    /** The VPN's Full app mode reaches this address directly (home network only; see VpnHomeBypass). */
-    internal fun tellVpn(context: Context, config: NetworkFolderConfig?) {
-        val host = config?.activeHost?.trim()?.let { h -> if (h.count { it == ':' } == 1) h.substringBefore(':') else h }
-        com.nuvio.vpn.android.VpnHomeBypass.set(context.applicationContext, listOfNotNull(host))
+    /** The VPN's Full app mode reaches every saved folder's address, and [trying], directly (home network only; see VpnHomeBypass). */
+    internal fun tellVpn(context: Context, trying: String? = null) {
+        val hosts = (owners(context).mapNotNull { config(context, it)?.activeHost } + listOfNotNull(trying))
+            .map { it.trim() }.map { h -> if (h.count { it == ':' } == 1) h.substringBefore(':') else h }
+        com.nuvio.vpn.android.VpnHomeBypass.set(context.applicationContext, hosts.distinct())
     }
 
     private fun secure(context: Context) =
@@ -66,16 +89,20 @@ object NetworkFolderStore {
 
     private fun info(context: Context) = context.applicationContext.getSharedPreferences(INFO_PREFS, Context.MODE_PRIVATE)
 
+    /** Everyone who has a folder set up: the shared one first, then profiles with their own. */
+    fun owners(context: Context): List<Int> =
+        runCatching { secure(context).profileIds() }.getOrDefault(emptyList()).sorted()
+
     /** The folder set up, or null. */
-    fun config(context: Context): NetworkFolderConfig? {
+    fun config(context: Context, owner: Int = SHARED): NetworkFolderConfig? {
         init(context)
-        if (!loaded) synchronized(this) {
-            if (!loaded) {
-                cached = runCatching { secure(context).read(0) }.getOrNull()?.let { fromJson(it) }
-                loaded = true
+        if (owner !in loaded) synchronized(this) {
+            if (owner !in loaded) {
+                runCatching { secure(context).read(owner) }.getOrNull()?.let { fromJson(it) }?.let { cached[owner] = it }
+                loaded += owner
             }
         }
-        return cached
+        return cached[owner]
     }
 
     /**
@@ -95,10 +122,20 @@ object NetworkFolderStore {
             prefs.networkFolderJson.collect { json ->
                 if (json == null) return@collect
                 // Saved on this TV: its own address stays, whatever another device saved.
-                if (ownHere(app)) return@collect
+                if (ownHere(app, SHARED)) return@collect
                 val synced = if (json.isBlank()) null else fromJson(json)
                 if (json.isNotBlank() && synced == null) return@collect
-                if (synced != config(app)) runCatching { store(app, synced) }
+                if (synced != config(app)) runCatching { store(app, synced, SHARED) }
+            }
+        }
+        // The profiles' own folders: the same, one by one.
+        scope.launch {
+            prefs.profileNetworkFolders.collect { synced ->
+                for (owner in (synced.keys + owners(app)) - SHARED) {
+                    if (ownHere(app, owner)) continue
+                    val folder = synced[owner]?.let { fromJson(it) ?: continue }
+                    if (folder != config(app, owner)) runCatching { store(app, folder, owner) }
+                }
             }
         }
     }
@@ -109,83 +146,108 @@ object NetworkFolderStore {
      * first folder saved goes into it, and removing the folder it holds empties it. False if it
      * couldn't be saved.
      */
-    fun save(context: Context, config: NetworkFolderConfig?): Boolean {
-        val before = config(context)
-        if (!store(context, config, owned = true)) return false
+    fun save(context: Context, config: NetworkFolderConfig?, owner: Int = SHARED): Boolean {
+        val before = config(context, owner)
+        if (!store(context, config, owner, owned = true)) return false
         val prefs = syncPrefs
         val scope = syncScope
         if (prefs != null && scope != null) scope.launch {
             runCatching {
-                val synced = prefs.networkFolderJson.first()
+                val synced = if (owner == SHARED) prefs.networkFolderJson.first() else prefs.profileNetworkFolders.first()[owner]
+                suspend fun seed(json: String) =
+                    if (owner == SHARED) prefs.setNetworkFolderJson(json) else prefs.setProfileNetworkFolder(owner, json.ifEmpty { null })
                 if (config != null) {
-                    if (synced.isNullOrBlank()) prefs.setNetworkFolderJson(toJson(config, includeLocations = false))
+                    if (synced.isNullOrBlank()) seed(toJson(config, includeLocations = false))
                 } else if (!synced.isNullOrBlank() && fromJson(synced)?.let { before != null && sameFolder(it, before) } == true) {
-                    prefs.setNetworkFolderJson("")
+                    seed("")
                 }
             }
         }
         return true
     }
 
+    /** A deleted profile's own folder and its login go from this device. */
+    fun forget(context: Context, owner: Int) {
+        if (owner == SHARED) return
+        runCatching { store(context, null, owner, owned = true) }
+        info(context).edit().remove(key(OWN, owner)).apply()
+    }
+
     /** Restore the device's folder without changing the portable sync seed. */
-    internal fun restoreFromBackup(context: Context, config: NetworkFolderConfig): Boolean =
-        store(context, config, owned = true)
+    internal fun restoreFromBackup(context: Context, config: NetworkFolderConfig, owner: Int = SHARED): Boolean =
+        store(context, config, owner, owned = true)
 
     /** Switch within the same share while this device keeps both addresses. */
-    fun selectLocation(context: Context, away: Boolean): Boolean = synchronized(this) {
-        val current = config(context) ?: return@synchronized false
+    fun selectLocation(context: Context, away: Boolean, owner: Int = SHARED): Boolean = synchronized(this) {
+        val current = config(context, owner) ?: return@synchronized false
         if (away && current.awayHost.isBlank()) return@synchronized false
         if (away == current.awaySelected) return@synchronized true
-        save(context, current.copy(useAway = away))
+        save(context, current.copy(useAway = away), owner)
     }
 
     /** A folder was saved on this TV (so it keeps its own address). */
-    private fun ownHere(context: Context): Boolean = info(context).getBoolean(OWN, false)
+    private fun ownHere(context: Context, owner: Int): Boolean = info(context).getBoolean(key(OWN, owner), false)
+
+    /** [name] in [INFO_PREFS] for [owner]'s folder. */
+    private fun key(name: String, owner: Int): String = if (owner == SHARED) name else "${name}_p$owner"
 
     /** The same shared folder (address, share and folder; the login can differ). */
     private fun sameFolder(a: NetworkFolderConfig, b: NetworkFolderConfig): Boolean =
         a.host.trim().equals(b.host.trim(), true) && a.share.trim().equals(b.share.trim(), true) && a.path.trim().equals(b.path.trim(), true)
 
     /** Saves (or forgets) the folder on this TV only. */
-    private fun store(context: Context, config: NetworkFolderConfig?, owned: Boolean = false): Boolean {
+    private fun store(context: Context, config: NetworkFolderConfig?, owner: Int, owned: Boolean = false): Boolean {
         synchronized(this) {
-            if (!owned && ownHere(context)) return false
-            if (runCatching { secure(context).write(0, config?.let { toJson(it) }) }.isFailure) return false
-            if (owned) info(context).edit().putBoolean(OWN, true).apply()
-            cached = config
-            loaded = true
-            folder?.let { old -> if (old.config != config) { runCatching { old.close() }; folder = null } }
-            if (config == null) info(context).edit().remove("free").remove("total").apply()
+            if (!owned && ownHere(context, owner)) return false
+            if (runCatching { secure(context).write(owner, config?.let { toJson(it) }) }.isFailure) return false
+            if (owned) info(context).edit().putBoolean(key(OWN, owner), true).apply()
+            if (config == null) cached.remove(owner) else cached[owner] = config
+            loaded += owner
+            folders[owner]?.let { old -> if (old.config != config) { closeSoon(old); folders.remove(owner) } }
+            if (config == null) rememberSpace(context, null, owner)
         }
-        runCatching { tellVpn(context, config) }
+        runCatching { tellVpn(context) }
         return true
     }
 
+    /**
+     * Closes a connection that's no longer used, on its own thread: closing waits for a connection
+     * try under way (seconds when the computer doesn't answer), and the screen must not.
+     */
+    private fun closeSoon(old: SmbFolder) {
+        Thread({ runCatching { old.close() } }, "network-folder-close").start()
+    }
+
     /** The connection to the folder set up, or null when there isn't one. */
-    fun folder(context: Context): SmbFolder? {
+    fun folder(context: Context, owner: Int = SHARED): SmbFolder? {
         init(context)
         synchronized(this) {
-            val c = config(context) ?: return null
-            folder?.takeIf { it.config == c }?.let { return it }
-            runCatching { folder?.close() }
-            return SmbFolder(c).also { folder = it }
+            val c = config(context, owner) ?: return null
+            folders[owner]?.takeIf { it.config == c }?.let { return it }
+            folders[owner]?.let { closeSoon(it) }
+            return SmbFolder(c).also { folders[owner] = it }
         }
     }
+
+    /** The connection to the folder the network recording in [dir] is on. */
+    fun folderOf(context: Context, dir: File): SmbFolder? = folder(context, NetworkMarker.owner(dir))
 
     fun bufferMb(context: Context): Int = info(context).getInt("buffer_mb", DEFAULT_BUFFER_MB)
     fun setBufferMb(context: Context, mb: Int) { info(context).edit().putInt("buffer_mb", mb).apply() }
     fun bufferBytes(context: Context): Long = bufferMb(context).toLong() * 1024 * 1024
 
     /** The free space and size last read from the folder (null: not known). */
-    fun cachedSpace(context: Context): Pair<Long, Long>? {
+    fun cachedSpace(context: Context, owner: Int = SHARED): Pair<Long, Long>? {
         val p = info(context)
-        val total = p.getLong("total", 0L)
-        return if (total > 0) p.getLong("free", 0L) to total else null
+        val total = p.getLong(key("total", owner), 0L)
+        return if (total > 0) p.getLong(key("free", owner), 0L) to total else null
     }
 
-    fun rememberSpace(context: Context, space: Pair<Long, Long>?) {
+    fun rememberSpace(context: Context, space: Pair<Long, Long>?, owner: Int = SHARED) {
         val e = info(context).edit()
-        if (space == null) e.remove("free").remove("total") else e.putLong("free", space.first).putLong("total", space.second)
+        val free = key("free", owner)
+        val total = key("total", owner)
+        if (space == null) e.remove(free).remove(total) else e.putLong(free, space.first).putLong(total, space.second)
         e.apply()
     }
 
@@ -251,6 +313,8 @@ internal object NetworkMarker {
     fun bytes(dir: File): Long = read(dir).optLong("bytes")
     fun metaAt(dir: File): Long = read(dir).optLong("metaAt")
     fun folder(dir: File): String = read(dir).optString("folder")
+    /** Whose network folder it's on: a profile's own, or [NetworkFolderStore.SHARED]. */
+    fun owner(dir: File): Int = read(dir).optInt("owner", NetworkFolderStore.SHARED)
     /** Checksum of the info.json last sent to the network folder (-1: not known, sent before this was kept). */
     fun infoCrc(dir: File): Long = read(dir).optLong("infoCrc", -1L)
     /** Another TV's recording: when its details were last fetched, and when they last changed. */
@@ -264,6 +328,11 @@ internal object NetworkMarker {
 
     @Synchronized
     fun set(dir: File, bytes: Long) = write(dir, read(dir).put("bytes", bytes))
+
+    @Synchronized
+    fun setOwner(dir: File, owner: Int) {
+        if (owner != NetworkFolderStore.SHARED) write(dir, read(dir).put("owner", owner))
+    }
 
     @Synchronized
     fun setMetaAt(dir: File, at: Long, folder: String, infoCrc: Long) =

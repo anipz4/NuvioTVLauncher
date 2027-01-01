@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Kaynak Sayfalarında Yayın Uygulamaları</string>
+    <string name="app_sources_sub">Bu cihazdaki, filmi veya bölümü bulunan Netflix ya da Prime Video gibi yayın uygulamalarını diğer kaynaklarından sonra gösterir ve orada açar. JustWatch\'a yapımın adı ve ülken gönderilir.</string>
+    <string name="app_sources_group">Yayın Uygulamaları</string>
+    <string name="app_sources_watch_on">%1$s\'da İzle</string>
+    <string name="app_sources_check_episode">S%1$d B%2$d · Bölümü uygulamada kontrol et</string>
+    <string name="app_sources_subscription">Abonelik</string>
+    <string name="app_sources_free">Ücretsiz</string>
+    <string name="app_sources_free_with_ads">Reklamlı Ücretsiz</string>
+    <string name="app_sources_rent">Kiralık</string>
+    <string name="app_sources_buy">Satın Alma</string>
+</resources>

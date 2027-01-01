@@ -34,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.nuvio.tv.livetv.declaredKotlinMethod
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -46,6 +47,11 @@ class AdaptiveLiveSourceEligibilityTest {
         directory = Files.createTempDirectory("adaptive-live-source").toFile()
         val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
             override fun getCacheDir(): File = directory
+            // Unit tests run without the app's resources; notices only need some text.
+            private val res = io.mockk.spyk(RuntimeEnvironment.getApplication().resources).also {
+                every { it.getString(any<Int>(), *anyVararg()) } returns "notice"
+            }
+            override fun getResources(): android.content.res.Resources = res
         }
         // Construct the real controller without retaining its application-lifetime VPN observer.
         mockkStatic(VpnPlaybackProtection::class)
@@ -65,6 +71,25 @@ class AdaptiveLiveSourceEligibilityTest {
         }
         unmockkStatic(VpnPlaybackProtection::class)
         if (::directory.isInitialized) directory.deleteRecursively()
+    }
+
+    @Test fun `only an unchanged live request can return from a custom group without a retune`() {
+        val base = channel("provider", "first", "https://fixture.invalid/live.ts")
+        val placed = base.copy(key = com.nuvio.tv.livetv.model.ChannelPlacement.keyFor(base.key, "weekend"))
+        val player = mockk<ExoPlayer>(relaxed = true)
+        every { player.playbackState } returns androidx.media3.common.Player.STATE_READY
+        every { player.playerError } returns null
+        setField(controller, "_player", player)
+        setField(controller, "currentChannel", placed)
+        setField(controller, "currentUrl", base.url)
+        assertFalse(controller.resumeSharedChannel(base.copy(url = "https://fixture.invalid/changed.ts")))
+        assertFalse(controller.resumeSharedChannel(base.copy(headers = mapOf("X-Test" to "different"))))
+        assertFalse(controller.resumeSharedChannel(base.copy(sourceId = "other")))
+        assertTrue(controller.resumeSharedChannel(base))
+        assertEquals(base.key, controller.playingChannel?.key)
+        assertEquals(base.key, controller.state.value.channelKey)
+        every { player.playbackState } returns androidx.media3.common.Player.STATE_ENDED
+        assertFalse(controller.resumeSharedChannel(base))
     }
 
     @Test fun `addon replay reused key is excluded while native live DVR and continuous IPTV TS remain eligible`() {
@@ -172,12 +197,12 @@ class AdaptiveLiveSourceEligibilityTest {
         assertEquals(listOf(other.key), eligible)
     }
 
-    private fun offerBackup(channel: LiveChannel): Boolean = controller.javaClass.getDeclaredMethod(
+    private fun offerBackup(channel: LiveChannel): Boolean = controller.javaClass.declaredKotlinMethod(
         "tryChannelBackup", LiveChannel::class.java, String::class.java, Boolean::class.javaPrimitiveType,
     ).apply { isAccessible = true }.invoke(controller, channel, "fixture", true) as Boolean
 
     private fun eligible(): Boolean = LiveTvPlaybackController::class.java
-        .getDeclaredMethod("isAdaptiveRemoteLiveSource").apply { isAccessible = true }.invoke(controller) as Boolean
+        .declaredKotlinMethod("isAdaptiveRemoteLiveSource").apply { isAccessible = true }.invoke(controller) as Boolean
 
     private fun liveItem(url: String): MediaItem = MediaItem.Builder().setUri(url)
         .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(10_000).build()).build()

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Ограничения времени</string>
+    <string name="time_limits_description">Дневной лимит и часы блокировки. Нужен PIN: %1$s</string>
+    <string name="time_limits_off">Выкл</string>
+    <string name="time_limits_on">Вкл</string>
+    <string name="time_limits_pin_support">Введите PIN главного профиля, чтобы изменить ограничения времени для этого профиля.</string>
+    <string name="time_limits_watched">Просмотрено сегодня: %1$s</string>
+    <string name="time_limits_watched_left">Просмотрено сегодня: %1$s · Осталось: %2$s</string>
+    <string name="time_limits_nothing">пока ничего</string>
+    <string name="time_limits_none_left">ничего</string>
+    <string name="time_limits_locked_now">Заблокировано до %1$s</string>
+    <string name="time_limits_daily">Дневной лимит</string>
+    <string name="time_limits_daily_subtitle">Учитываются фильмы, сериалы, Live TV и nuTube на всех ваших устройствах вместе. Музыка не учитывается.</string>
+    <string name="time_limits_locked_hours">Часы блокировки</string>
+    <string name="time_limits_locked_hours_subtitle">В эти часы профиль открывается только по PIN. Нужен PIN: %1$s.</string>
+    <string name="time_limits_starts">Начало</string>
+    <string name="time_limits_ends">Конец</string>
+    <string name="time_limits_next_day">%1$s следующего дня</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Использовать эти часы для</string>
+    <string name="time_limits_every_day">Каждый день</string>
+    <string name="time_limits_weekdays">С понедельника по пятницу</string>
+    <string name="time_limits_weekend">Суббота и воскресенье</string>
+    <string name="time_limits_add">Добавить время</string>
+    <string name="time_limits_add_subtitle">Сколько ещё может смотреть %1$s?</string>
+    <string name="time_limits_rest_of_day">До конца дня</string>
+    <string name="time_limits_added">Время добавлено: %1$s.</string>
+    <string name="time_limits_up_title">На сегодня всё</string>
+    <string name="time_limits_up_text">Время на сегодня закончилось (%2$s). Профиль: %1$s. Завтра будет ещё.</string>
+    <string name="time_limits_locked_title">Заблокировано до %1$s</string>
+    <string name="time_limits_locked_text">Профиль %1$s пока закрыт.</string>
+    <string name="time_limits_up_hint">%1$s может добавить время здесь по PIN или с другого устройства.</string>
+    <string name="time_limits_up_pin_support">Введите PIN главного профиля, чтобы добавить время.</string>
+    <string name="time_limits_switch">Сменить профиль</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Осталась %1$d минута</item>
+        <item quantity="few">Осталось %1$d минуты</item>
+        <item quantity="many">Осталось %1$d минут</item>
+        <item quantity="other">Осталось %1$d минуты</item>
+    </plurals>
+</resources>

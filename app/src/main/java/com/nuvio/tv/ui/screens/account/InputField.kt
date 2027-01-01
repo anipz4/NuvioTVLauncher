@@ -3,6 +3,8 @@
 package com.nuvio.tv.ui.screens.account
 
 import com.nuvio.tv.mobile.mobileTap
+import com.nuvio.tv.ui.components.skinControlRing
+import com.nuvio.tv.ui.components.skinFocusFill
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -36,6 +39,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.nuvio.tv.ui.util.textBoxKeys
 
 @Composable
 internal fun InputField(
@@ -51,6 +55,7 @@ internal fun InputField(
     val textFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     var isEditing by remember { mutableStateOf(false) }
+    val byFinger = com.nuvio.tv.mobile.rememberIsPhoneDevice()
 
     LaunchedEffect(isEditing) {
         if (isEditing) {
@@ -61,10 +66,11 @@ internal fun InputField(
 
     Surface(
         onClick = { isEditing = true },
-        modifier = modifier.mobileTap(onClick = { isEditing = true }),
+        // On a phone only the text takes focus: its frame took it at the first tap, and typing needed a second one.
+        modifier = modifier.focusProperties { if (byFinger) canFocus = false }.mobileTap(onClick = { isEditing = true }),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.BackgroundCard
+            containerColor = NuvioTheme.colors.BackgroundElevated,
+            focusedContainerColor = skinFocusFill(NuvioTheme.colors.BackgroundElevated)
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(
@@ -72,7 +78,7 @@ internal fun InputField(
                 shape = RoundedCornerShape(NuvioTheme.radii.md)
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = skinControlRing(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(NuvioTheme.radii.md)
             )
         ),
@@ -92,7 +98,8 @@ internal fun InputField(
                         isEditing = false
                         keyboardController?.hide()
                     }
-                },
+                }
+                .textBoxKeys(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = keyboardType,

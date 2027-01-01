@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Hitam AMOLED</string>
+    <string name="look_fine_tune">Sesuaikan detail</string>
+    <string name="look_one_theme">Gunakan Satu Tema di Semua Tempat</string>
+    <string name="look_same_as_theme">Sama dengan Tema Utama</string>
+    <string name="look_posters">Poster &amp; Kartu</string>
+    <string name="look_title_pages">Halaman Judul</string>
+    <string name="look_live">TV Langsung &amp; Olahraga</string>
+    <string name="look_player">Pemutar &amp; Subtitel</string>
+    <string name="look_text">Teks &amp; Ukuran</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Sembunyikan Bilah Samping</string>
+    <string name="look_hide_until_opened_sub">Tekan Kiri untuk membukanya</string>
+    <string name="look_divider_lines">Garis Pemisah</string>
+    <string name="look_divider_lines_sub">Garis tipis di antara kelompok halaman</string>
+    <string name="look_reset">Atur Ulang %1$s</string>
+    <string name="look_reset_sub">Mengembalikan setelan ini seperti semula</string>
+    <string name="look_darkness_sub">Seberapa gelap panduan dan bilah putar</string>
+    <string name="look_phone_tablet">Ponsel &amp; Tablet</string>
+    <string name="look_same_as_tv">Sama dengan TV</string>
+    <string name="look_same_as_tv_sub">Matikan agar ponsel dan tablet punya tema sendiri</string>
+    <string name="look_black_about">Hitam pekat untuk layar AMOLED dan OLED</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Bilah Samping: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Bilah Menu: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Setelan Cepat: Tema</string>
+    <string name="look_about_classic">Panel gelap yang solid</string>
+    <string name="look_about_glass">Panel tembus pandang dengan buram lembut</string>
+    <string name="look_about_material">Warna pastel lembut dan bentuk lebih bulat</string>
+</resources>

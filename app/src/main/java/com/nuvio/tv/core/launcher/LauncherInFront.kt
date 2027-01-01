@@ -7,8 +7,11 @@ import android.content.IntentFilter
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 
 /**
@@ -20,6 +23,15 @@ import kotlinx.coroutines.flow.first
 object LauncherInFront {
     private val activityStarted = MutableStateFlow(true)
     private val screenOn = MutableStateFlow(true)
+
+    /** False while the TV is in standby. */
+    val screenIsOn: StateFlow<Boolean> = screenOn
+
+    /** Whether the launcher is what's on screen: it turns true when someone comes back to it or wakes the TV. */
+    val onScreen: Flow<Boolean> = combine(activityStarted, screenOn) { started, on -> started && on }.distinctUntilChanged()
+
+    /** [onScreen] right now. */
+    val isOnScreen: Boolean get() = activityStarted.value && screenOn.value
 
     /** Waits while another app is in front of the launcher (and the screen is on). */
     suspend fun await() {
@@ -37,9 +49,14 @@ object LauncherInFront {
             }
         })
         if (screenReceiver != null) return
+        // Started in standby (StandbyRestart), it is off already.
+        screenOn.value = activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 screenOn.value = intent.action != Intent.ACTION_SCREEN_OFF
+                if (!screenOn.value) com.nuvio.tv.core.media.NowPlaying.onScreenOff()
+                StartPageReturn.screenChanged(screenOn.value) // Fork: waking keeps the page you were on
+                if (screenOn.value) WakeFocusRescue.check(WakeFocusRescue.AFTER_SCREEN_ON_MS)
             }
         }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }

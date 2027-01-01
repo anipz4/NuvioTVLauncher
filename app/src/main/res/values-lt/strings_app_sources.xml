@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Srautinio perdavimo programėlės šaltinių puslapiuose</string>
+    <string name="app_sources_sub">Po kitų šaltinių rodo šiame įrenginyje esančias srautinio perdavimo programėles, kuriose yra filmas ar serija, pvz., „Netflix“ ar „Prime Video“, ir atidaro ten. „JustWatch“ gauna kūrinio pavadinimą ir jūsų šalį.</string>
+    <string name="app_sources_group">Srautinio perdavimo programėlės</string>
+    <string name="app_sources_watch_on">Žiūrėti per %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Patikrinkite seriją programėlėje</string>
+    <string name="app_sources_subscription">Prenumerata</string>
+    <string name="app_sources_free">Nemokamai</string>
+    <string name="app_sources_free_with_ads">Nemokamai su reklama</string>
+    <string name="app_sources_rent">Nuoma</string>
+    <string name="app_sources_buy">Pirkimas</string>
+</resources>

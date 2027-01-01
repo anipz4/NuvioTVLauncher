@@ -33,6 +33,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.nuvio.tv.livetv.declaredKotlinMethod
 
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
@@ -52,7 +53,7 @@ class FastRewindControllerTest {
 
     private fun field(name: String) = controller.javaClass.getDeclaredField(name).apply { isAccessible = true }
     private fun sameTuneError(id: String) {
-        controller.javaClass.getDeclaredMethod("onFastSourceEnded", String::class.java)
+        controller.javaClass.declaredKotlinMethod("onFastSourceEnded", String::class.java)
             .apply { isAccessible = true }.invoke(controller, id)
     }
 
@@ -77,13 +78,13 @@ class FastRewindControllerTest {
         session = LiveTvTimeshift.Session(LiveTvTimeshift.Kind.TS, 10_000L,
             Uri.fromFile(File(dir, "index.m3u8")), dir, mockk())
         every { recorder.session } returns session
-        every { recorder.start(channel.url, channel.headers, controller.timeshiftMinutes, fastTs = true) } returns session
+        every { recorder.start(channel.url, channel.headers, controller.timeshiftMinutes, fastTs = true, onPlaylist = any()) } returns session
         every { recorder.isRecording } returns true
         every { recorder.historyAvailable } returns true
         every { recorder.savedMs } answers { saved }
         every { recorder.trimmedMs } answers { trimmed }
         every { recorder.liveReaderViable } returns true
-        val start = controller.javaClass.getDeclaredMethod("startAlwaysBuffer", LiveChannel::class.java,
+        val start = controller.javaClass.declaredKotlinMethod("startAlwaysBuffer", LiveChannel::class.java,
             String::class.java, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
         start.isAccessible = true
         assertEquals(true, start.invoke(controller, channel, channel.url, true, false))
@@ -166,7 +167,7 @@ class FastRewindControllerTest {
     }
 
     @Test fun `only known ordinary live TS URLs qualify for the forward view`() {
-        val method = controller.javaClass.getDeclaredMethod("fastTsCandidate", LiveChannel::class.java, String::class.java, String::class.java)
+        val method = controller.javaClass.declaredKotlinMethod("fastTsCandidate", LiveChannel::class.java, String::class.java, String::class.java)
             .apply { isAccessible = true }
         fun eligible(url: String, item: LiveChannel = channel) = method.invoke(controller, item, url, null) as Boolean
         assertTrue(eligible(channel.url))
@@ -208,13 +209,13 @@ class FastRewindControllerTest {
         every { player.stop() } answers { state = Player.STATE_IDLE }
         val next = channel.copy(key = "next", url = "https://example.invalid/next.ts")
         every { recorder.start(next.url, next.headers, controller.timeshiftMinutes,
-            fastTs = true, fastTsHandoff = any()) } returns session
+            fastTs = true, fastTsHandoff = any(), onPlaylist = any()) } returns session
         return next
     }
 
     @Test fun `known direct response closes and settles before shared tune without legacy hold`() {
         val next = startFromDirect()
-        val build = controller.javaClass.getDeclaredMethod("buildMediaSource", String::class.java, Map::class.java,
+        val build = controller.javaClass.declaredKotlinMethod("buildMediaSource", String::class.java, Map::class.java,
             Boolean::class.javaPrimitiveType).apply { isAccessible = true }
         build.invoke(controller, channel.url, channel.headers, true)
         val owner = field("directResponse").get(controller) as DirectTsHandoff
@@ -223,15 +224,48 @@ class FastRewindControllerTest {
         tracked.open(mockk<DataSpec>())
         controller.play(next)
         shadowOf(Looper.getMainLooper()).idleFor(3, TimeUnit.SECONDS)
-        verify(exactly = 0) { recorder.start(next.url, any(), any(), fastTs = true, fastTsHandoff = any()) }
+        verify(exactly = 0) { recorder.start(next.url, any(), any(), fastTs = true, fastTsHandoff = any(), onPlaylist = any()) }
         tracked.close()
         shadowOf(Looper.getMainLooper()).idleFor(LIVE_PROVIDER_SETTLE_MS + 1, TimeUnit.MILLISECONDS)
-        verify(exactly = 1) { recorder.start(next.url, any(), any(), fastTs = true, fastTsHandoff = false) }
+        verify(exactly = 1) { recorder.start(next.url, any(), any(), fastTs = true, fastTsHandoff = false, onPlaylist = any()) }
+    }
+
+    /** The channel playing straight from the provider, without Rewind Anytime; its open connection. */
+    private fun directConnection(): HttpDataSource {
+        controller.rewindAlways = false
+        val build = controller.javaClass.declaredKotlinMethod("buildMediaSource", String::class.java, Map::class.java,
+            Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        build.invoke(controller, channel.url, channel.headers, true)
+        val owner = field("directResponse").get(controller) as DirectTsHandoff
+        val http = mockk<HttpDataSource>(relaxed = true)
+        return owner.wrap(mockk { every { createDataSource() } returns http }).createDataSource().also { it.open(mockk<DataSpec>()) }
+    }
+
+    @Test fun `without the rewind buffer too the old stream closes before the next one opens`() {
+        val next = startFromDirect()
+        val old = directConnection()
+        controller.play(next)
+        shadowOf(Looper.getMainLooper()).idleFor(3, TimeUnit.SECONDS)
+        verify(atLeast = 1) { player.stop() }
+        verify(exactly = 1) { player.setMediaSource(any<MediaSource>()) } // The first channel's, from the setup
+        old.close()
+        shadowOf(Looper.getMainLooper()).idleFor(LIVE_PROVIDER_SETTLE_MS + 1, TimeUnit.MILLISECONDS)
+        verify(exactly = 2) { player.setMediaSource(any<MediaSource>()) }
+        assertEquals("next", controller.state.value.channelKey)
+    }
+
+    @Test fun `choosing the channel that already plays keeps its stream open`() {
+        startFromDirect()
+        directConnection()
+        controller.play(channel)
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        verify(exactly = 0) { player.stop() }
+        assertNotNull(field("directResponse").get(controller))
     }
 
     @Test fun `untracked active direct source retains conservative handoff`() {
         val next = startFromDirect()
         controller.play(next)
-        verify(exactly = 1) { recorder.start(next.url, any(), any(), fastTs = true, fastTsHandoff = true) }
+        verify(exactly = 1) { recorder.start(next.url, any(), any(), fastTs = true, fastTsHandoff = true, onPlaylist = any()) }
     }
 }

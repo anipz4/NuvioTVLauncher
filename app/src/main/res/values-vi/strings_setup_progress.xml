@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Đăng nhập Nuvio trên điện thoại. Trong lúc đó, TV sẽ lo phần còn lại.</string>
+    <string name="setup_check_phone">Kiểm tra điện thoại</string>
+    <string name="setup_waiting_login">Đang chờ đăng nhập Nuvio</string>
+</resources>

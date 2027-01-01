@@ -3,8 +3,6 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -71,6 +69,8 @@ internal fun PlaybackVideoSection(
         enabled = enabled
     )
 
+    val phone = com.nuvio.tv.mobile.rememberIsPhoneDevice() // Not for a phone's screen: PhonePicture.kt
+    if (!phone) {
     SettingsSectionLabel(text = stringResource(R.string.playback_auto_frame_rate))
     SettingsActionRow(
         title = stringResource(R.string.playback_afr_mode),
@@ -107,6 +107,7 @@ internal fun PlaybackVideoSection(
         onDisableResolutionOnly = { onUpdate { setResolutionMatchingEnabled(false) } },
         focusAfterDisable = frameRateFocusRequester
     )
+    }
 
     if (settings.usesExoPlayerEngine) {
         val dv81Conversion = settings.dv7HandlingMode == Dv7HandlingMode.DV81_LIBDOVI
@@ -146,7 +147,7 @@ internal fun PlaybackVideoSection(
             onToggle = { onUpdate { setStripHdr10PlusSei(!settings.stripHdr10PlusSei) } },
             enabled = enabled
         )
-        SettingsToggleRow(
+        if (!phone) SettingsToggleRow(
             title = stringResource(R.string.playback_true_black_letterbox),
             subtitle = stringResource(R.string.playback_true_black_letterbox_sub),
             checked = transparentLetterbox,
@@ -190,12 +191,6 @@ private fun rememberDisplayCapabilities(): DisplayCapabilities.Snapshot {
         }
     }
     return snapshot
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 @Composable

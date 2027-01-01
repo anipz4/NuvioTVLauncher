@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music services beside YouTube Music: Spotify and Gemini. -->
+    <string name="music_spotify_about">"Je Spotify-afspeellijsten en nummers die je leuk vindt, direct in Muziek."</string>
+    <string name="music_integrations_spotify_account">je Spotify-account</string>
+    <string name="music_integrations_spotify_sign_in_help">"Je logt in op de pagina van Spotify zelf. Nuvio ziet je wachtwoord nooit."</string>
+    <string name="music_spotify_synced">"Playlists: %1$d · Gelikete nummers: %2$d"</string>
+    <string name="music_spotify_both_ways">"Nummers die je in Nuvio liket of niet meer liket, veranderen ook op Spotify, en andersom."</string>
+    <string name="music_integrations_relink">"Opnieuw koppelen"</string>
+    <string name="music_spotify_timeout">"Er is een time-out opgetreden bij het aanmelden bij Spotify. Druk op Annuleren en probeer het opnieuw."</string>
+    <string name="music_spotify_sign_in">"Meld u aan bij Spotify"</string>
+    <string name="music_spotify_cursor_on">"Cursor: aan"</string>
+    <string name="music_spotify_cursor_off">"Cursor: uit"</string>
+    <string name="music_spotify_loading">"Spotify laden."</string>
+    <string name="music_spotify_cursor_off_hint">"Cursor uit. Druk op Terug of Annuleren."</string>
+    <string name="music_spotify_dpad_hint">"D-pad verplaatst de cursor · OK klikt · Terug verbergt het"</string>
+    <string name="music_spotify_waiting">"Wachten op aanmelding bij Spotify."</string>
+    <string name="music_spotify_not_google">"Inloggen met Google werkt hier niet. Gebruik je Spotify-e-mail."</string>
+    <string name="music_spotify_reading_library">"Je Spotify-bibliotheek lezen…"</string>
+    <string name="music_youtube_music_busy">"YouTube Music is bezet; wacht 20 seconden."</string>
+</resources>

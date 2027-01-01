@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Prisijunkite prie „Nuvio“ telefone. Tuo metu visa kita atliks televizorius.</string>
+    <string name="setup_check_phone">Pažiūrėkite į telefoną</string>
+    <string name="setup_waiting_login">Laukiama prisijungimo prie „Nuvio“</string>
+</resources>

@@ -8,6 +8,7 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +57,7 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.nuvioCardDepth
 import com.nuvio.tv.ui.components.PosterCardDefaults
-import com.nuvio.tv.ui.components.PosterCardStyle
+import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.HomeEvent
 import com.nuvio.tv.ui.screens.home.HomeViewModel
 import com.nuvio.tv.ui.screens.search.SearchEvent
@@ -66,8 +66,10 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.legacyKey
 import com.nuvio.tv.domain.model.stableItemKeys
 import com.nuvio.tv.domain.model.stableKey
+import com.nuvio.tv.ui.components.fittedTo
+import com.nuvio.tv.ui.components.pageBackground
+import com.nuvio.tv.ui.util.spokenHeading
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlin.math.roundToInt
 
 /** Stable focus key for a catalog poster (survives list reloads; not a grid index). */
 private fun catalogItemFocusKey(item: MetaPreview): String = "${item.apiType}:${item.id}"
@@ -87,14 +89,11 @@ fun CatalogSeeAllScreen(
     val posterOptionsController = searchViewModel?.posterOptions ?: posterOptionsViewModel.controller
     val uiState by viewModel.uiState.collectAsState()
     val fullCatalogRows by viewModel.fullCatalogRows.collectAsState()
-    val computedHeightDp = (uiState.posterCardWidthDp * 1.5f).roundToInt()
-    val posterCardStyle = PosterCardStyle(
-        width = uiState.posterCardWidthDp.dp,
-        height = computedHeightDp.dp,
-        cornerRadius = uiState.posterCardCornerRadiusDp.dp,
-        focusedBorderWidth = com.nuvio.tv.mobile.mobileDp(PosterCardDefaults.Style.focusedBorderWidth, 0.dp), // No highlight on a phone
-        focusedScale = PosterCardDefaults.Style.focusedScale
-    )
+    val focusedBorderWidth = com.nuvio.tv.mobile.mobileDp(PosterCardDefaults.Style.focusedBorderWidth, 0.dp) // No highlight on a phone
+    val usualCardStyle = remember(uiState.posterCardWidthDp, uiState.posterCardCornerRadiusDp, focusedBorderWidth) {
+        com.nuvio.tv.livetv.ui.homePosterCardStyle(uiState.posterCardWidthDp, uiState.posterCardCornerRadiusDp.dp)
+            .copy(focusedBorderWidth = focusedBorderWidth)
+    }
 
     BackHandler { onBackPress() }
 
@@ -106,11 +105,12 @@ fun CatalogSeeAllScreen(
     val searchUiState = searchViewModel?.uiState?.collectAsState()
     val searchWatchedMovieIds = searchViewModel?.watchedMovieIds?.collectAsState()
     val searchWatchedSeriesIds = searchViewModel?.watchedSeriesIds?.collectAsState()
-    val searchCatalogRow = searchUiState?.value?.catalogRows?.find {
-        it.legacyKey() == catalogKey
+    val searchCatalogRows = searchUiState?.value?.catalogRows
+    val searchCatalogRow = remember(searchCatalogRows, catalogKey) {
+        searchCatalogRows?.find { it.legacyKey() == catalogKey }
     }
-    val homeCatalogRow = fullCatalogRows.find {
-        it.legacyKey() == catalogKey
+    val homeCatalogRow = remember(fullCatalogRows, catalogKey) {
+        fullCatalogRows.find { it.legacyKey() == catalogKey }
     }
     val serverRow = serverCatalog?.row?.collectAsState()
     val serverFailed = serverCatalog?.failed?.collectAsState()
@@ -134,10 +134,13 @@ fun CatalogSeeAllScreen(
     var shouldRestoreFocus by rememberSaveable(catalogKey) { mutableStateOf(true) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val focusedItemIndex = remember(catalogRow?.items, focusedItemKey) {
+    // Only observe the saved key during restoration. D-pad moves then skip the list scan.
+    val restoreKey = if (shouldRestoreFocus) focusedItemKey else null
+    val restoreTargetIndex = remember(shouldRestoreFocus, restoreKey, catalogRow?.items) {
+        if (!shouldRestoreFocus) return@remember -1
         val items = catalogRow?.items.orEmpty()
-        if (items.isEmpty()) return@remember 0
-        val key = focusedItemKey
+        if (items.isEmpty()) return@remember -1
+        val key = restoreKey
         if (key.isNullOrBlank()) return@remember 0
         items.indexOfFirst { catalogItemFocusKey(it) == key }.takeIf { it >= 0 } ?: 0
     }
@@ -182,75 +185,93 @@ fun CatalogSeeAllScreen(
         }
     }
 
-    LaunchedEffect(shouldRestoreFocus, catalogRow?.items?.size, focusedItemKey) {
-        if (!shouldRestoreFocus) return@LaunchedEffect
+    LaunchedEffect(shouldRestoreFocus, catalogRow?.items?.size, restoreTargetIndex) {
+        if (!shouldRestoreFocus || restoreTargetIndex < 0) return@LaunchedEffect
         val items = catalogRow?.items.orEmpty()
         if (items.isEmpty()) return@LaunchedEffect
 
-        val targetIndex = focusedItemIndex.coerceIn(0, items.lastIndex)
+        val targetIndex = restoreTargetIndex.coerceIn(0, items.lastIndex)
         val isTargetVisible = gridState.layoutInfo.visibleItemsInfo.any { it.index == targetIndex }
         if (!isTargetVisible) {
             gridState.animateScrollToItem(targetIndex)
         }
-        repeat(2) { withFrameNanos { } }
-        try {
-            restoreFocusRequester.requestFocus()
-            shouldRestoreFocus = false
-        } catch (_: IllegalStateException) {
-        }
+        restoreFocusRequester.requestFocusAfterFrames()
+        // A removed or still-unavailable poster must not block subsequent D-pad focus updates.
+        shouldRestoreFocus = false
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(vertical = NuvioTheme.spacing.xl)
+            .pageBackground()
+            // A phone's title has its own room. The posters run on to the foot of the page.
+            .padding(top = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xl, 0.dp))
     ) {
-        com.nuvio.tv.mobile.MobileBackArrow(onBackPress) // Back arrow on the phone
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp)),
+        val addonLine = catalogRow?.addonName?.takeIf { uiState.catalogAddonNameEnabled }?.let { stringResource(R.string.catalog_see_all_from, it) }
+        val upright = com.nuvio.tv.mobile.rememberIsMobileView()
+        if (upright) com.nuvio.tv.ui.components.NuvioPageTop(
+            catalogRow?.catalogName ?: stringResource(R.string.catalog_see_all_title_fallback),
+            Modifier.padding(horizontal = NuvioTheme.spacing.lg, vertical = NuvioTheme.spacing.sm), subtitle = addonLine,
+            leading = { com.nuvio.tv.mobile.MobileTitleBack(onBackPress) }
+        ) else Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTheme.spacing.xxxl),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = catalogRow?.catalogName ?: stringResource(R.string.catalog_see_all_title_fallback),
                 style = MaterialTheme.typography.headlineLarge,
-                color = NuvioTheme.colors.TextPrimary
+                color = NuvioTheme.colors.TextPrimary,
+                modifier = Modifier.spokenHeading()
             )
         }
 
-        if (uiState.catalogAddonNameEnabled) {
-            catalogRow?.addonName?.let { addonName ->
-                Text(
-                    modifier = Modifier.padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp)),
-                    text = stringResource(R.string.catalog_see_all_from, addonName),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NuvioTheme.colors.TextSecondary
-                )
-            }
-        }
+        if (addonLine != null && !upright) Text(
+            modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
+            text = addonLine,
+            style = MaterialTheme.typography.bodyMedium,
+            color = NuvioTheme.colors.TextSecondary
+        )
 
-        Spacer(modifier = Modifier.height(NuvioTheme.spacing.xl))
+        if (!upright) Spacer(modifier = Modifier.height(NuvioTheme.spacing.xl))
 
         val hasItems = catalogRow?.items?.isNotEmpty() == true
-        val isCatalogLoading = if (catalogRow == null) serverFailed?.value != true else catalogRow.isLoading
+        // A row that never arrives (its request failed) is given up on, with Retry, rather than loading forever.
+        var waitRound by remember(catalogKey) { mutableStateOf(0) }
+        val gaveUp by androidx.compose.runtime.produceState(false, catalogKey, catalogRow == null, waitRound) {
+            value = false
+            if (catalogRow != null || serverCatalog != null) return@produceState
+            repeat(10) {
+                kotlinx.coroutines.delay(2_000)
+                if (!isSearchMode) viewModel.requestLazyCatalogLoad(catalogKey)
+            }
+            value = true
+        }
+        val couldNotLoad = catalogRow == null && (gaveUp || serverFailed?.value == true)
+        val isCatalogLoading = if (catalogRow == null) !couldNotLoad else catalogRow.isLoading
 
         if (hasItems) {
             val seeAllItemKeys = remember(catalogRow?.items) {
                 catalogRow?.stableItemKeys().orEmpty()
             }
-            Box(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val landscapeCards = com.nuvio.tv.ui.components.LocalLandscapePosterMode.current
+                val gridStart = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp)
+                val gridEnd = gridStart
+                val posterCardStyle = if (com.nuvio.tv.mobile.rememberIsMobileView()) usualCardStyle else usualCardStyle.fittedTo(maxWidth - gridStart - gridEnd, NuvioTheme.spacing.md, landscapeCards)
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(
-                        minSize = com.nuvio.tv.mobile.mobileDp(if (com.nuvio.tv.ui.components.LocalLandscapePosterMode.current) posterCardStyle.height else posterCardStyle.width, 100.dp) // Three across on a phone
-                    ),
+                    columns = (if (landscapeCards) posterCardStyle.landscapeWidth else posterCardStyle.width).let { card ->
+                        if (com.nuvio.tv.mobile.rememberIsMobileView()) com.nuvio.tv.mobile.PhonePosterCells(com.nuvio.tv.mobile.phonePosterCell(landscapeCards), card)
+                        else GridCells.Adaptive(minSize = card)
+                    },
                     modifier = Modifier.dpadRepeatThrottle(),
                     contentPadding = PaddingValues(
-                        start = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 12.dp),
-                        end = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xl, 12.dp),
+                        start = gridStart,
+                        end = gridEnd,
                         top = NuvioTheme.spacing.md,
                         bottom = NuvioTheme.spacing.xxl
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
+                    horizontalArrangement = com.nuvio.tv.mobile.phonePosterGaps(NuvioTheme.spacing.md),
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
                 ) {
                     itemsIndexed(
@@ -272,13 +293,14 @@ fun CatalogSeeAllScreen(
                             posterCardStyle = posterCardStyle,
                             showLabel = uiState.posterLabelsEnabled,
                             isWatched = isWatched,
-                            focusRequester = if (index == focusedItemIndex) restoreFocusRequester else null,
+                            focusRequester = if (shouldRestoreFocus && index == restoreTargetIndex) restoreFocusRequester else null,
                             onFocused = {
                                 // While restoring after Details/resume, ignore transient focus on the
                                 // first/leftmost cell so it cannot overwrite the saved poster key.
+                                val currentFocusedKey = focusedItemKey
                                 if (shouldRestoreFocus &&
-                                    focusedItemKey != null &&
-                                    itemFocusKey != focusedItemKey
+                                    currentFocusedKey != null &&
+                                    itemFocusKey != currentFocusedKey
                                 ) {
                                     return@GridContentCard
                                 }
@@ -358,6 +380,15 @@ fun CatalogSeeAllScreen(
             ) {
                 LoadingIndicator()
             }
+        } else if (couldNotLoad) {
+            com.nuvio.tv.ui.components.ErrorState(message = "", focusRetry = true, onRetry = {
+                when {
+                    serverCatalog != null -> serverCatalog.load()
+                    searchViewModel != null -> searchViewModel.onEvent(SearchEvent.Retry)
+                    else -> viewModel.onEvent(HomeEvent.OnRetry)
+                }
+                waitRound++
+            })
         } else {
             EmptyScreenState(
                 title = stringResource(R.string.catalog_see_all_empty_title),

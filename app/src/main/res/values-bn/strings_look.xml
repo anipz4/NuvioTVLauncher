@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED কালো</string>
+    <string name="look_fine_tune">ফাইন-টিউন</string>
+    <string name="look_one_theme">সব জায়গায় একটি থিম ব্যবহার করুন</string>
+    <string name="look_same_as_theme">মূল থিমের মতোই</string>
+    <string name="look_posters">পোস্টার ও কার্ড</string>
+    <string name="look_title_pages">শিরোনামের পৃষ্ঠা</string>
+    <string name="look_live">লাইভ টিভি ও খেলা</string>
+    <string name="look_player">প্লেয়ার ও সাবটাইটেল</string>
+    <string name="look_text">লেখা ও আকার</string>
+    <string name="look_modern">আধুনিক</string>
+    <string name="look_hide_until_opened">সাইডবার লুকান</string>
+    <string name="look_hide_until_opened_sub">খুলতে বাঁ দিকে চাপুন</string>
+    <string name="look_divider_lines">বিভাজক রেখা</string>
+    <string name="look_divider_lines_sub">পৃষ্ঠার গ্রুপগুলোর মাঝে সরু রেখা</string>
+    <string name="look_reset">%1$s রিসেট করুন</string>
+    <string name="look_reset_sub">এই সেটিংসগুলো শুরুর অবস্থায় ফিরিয়ে দেয়</string>
+    <string name="look_darkness_sub">গাইড ও প্লে বার কতটা গাঢ়</string>
+    <string name="look_phone_tablet">ফোন ও ট্যাবলেট</string>
+    <string name="look_same_as_tv">টিভির মতোই</string>
+    <string name="look_same_as_tv_sub">ফোন ও ট্যাবলেটের নিজস্ব থিম দিতে এটি বন্ধ করুন</string>
+    <string name="look_black_about">AMOLED ও OLED স্ক্রিনের জন্য সম্পূর্ণ কালো</string>
+    <string name="look_theme">থিম</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">সাইডবার: থিম</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">মেনু বার: থিম</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">কুইক সেটিংস: থিম</string>
+    <string name="look_about_classic">গাঢ়, অস্বচ্ছ প্যানেল</string>
+    <string name="look_about_glass">হালকা ঝাপসা স্বচ্ছ প্যানেল</string>
+    <string name="look_about_material">নরম প্যাস্টেল রং ও গোলাকার আকার</string>
+</resources>

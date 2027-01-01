@@ -16,7 +16,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.Observable
 import io.reactivex.disposables.Disposable
-import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +39,8 @@ data class YtVideoInfo(
     val viewCount: String?,
     /** The upload date as YouTube displays it. */
     val publishedDate: String?,
+    /** How long ago that was, as short as YouTube has it ("14h ago"). */
+    val publishedAgo: String? = null,
     val liked: Boolean,
     val disliked: Boolean,
     val subscribed: Boolean,
@@ -48,8 +49,13 @@ data class YtVideoInfo(
     val liveChatKey: String?,
     /** The video's chapters, as (title, start in ms). */
     val chapters: List<Pair<String, Long>>,
+    /** Each chapter's picture, by its start in ms. */
+    val chapterThumbnails: Map<Long, String> = emptyMap(),
     /** A live broadcast. */
-    val isLive: Boolean = false
+    val isLive: Boolean = false,
+    val description: String? = null,
+    /** How many comments it has, as YouTube writes it ("2.4K"). */
+    val commentCount: String? = null
 )
 
 data class YtPlaylistRow(val id: String, val title: String, val contains: Boolean)
@@ -79,18 +85,22 @@ data class YtComment(
     val replyKey: String?,
     val replyCount: String?,
     /** You've liked this comment. */
-    val liked: Boolean = false
+    val liked: Boolean = false,
+    /** The writer's picture. */
+    val photo: String? = null,
+    /** What a reply to it goes by. */
+    val id: String? = null,
+    /** You disliked it, on this page: YouTube doesn't say so about older ones. */
+    val disliked: Boolean = false
 ) {
     /** This comment after its like is flipped, with the count moved by one when it's a plain number. */
     fun withLikeFlipped(): YtComment {
         val now = !liked
         val count = likes?.trim()?.toIntOrNull()?.let { (it + if (now) 1 else -1).coerceAtLeast(0).toString() }
             ?: if (now && likes.isNullOrBlank()) "1" else likes
-        return copy(liked = now, likes = count)
+        return copy(liked = now, likes = count, disliked = disliked && !now)
     }
 }
-
-data class YtChatLine(val id: String, val author: String, val message: String)
 
 data class YtPlayerState(
     val info: YtVideoInfo? = null,
@@ -99,7 +109,7 @@ data class YtPlayerState(
     /** A one-line result or problem to show in the panel. */
     val message: String? = null,
     val playlists: List<YtPlaylistRow>? = null,
-    /** Whether this video's channel is hidden from the OneTube page (drives the eye icon). */
+    /** Whether this video's channel is hidden from the nuTube page (drives the eye icon). */
     val channelHidden: Boolean = false,
     val comments: List<YtComment> = emptyList(),
     val commentsLoading: Boolean = false,
@@ -109,9 +119,15 @@ data class YtPlayerState(
     val replies: List<YtComment> = emptyList(),
     val repliesLoading: Boolean = false,
     val canLoadMoreReplies: Boolean = false,
+    /** Phone: the replies opened under their comments, by the comment's [YtComment.replyKey] (YouTubeCommentThreads.kt). */
+    val threads: Map<String, YtThread> = emptyMap(),
+    /** A comment or chat message of yours is on its way to YouTube. */
+    val posting: Boolean = false,
     /** YouTube's suggestions for the video on now, for the panel's Related list. */
     val related: List<YtItem> = emptyList(),
-    val relatedLoading: Boolean = false
+    val relatedLoading: Boolean = false,
+    /** The same videos in the lists YouTube sent them in, for the TV's page of them (NuTubeRelatedPage.kt). */
+    val relatedRows: List<YtRow> = emptyList()
 )
 
 /**
@@ -122,29 +138,29 @@ data class YtPlayerState(
 class YouTubePlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context
 ) : ViewModel() {
-    private companion object {
+    internal companion object {
         const val TAG = "YouTubePlayerVM"
-        const val CHAT_LINES = 40
     }
 
-    private fun text(@StringRes id: Int, vararg args: Any): String =
+    internal fun text(@StringRes id: Int, vararg args: Any): String =
         context.withAppLocale().getString(id, *args)
 
-    private val _state = MutableStateFlow(YtPlayerState())
+    internal val _state = MutableStateFlow(YtPlayerState())
     val state: StateFlow<YtPlayerState> = _state.asStateFlow()
 
-    private val _chat = MutableStateFlow<List<YtChatLine>>(emptyList())
-    val chat: StateFlow<List<YtChatLine>> = _chat.asStateFlow()
-    private var chatSubscription: Disposable? = null
+    /** The live chat (YouTubeLiveChat.kt): the newest messages, newest last. */
+    internal val liveChat = NuTubeChatLines()
+    val chat: StateFlow<List<YtChatLine>> get() = liveChat.lines
+    internal var chatSubscription: Disposable? = null
 
-    private val service: com.liskovsoft.mediaserviceinterfaces.ServiceManager
-        get() = YouTubeAccountScopes.engine(context, AccountScope.ONETUBE)
+    internal val service: com.liskovsoft.mediaserviceinterfaces.ServiceManager
+        get() = YouTubeAccountScopes.engine(context, AccountScope.NUTUBE)
     private val media get() = service.mediaItemService
 
     private var videoId: String? = null
     private var nextCommentsKey: String? = null
     private var nextRepliesKey: String? = null
-    private var commentsGen = 0
+    internal var commentsGen = 0
     private var repliesGen = 0
 
     fun load(id: String) {
@@ -154,7 +170,7 @@ class YouTubePlayerViewModel @Inject constructor(
         nextRepliesKey = null
         clearRelated()
         stopChat()
-        _chat.value = emptyList()
+        liveChat.clear()
         _state.value = YtPlayerState(loading = true)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -179,40 +195,53 @@ class YouTubePlayerViewModel @Inject constructor(
                 },
                 onFailure = {
                     Log.e(TAG, "couldn't load details for $id", it)
-                    _state.update { s -> s.copy(loading = false, message = text(R.string.onetube_details_failed)) }
+                    _state.update { s -> s.copy(loading = false, message = text(R.string.nutube_details_failed)) }
                 }
             )
         }
     }
 
-    private fun toInfo(id: String, m: MediaItemMetadata) = YtVideoInfo(
-        videoId = id,
-        title = m.title.orEmpty(),
-        author = m.author.orEmpty(),
-        channelId = m.channelId,
-        authorImage = m.authorImageUrl?.takeIf { it.isNotBlank() },
-        subscribers = m.subscriberCount,
-        likeCount = m.likeCount,
-        dislikeCount = m.dislikeCount?.takeIf { it.isNotBlank() },
-        viewCount = m.viewCount?.takeIf { it.isNotBlank() },
-        publishedDate = m.publishedDate?.takeIf { it.isNotBlank() },
-        liked = m.likeStatus == MediaItemMetadata.LIKE_STATUS_LIKE,
-        disliked = m.likeStatus == MediaItemMetadata.LIKE_STATUS_DISLIKE,
-        subscribed = m.isSubscribed,
-        commentsKey = m.commentsKey,
-        newestCommentsKey = m.newestCommentsKey,
-        liveChatKey = m.liveChatKey?.takeIf { it.isNotBlank() },
-        chapters = m.chapters.orEmpty().mapNotNull { c -> c.title?.takeIf { it.isNotBlank() }?.let { it to c.startTimeMs } },
-        isLive = m.isLive
-    )
+    /** Asks again for a video whose details didn't come. */
+    fun retry() {
+        val id = videoId ?: return
+        videoId = null
+        load(id)
+    }
+
+    private fun toInfo(id: String, m: MediaItemMetadata): YtVideoInfo {
+        return YtVideoInfo(
+            videoId = id,
+            title = m.title.orEmpty(),
+            author = m.author.orEmpty(),
+            channelId = m.channelId,
+            authorImage = m.authorImageUrl?.takeIf { it.isNotBlank() },
+            subscribers = m.subscriberCount,
+            likeCount = m.likeCount,
+            dislikeCount = m.dislikeCount?.takeIf { it.isNotBlank() },
+            viewCount = m.viewCount?.takeIf { it.isNotBlank() },
+            publishedDate = m.publishedDate?.takeIf { it.isNotBlank() },
+            publishedAgo = m.publishedAgo?.takeIf { it.isNotBlank() },
+            liked = m.likeStatus == MediaItemMetadata.LIKE_STATUS_LIKE,
+            disliked = m.likeStatus == MediaItemMetadata.LIKE_STATUS_DISLIKE,
+            subscribed = m.isSubscribed,
+            commentsKey = m.commentsKey,
+            newestCommentsKey = m.newestCommentsKey,
+            liveChatKey = m.liveChatKey?.takeIf { it.isNotBlank() },
+            chapters = m.chapters.orEmpty().mapNotNull { c -> c.title?.takeIf { it.isNotBlank() }?.let { it to c.startTimeMs } },
+            chapterThumbnails = m.chapters.orEmpty().mapNotNull { c -> c.cardImageUrl?.takeIf { it.isNotBlank() }?.let { c.startTimeMs to it } }.toMap(),
+            isLive = m.isLive,
+            description = m.description?.trim()?.takeIf { it.isNotEmpty() },
+            commentCount = m.commentCount?.trim()?.takeIf { it.isNotEmpty() }
+        )
+    }
 
     private fun item(info: YtVideoInfo) = YouTubeMediaItem.fromIds(info.videoId, info.channelId)
 
     /** Runs a change on YouTube, then [apply]s its effect to what's shown. Signed-out users are told why not. */
-    private fun act(okMessage: String, call: (YtVideoInfo) -> Observable<Void>, apply: (YtVideoInfo) -> YtVideoInfo) {
+    private fun act(okMessage: String?, call: (YtVideoInfo) -> Observable<Void>, apply: (YtVideoInfo) -> YtVideoInfo) {
         val info = _state.value.info ?: return
         if (!_state.value.signedIn) {
-            _state.update { it.copy(message = text(R.string.onetube_sign_in_first)) }
+            _state.update { it.copy(message = text(R.string.nutube_sign_in_first)) }
             return
         }
         viewModelScope.launch {
@@ -221,7 +250,7 @@ class YouTubePlayerViewModel @Inject constructor(
                 onSuccess = { _state.update { s -> s.copy(info = s.info?.let(apply), message = okMessage) } },
                 onFailure = {
                     Log.e(TAG, "action failed", it)
-                    _state.update { s -> s.copy(message = text(R.string.onetube_try_again)) }
+                    _state.update { s -> s.copy(message = text(R.string.nutube_try_again)) }
                 }
             )
         }
@@ -242,14 +271,14 @@ class YouTubePlayerViewModel @Inject constructor(
 
     fun toggleLike() {
         val liked = _state.value.info?.liked == true
-        act(if (liked) text(R.string.onetube_like_removed) else text(R.string.onetube_liked),
+        act(if (liked) text(R.string.nutube_like_removed) else text(R.string.nutube_liked),
             { if (liked) media.removeLikeObserve(item(it)) else media.setLikeObserve(item(it)) },
             { it.copy(liked = !liked, disliked = false).moveLikeCount(if (liked) -1 else 1) })
     }
 
     fun toggleDislike() {
         val disliked = _state.value.info?.disliked == true
-        act(if (disliked) text(R.string.onetube_dislike_removed) else text(R.string.onetube_disliked),
+        act(if (disliked) text(R.string.nutube_dislike_removed) else text(R.string.nutube_disliked),
             { if (disliked) media.removeDislikeObserve(item(it)) else media.setDislikeObserve(item(it)) },
             {
                 // Disliking a video you liked takes that like away.
@@ -262,10 +291,10 @@ class YouTubePlayerViewModel @Inject constructor(
         val subscribed = _state.value.info?.subscribed == true
         val channel = _state.value.info?.channelId
         if (channel == null) {
-            _state.update { it.copy(message = text(R.string.onetube_no_channel_sub)) }
+            _state.update { it.copy(message = text(R.string.nutube_no_channel_sub)) }
             return
         }
-        act(if (subscribed) text(R.string.onetube_unsubscribed) else text(R.string.onetube_subscribed),
+        act(null, // The button says it
             { if (subscribed) media.unsubscribeObserve(channel) else media.subscribeObserve(channel) },
             { it.copy(subscribed = !subscribed) })
     }
@@ -278,15 +307,15 @@ class YouTubePlayerViewModel @Inject constructor(
         val info = _state.value.info ?: return
         val id = info.channelId
         if (id == null) {
-            _state.update { it.copy(message = text(R.string.onetube_no_channel_hide)) }
+            _state.update { it.copy(message = text(R.string.nutube_no_channel_hide)) }
             return
         }
         if (_state.value.channelHidden) {
             YouTubeSettings.unhideChannel(context, id)
-            _state.update { it.copy(channelHidden = false, message = text(R.string.onetube_shown_again, info.author)) }
+            _state.update { it.copy(channelHidden = false, message = text(R.string.nutube_shown_again, info.author)) }
         } else {
-            YouTubeSettings.hideChannel(context, id, info.author.ifBlank { text(R.string.onetube_this_channel) })
-            _state.update { it.copy(channelHidden = true, message = text(R.string.onetube_hidden, info.author)) }
+            YouTubeSettings.hideChannel(context, id, info.author.ifBlank { text(R.string.nutube_this_channel) })
+            _state.update { it.copy(channelHidden = true, message = text(R.string.nutube_hidden, info.author)) }
         }
     }
 
@@ -295,7 +324,7 @@ class YouTubePlayerViewModel @Inject constructor(
     fun loadPlaylists() {
         val info = _state.value.info ?: return
         if (!_state.value.signedIn) {
-            _state.update { it.copy(message = text(R.string.onetube_sign_in_first)) }
+            _state.update { it.copy(message = text(R.string.nutube_sign_in_first)) }
             return
         }
         _state.update { it.copy(playlists = null, loading = true, message = null) }
@@ -307,7 +336,7 @@ class YouTubePlayerViewModel @Inject constructor(
                     playlists = result.getOrNull().orEmpty()
                         .withoutDuplicatePlaylists()
                         .map { YtPlaylistRow(it.playlistId.orEmpty(), it.title.orEmpty(), it.isSelected) },
-                    message = if (result.isFailure) text(R.string.onetube_playlists_failed) else null
+                    message = if (result.isFailure) text(R.string.nutube_playlists_failed) else null
                 )
             }
         }
@@ -327,23 +356,25 @@ class YouTubePlayerViewModel @Inject constructor(
                 if (result.isSuccess) {
                     s.copy(
                         playlists = s.playlists?.map { if (it.id == row.id) it.copy(contains = !row.contains) else it },
-                        message = if (row.contains) text(R.string.onetube_removed_from, row.title) else text(R.string.onetube_saved_to, row.title)
+                        message = if (row.contains) text(R.string.nutube_removed_from, row.title) else text(R.string.nutube_saved_to, row.title)
                     )
-                } else s.copy(message = text(R.string.onetube_try_again))
+                } else s.copy(message = text(R.string.nutube_try_again))
             }
         }
     }
 
     // ---- comments ----
 
-    private fun toComment(c: CommentItem) = YtComment(
+    internal fun toComment(c: CommentItem) = YtComment(
         author = c.authorName.orEmpty(),
         text = c.message.orEmpty(),
         likes = c.likeCount,
         published = c.publishedDate,
         replyKey = c.nestedCommentsKey?.takeIf { it.isNotBlank() },
         replyCount = c.replyCount?.takeIf { it.isNotBlank() },
-        liked = c.isLiked
+        liked = c.isLiked,
+        photo = c.authorPhoto,
+        id = c.id?.takeIf { it.isNotBlank() }
     )
 
     /** Loads the comments in the chosen order. Does nothing if that order is already showing. */
@@ -354,13 +385,13 @@ class YouTubePlayerViewModel @Inject constructor(
         val key = if (newest) info.newestCommentsKey else info.commentsKey
         if (key.isNullOrBlank()) {
             _state.update {
-                it.copy(message = if (newest) text(R.string.onetube_comments_newest_off) else text(R.string.onetube_comments_off))
+                it.copy(message = if (newest) text(R.string.nutube_comments_newest_off) else text(R.string.nutube_comments_off))
             }
             return
         }
         nextCommentsKey = null
         val gen = ++commentsGen
-        _state.update { it.copy(comments = emptyList(), commentsSort = sort, canLoadMoreComments = false, message = null) }
+        _state.update { it.copy(comments = emptyList(), commentsSort = sort, canLoadMoreComments = false, message = null, threads = emptyMap()) }
         fetchComments(key, gen)
     }
 
@@ -370,12 +401,12 @@ class YouTubePlayerViewModel @Inject constructor(
      */
     fun toggleCommentLike(comment: YtComment) {
         if (!_state.value.signedIn) {
-            _state.update { it.copy(message = text(R.string.onetube_sign_in_first)) }
+            _state.update { it.copy(message = text(R.string.nutube_sign_in_first)) }
             return
         }
         val key = comment.replyKey
         if (key == null) {
-            _state.update { it.copy(message = text(R.string.onetube_comment_like_failed)) }
+            _state.update { it.copy(message = text(R.string.nutube_comment_like_failed)) }
             return
         }
         viewModelScope.launch {
@@ -385,15 +416,14 @@ class YouTubePlayerViewModel @Inject constructor(
             result.fold(
                 onSuccess = {
                     _state.update { s ->
-                        s.copy(
-                            comments = s.comments.map { if (it.replyKey == key) it.withLikeFlipped() else it },
-                            message = if (comment.liked) text(R.string.onetube_like_removed) else text(R.string.onetube_liked)
+                        s.changeComment(key) { it.withLikeFlipped() }.copy(
+                            message = if (comment.liked) text(R.string.nutube_like_removed) else text(R.string.nutube_liked)
                         )
                     }
                 },
                 onFailure = {
                     Log.e(TAG, "comment like failed", it)
-                    _state.update { s -> s.copy(message = text(R.string.onetube_try_again)) }
+                    _state.update { s -> s.copy(message = text(R.string.nutube_try_again)) }
                 }
             )
         }
@@ -418,7 +448,7 @@ class YouTubePlayerViewModel @Inject constructor(
                     commentsLoading = false,
                     comments = s.comments + group?.comments.orEmpty().filter { !it.isEmpty }.map(::toComment),
                     canLoadMoreComments = group?.nextCommentsKey != null,
-                    message = if (result.isFailure) text(R.string.onetube_comments_failed) else null
+                    message = if (result.isFailure) text(R.string.nutube_comments_failed) else null
                 )
             }
         }
@@ -437,23 +467,24 @@ class YouTubePlayerViewModel @Inject constructor(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    media.getMetadata(id)?.suggestions.orEmpty()
-                        .flatMap { it.mediaItems.orEmpty() }
-                        .mapNotNull { it.toRelated() }
-                        .filter { it.videoId != id }
+                    media.getMetadata(id)?.suggestions.orEmpty().map { group ->
+                        val items = group.mediaItems.orEmpty().mapNotNull { it.toRelated() }.filter { it.videoId != id }
+                        YtRow(group.title.orEmpty(), items, group, group.nextPageKey != null)
+                    }
                 }
             }
             if (gen != relatedGen) return@launch
             _state.update { s ->
                 s.copy(
                     relatedLoading = false,
-                    related = result.getOrNull().orEmpty().distinctBy { item ->
+                    relatedRows = relatedPageRows(result.getOrNull().orEmpty()),
+                    related = result.getOrNull().orEmpty().flatMap { it.items }.distinctBy { item ->
                         when (item.kind) {
                             YtKind.CHANNEL -> "c:" + (item.channelId ?: item.title)
                             else -> "v:" + (item.videoId ?: item.title)
                         }
                     },
-                    message = if (result.isFailure) text(R.string.onetube_related_failed) else null
+                    message = if (result.isFailure) text(R.string.nutube_related_failed) else null
                 )
             }
         }
@@ -461,8 +492,22 @@ class YouTubePlayerViewModel @Inject constructor(
 
     fun clearRelated() {
         relatedGen++
-        _state.update { it.copy(related = emptyList(), relatedLoading = false) }
+        _state.update { it.copy(related = emptyList(), relatedRows = emptyList(), relatedLoading = false) }
     }
+
+    /** What follows [row]'s videos, for the end of the related page, when the remote gets near it. */
+    fun loadMoreRelated(row: YtRow) {
+        val group = row.group ?: return
+        if (!row.canLoadMore || !relatedAsked.add(group)) return
+        val gen = relatedGen
+        viewModelScope.launch {
+            val next = withContext(Dispatchers.IO) { runCatching { service.contentService.continueGroupObserve(group).blockingFirst() }.getOrNull() }
+            if (gen != relatedGen) return@launch
+            val more = next?.mediaItems.orEmpty().mapNotNull { it.toRelated() }.filter { it.videoId != videoId }
+            _state.update { s -> s.copy(relatedRows = s.relatedRows.withMore(group, more, next)) }
+        }
+    }
+    private val relatedAsked = java.util.Collections.synchronizedSet(HashSet<com.liskovsoft.mediaserviceinterfaces.data.MediaGroup>())
 
     private fun MediaItem.toRelated(): YtItem? {
         if (type == MediaItem.TYPE_CHANNEL) {
@@ -534,34 +579,10 @@ class YouTubePlayerViewModel @Inject constructor(
                     repliesLoading = false,
                     replies = s.replies + group?.comments.orEmpty().filter { !it.isEmpty }.map(::toComment),
                     canLoadMoreReplies = group?.nextCommentsKey != null,
-                    message = if (result.isFailure) text(R.string.onetube_replies_failed) else null
+                    message = if (result.isFailure) text(R.string.nutube_replies_failed) else null
                 )
             }
         }
-    }
-
-    // ---- live chat ----
-
-    /** Starts following the live chat of a live stream. Messages arrive in [chat], newest last. */
-    fun startChat() {
-        val key = _state.value.info?.liveChatKey ?: return
-        if (chatSubscription?.isDisposed == false) return
-        chatSubscription = service.liveChatService.openLiveChatObserve(key)
-            .subscribeOn(Schedulers.io())
-            .subscribe(
-                { item ->
-                    val line = YtChatLine(item.id.orEmpty(), item.authorName.orEmpty(), item.message.orEmpty())
-                    if (line.message.isNotBlank()) {
-                        _chat.update { (it + line).takeLast(CHAT_LINES) }
-                    }
-                },
-                { Log.w(TAG, "live chat ended", it) }
-            )
-    }
-
-    fun stopChat() {
-        chatSubscription?.dispose()
-        chatSubscription = null
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }

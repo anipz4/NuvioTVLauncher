@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music services beside YouTube Music: Spotify and Gemini. -->
+    <string name="music_spotify_about">"Tus listas y canciones que te gustan de Spotify, directamente en Música."</string>
+    <string name="music_integrations_spotify_account">tu cuenta de Spotify</string>
+    <string name="music_integrations_spotify_sign_in_help">"Inicias sesión en la página de Spotify. Nuvio nunca ve tu contraseña."</string>
+    <string name="music_spotify_synced">"Playlists: %1$d · Canciones que te gustan: %2$d"</string>
+    <string name="music_spotify_both_ways">"Las canciones a las que das o quitas me gusta en Nuvio también cambian en Spotify, y viceversa."</string>
+    <string name="music_integrations_relink">"Volver a vincular"</string>
+    <string name="music_spotify_timeout">"Se agotó el tiempo de inicio de sesión en Spotify. Presione Cancelar e inténtelo nuevamente."</string>
+    <string name="music_spotify_sign_in">"Iniciar sesión en Spotify"</string>
+    <string name="music_spotify_cursor_on">"Cursor: encendido"</string>
+    <string name="music_spotify_cursor_off">"Cursor: apagado"</string>
+    <string name="music_spotify_loading">"Cargando Spotify."</string>
+    <string name="music_spotify_cursor_off_hint">"Cursor apagado. Presione Atrás o Cancelar."</string>
+    <string name="music_spotify_dpad_hint">"El D-pad mueve el cursor · Aceptar hace clic · Atrás lo oculta"</string>
+    <string name="music_spotify_reading_library">"Leyendo tu biblioteca de Spotify…"</string>
+</resources>

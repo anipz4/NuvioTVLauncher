@@ -17,14 +17,16 @@ import java.util.Locale
  * (playlists with their logins, guides, favorites, groups, settings), for people who don't use
  * either, or to keep a copy of their own. Plain JSON inside, so it opens anywhere.
  *
- * Saved on this TV in Downloads › Nuvio + IPTV, or sent to a phone ([BackupPhoneServer]).
+ * Saved on this TV in Downloads › Nuvio Launcher, or sent to a phone ([BackupPhoneServer]).
  */
 object LiveTvBackupFile {
     const val EXTENSION = "nptv"
     const val MIME = "application/octet-stream"
     private const val FORMAT = "nuvio-plus-iptv-backup"
     private const val VERSION = 1
-    private const val FOLDER = "Nuvio + IPTV"
+    private const val FOLDER = "Nuvio Launcher"
+    /** Where backups went under the app's earlier names; still listed and tidied up. */
+    private val OLD_FOLDERS = listOf("Nuvio TV Launcher", "Nuvio + IPTV")
     /** Bigger than any real setup; a file this big isn't one of ours. */
     const val MAX_BYTES = 8 * 1024 * 1024
 
@@ -32,7 +34,7 @@ object LiveTvBackupFile {
     class Backup(val data: JSONObject, val createdAt: Long, val device: String)
 
     fun fileName(now: Long = System.currentTimeMillis()): String =
-        "Nuvio + IPTV backup ${SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).format(Date(now))}.$EXTENSION"
+        "$FOLDER backup ${SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).format(Date(now))}.$EXTENSION"
 
     /** The file's contents for the setup [data] (from LiveTvPreferences.exportForSync). */
     fun encode(data: JSONObject, now: Long = System.currentTimeMillis()): ByteArray = JSONObject()
@@ -41,11 +43,11 @@ object LiveTvBackupFile {
         .put("createdAt", now)
         .put("app", com.nuvio.tv.BuildConfig.VERSION_NAME)
         .put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
-        .put("data", data)
+        .put("data", projectXtreamBackupHosts(data))
         .toString()
         .toByteArray(Charsets.UTF_8)
 
-    /** The backup in [bytes], or null when it isn't a Nuvio + IPTV backup (or is from a newer app). */
+    /** The backup in [bytes], or null when it isn't one of ours (or is from a newer app). */
     fun decode(bytes: ByteArray): Backup? = runCatching {
         if (bytes.size > MAX_BYTES) return null
         val root = JSONObject(String(bytes, Charsets.UTF_8).trim().removePrefix("﻿"))
@@ -94,7 +96,10 @@ object LiveTvBackupFile {
     }.getOrNull()
 
     /** The backups this app saved on this TV, newest first. */
-    fun listOnTv(context: Context): List<Saved> = runCatching {
+    fun listOnTv(context: Context): List<Saved> =
+        (listSaved(context) + listIn(autoDir(context))).sortedByDescending { it.modifiedMs }
+
+    private fun listSaved(context: Context): List<Saved> = runCatching {
         if (Build.VERSION.SDK_INT >= 29) {
             val out = ArrayList<Saved>()
             val projection = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.DATE_MODIFIED)
@@ -110,8 +115,9 @@ object LiveTvBackupFile {
             }
             out
         } else {
-            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, FOLDER)
-            (dir.listFiles { f -> f.name.endsWith(".$EXTENSION", ignoreCase = true) } ?: emptyArray())
+            val downloads = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            (OLD_FOLDERS + FOLDER)
+                .flatMap { File(downloads, it).listFiles { f -> f.name.endsWith(".$EXTENSION", ignoreCase = true) }.orEmpty().toList() }
                 .sortedByDescending { it.lastModified() }
                 .map { Saved(it.name, it.lastModified(), Uri.fromFile(it).toString()) }
         }
@@ -119,20 +125,38 @@ object LiveTvBackupFile {
 
     // ------------------------------------------------------------------ automatic safety copies
 
-    private const val AUTO_PREFIX = "Nuvio + IPTV auto backup "
+    private const val AUTO_SUFFIX = " auto backup "
     private const val AUTO_KEEP = 3
 
     /**
-     * Saves an automatic backup on this TV (listed with the others under Restore), keeping only
-     * the newest few automatic ones. Made by sync before a change that could lose something, so
-     * one restore brings it back. Returns where it went, or null if it couldn't be saved.
+     * Saves an automatic backup, keeping only the newest few. Made by sync before a change that
+     * could lose something, so one restore brings it back (listed with the others under Restore).
+     * It holds playlist logins and the PIN, so it stays in the app's private storage, not in
+     * Downloads. Returns where it went, or null if it couldn't be saved.
      */
     fun saveAuto(context: Context, data: JSONObject, now: Long = System.currentTimeMillis()): String? {
-        val name = "$AUTO_PREFIX${SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).format(Date(now))}.$EXTENSION"
-        val where = saveOnTv(context, encode(data, now), name) ?: return null
-        listOnTv(context).filter { it.name.startsWith(AUTO_PREFIX) }.drop(AUTO_KEEP).forEach { delete(context, it) }
+        val where = saveAutoIn(autoDir(context), encode(data, now), now) ?: return null
+        // Earlier versions kept them in Downloads: those go as newer ones take their place.
+        listOnTv(context).filter { saved -> (OLD_FOLDERS + FOLDER).any { saved.name.startsWith(it + AUTO_SUFFIX) } }.drop(AUTO_KEEP).forEach { delete(context, it) }
         return where
     }
+
+    private fun autoDir(context: Context) = File(context.filesDir, "iptv_auto_backups")
+
+    internal fun saveAutoIn(dir: File, bytes: ByteArray, now: Long): String? = runCatching {
+        dir.mkdirs()
+        val file = File(dir, "$FOLDER$AUTO_SUFFIX${SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).format(Date(now))}.$EXTENSION")
+        file.writeBytes(bytes)
+        file.setLastModified(now)
+        listIn(dir).drop(AUTO_KEEP).forEach { File(dir, it.name).delete() }
+        file.absolutePath
+    }.getOrNull()
+
+    /** The backup files in [dir], newest first. */
+    internal fun listIn(dir: File): List<Saved> =
+        (dir.listFiles { f -> f.name.endsWith(".$EXTENSION", ignoreCase = true) } ?: emptyArray())
+            .sortedByDescending { it.lastModified() }
+            .map { Saved(it.name, it.lastModified(), Uri.fromFile(it).toString()) }
 
     private fun delete(context: Context, saved: Saved) {
         runCatching {

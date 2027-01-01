@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.SystemClock
 import android.util.Log
 import com.nuvio.tv.R
+import com.nuvio.tv.livetv.ui.plainError
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
@@ -46,6 +47,11 @@ internal fun PlayerRuntimeController.startInitialPlaybackIfNeeded() {
         "startInitialPlayback: infoHash=$infoHash host=${currentStreamUrl.safeStartupHost()} " +
             "urlHash=${currentStreamUrl.hashCode().toUInt().toString(16)}"
     )
+    // nuTube opened the player before the video's stream was found: wait for it here, under the spinner.
+    com.nuvio.tv.youtube.NuTubeStart.videoIdOf(initialStreamUrl)?.let { videoId ->
+        startNuTubePlayback(videoId)
+        return
+    }
     if (infoHash != null && !initialStreamUrl.startsWith("http")) {
         torrentStreamJob = scope.launch {
             try {
@@ -77,7 +83,7 @@ internal fun PlayerRuntimeController.startInitialPlaybackIfNeeded() {
                     it.copy(
                         error = context.getString(
                             R.string.player_error_failed_start_torrent,
-                            e.message ?: context.getString(R.string.error_unknown)
+                            plainError(context, e, context.getString(R.string.error_unknown))
                         ),
                         showLoadingOverlay = false
                     )

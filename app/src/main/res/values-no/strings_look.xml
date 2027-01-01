@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED-svart</string>
+    <string name="look_fine_tune">"Finjuster"</string>
+    <string name="look_one_theme">Bruk ett tema overalt</string>
+    <string name="look_same_as_theme">Samme som hovedtemaet</string>
+    <string name="look_posters">Plakater og kort</string>
+    <string name="look_title_pages">Tittelsider</string>
+    <string name="look_live">Direkte-TV og sport</string>
+    <string name="look_player">Avspiller og undertekster</string>
+    <string name="look_text">Tekst og størrelse</string>
+    <string name="look_modern">Moderne</string>
+    <string name="look_hide_until_opened">Skjul sidefeltet</string>
+    <string name="look_hide_until_opened_sub">Trykk Venstre for å åpne det</string>
+    <string name="look_divider_lines">Skillelinjer</string>
+    <string name="look_divider_lines_sub">Tynne linjer mellom gruppene av sider</string>
+    <string name="look_reset">Tilbakestill %1$s</string>
+    <string name="look_reset_sub">Setter disse innstillingene tilbake slik de var</string>
+    <string name="look_darkness_sub">Hvor mørke guiden og avspillingslinjen er</string>
+    <string name="look_phone_tablet">Telefon og nettbrett</string>
+    <string name="look_same_as_tv">Samme som TV</string>
+    <string name="look_same_as_tv_sub">Slå av for å gi telefoner og nettbrett sitt eget tema</string>
+    <string name="look_black_about">Helt svart for AMOLED- og OLED-skjermer</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Sidefelt: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menylinje: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Hurtiginnstillinger: Tema</string>
+    <string name="look_about_classic">Tette, mørke paneler</string>
+    <string name="look_about_glass">Gjennomsiktige paneler med myk uskarphet</string>
+    <string name="look_about_material">Myke pastellfarger og rundere former</string>
+</resources>

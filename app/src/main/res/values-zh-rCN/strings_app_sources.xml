@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">来源页面上的流媒体应用</string>
+    <string name="app_sources_sub">在其他来源之后列出此设备上有该影片或剧集的流媒体应用（如 Netflix 或 Prime Video），并在应用中打开。会向 JustWatch 发送片名和您所在的国家/地区。</string>
+    <string name="app_sources_group">流媒体应用</string>
+    <string name="app_sources_watch_on">在 %1$s 上观看</string>
+    <string name="app_sources_check_episode">第 %1$d 季第 %2$d 集 · 请在应用中确认剧集</string>
+    <string name="app_sources_subscription">订阅</string>
+    <string name="app_sources_free">免费</string>
+    <string name="app_sources_free_with_ads">免费（含广告）</string>
+    <string name="app_sources_rent">租借</string>
+    <string name="app_sources_buy">购买</string>
+</resources>

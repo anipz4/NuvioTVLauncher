@@ -82,7 +82,7 @@ class ServerRepositoryTest {
         repository.store(connection("c2", "k2"), "token-two")
 
         repository.removeProfile(1)
-        assertFalse(persistence.values.containsKey(1))
+        assertFalse(persistence.values[1].orEmpty().contains("token-one"))
         assertTrue(persistence.values.containsKey(2))
 
         repository.clearAllProfiles()

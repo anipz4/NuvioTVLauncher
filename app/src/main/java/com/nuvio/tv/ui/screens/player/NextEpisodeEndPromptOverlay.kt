@@ -28,17 +28,16 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.util.spokenHeading
 
 @Composable
 fun NextEpisodeEndPromptOverlay(
@@ -77,7 +76,8 @@ fun NextEpisodeEndPromptOverlay(
                 text = stringResource(R.string.player_next_episode_prompt_title),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.spokenHeading()
             )
 
             Text(
@@ -92,7 +92,7 @@ fun NextEpisodeEndPromptOverlay(
             Text(
                 text = stringResource(R.string.next_episode_label),
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.46f),
+                color = Color.White.copy(alpha = 0.62f),
                 textAlign = TextAlign.Center
             )
 
@@ -145,8 +145,8 @@ private fun nextEpisodeEndPromptLabel(nextEpisode: NextEpisodeInfo): String {
     if (nextEpisode.isOtherType) return nextEpisode.title
     val episodeCode = stringResource(
         R.string.season_episode_format,
-        nextEpisode.season,
-        nextEpisode.episode
+        nextEpisode.listSeason,
+        nextEpisode.listEpisode
     )
     return "$episodeCode - ${nextEpisode.title}"
 }

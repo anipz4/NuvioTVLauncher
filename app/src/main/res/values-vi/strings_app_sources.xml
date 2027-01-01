@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Ứng dụng phát trực tuyến trên trang nguồn</string>
+    <string name="app_sources_sub">Hiện các ứng dụng phát trực tuyến trên thiết bị này có phim hoặc tập đó, như Netflix hay Prime Video, sau các nguồn khác và mở ngay trong ứng dụng. JustWatch nhận tên phim và quốc gia của bạn.</string>
+    <string name="app_sources_group">Ứng dụng phát trực tuyến</string>
+    <string name="app_sources_watch_on">Xem trên %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Kiểm tra tập trong ứng dụng</string>
+    <string name="app_sources_subscription">Gói đăng ký</string>
+    <string name="app_sources_free">Miễn phí</string>
+    <string name="app_sources_free_with_ads">Miễn phí có quảng cáo</string>
+    <string name="app_sources_rent">Thuê</string>
+    <string name="app_sources_buy">Mua</string>
+</resources>

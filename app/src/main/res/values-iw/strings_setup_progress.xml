@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">היכנסו ל-Nuvio בטלפון. בינתיים הטלוויזיה מטפלת בכל השאר.</string>
+    <string name="setup_check_phone">בדקו את הטלפון</string>
+    <string name="setup_waiting_login">ממתין לכניסה ל-Nuvio</string>
+</resources>

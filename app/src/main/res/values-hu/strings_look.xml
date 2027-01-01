@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED fekete</string>
+    <string name="look_fine_tune">Finomhangolás</string>
+    <string name="look_one_theme">Egy téma mindenhol</string>
+    <string name="look_same_as_theme">A fő témával megegyező</string>
+    <string name="look_posters">Plakátok és kártyák</string>
+    <string name="look_title_pages">Címek oldalai</string>
+    <string name="look_live">Élő tévé és sport</string>
+    <string name="look_player">Lejátszó és feliratok</string>
+    <string name="look_text">Szöveg és méret</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Oldalsáv elrejtése</string>
+    <string name="look_hide_until_opened_sub">A megnyitáshoz nyomd meg a Balra gombot</string>
+    <string name="look_divider_lines">Elválasztó vonalak</string>
+    <string name="look_divider_lines_sub">Vékony vonalak az oldalak csoportjai között</string>
+    <string name="look_reset">Visszaállítás: %1$s</string>
+    <string name="look_reset_sub">Visszaállítja ezeket a beállításokat az eredetire</string>
+    <string name="look_darkness_sub">Mennyire sötét a műsorújság és a lejátszósáv</string>
+    <string name="look_phone_tablet">Telefon és táblagép</string>
+    <string name="look_same_as_tv">A tévével megegyező</string>
+    <string name="look_same_as_tv_sub">Kapcsold ki, hogy a telefonoknak és táblagépeknek saját témájuk legyen</string>
+    <string name="look_black_about">Teljes fekete AMOLED és OLED kijelzőkhöz</string>
+    <string name="look_theme">Téma</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Oldalsáv: Téma</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menüsor: Téma</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Gyorsbeállítások: Téma</string>
+    <string name="look_about_classic">Tömör, sötét panelek</string>
+    <string name="look_about_glass">Áttetsző panelek lágy elmosással</string>
+    <string name="look_about_material">Lágy pasztellszínek és kerekebb formák</string>
+</resources>

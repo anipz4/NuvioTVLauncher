@@ -1,14 +1,16 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.livetv.mui.MuiGamePanelCard
+import com.nuvio.tv.ui.theme.NuvioColors
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,22 +45,25 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.tv.R
 import com.nuvio.tv.livetv.ui.LiveText
-import com.nuvio.tv.livetv.ui.glass
-import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.mobile.mobileTapBeside
+import com.nuvio.tv.mobile.mobileTapWithin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.nuvio.tv.R
+import com.nuvio.tv.livetv.ui.spokenCursor
+import com.nuvio.tv.ui.util.spokenHeading
 
 /*
  * The game panel over the video: while a live game plays full screen, its live table, events
  * (goals, cards, substitutions), stats, line-ups and top players, without leaving the game. It
  * slides over the right of the picture; the video keeps playing. Opened from the play bar's Game
- * button, the goal pop-up or the Games list in Quick Channels (see LiveTvPlayerScreen).
+ * button or the Games list in Quick Channels (see LiveTvPlayerScreen).
  *
  * Remote: ◀ ▶ between the tabs, ▼ ▲ through the tab (and down to "Open full game page"), OK on
  * that button opens the game's page, Back closes.
@@ -75,49 +79,93 @@ internal object GamePanelTab {
  * One tab: [content] is shown whole, [rows] (long lists) a screenful at a time, so only the rows on
  * screen are built.
  */
-private class PanelTab(
+internal class PanelTab(
     val key: String,
     val label: String,
     val rows: (LazyListScope.() -> Unit)? = null,
     val content: @Composable () -> Unit = {}
 )
 
-@Composable
-internal fun LiveGamePanel(
-    game: SportsEvent,
-    vm: SportsWatchViewModel,
-    startTab: String?,
-    background: Color,
-    onOpenGamePage: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val settings by vm.settings.collectAsState()
-    val events by vm.events.collectAsState()
-    val league = SportsCatalog.league(game.leagueId)
-    val sport = league?.sport
-    val latest = rememberUpdatedState(game)
+/** What is known about a game under way. [held]: the details that Score Delay still holds back, for the names of their tabs. */
+internal class GameDetails(val extras: GameExtras? = null, val held: GameExtras? = null, val plays: List<ScoringPlay> = emptyList())
 
-    // The game's details, asked again every 30 seconds while the panel is open (the summary is
-    // shared with the game page's, see SportsRepository.summaryFor). With Score Delay on, the
-    // details are held back until they're as old as the delay: the tabs show straight away with
-    // "catching up" in them ([held]), and the panel looks again as soon as they're due.
-    var extras by remember(game.id) { mutableStateOf<GameExtras?>(null) }
-    var held by remember(game.id) { mutableStateOf<GameExtras?>(null) }
-    var plays by remember(game.id) { mutableStateOf<List<ScoringPlay>>(emptyList()) }
+/**
+ * [game]'s details, asked again every 30 seconds while they show (the summary is shared with the game page's, see
+ * SportsRepository.summaryFor). With Score Delay on, they are held back until they're as old as the delay: the tabs show
+ * straight away with "catching up" in them, and it looks again as soon as they're due.
+ */
+@Composable
+internal fun rememberGameDetails(
+    game: SportsEvent, load: suspend (SportsEvent) -> SportsRepository.HeldExtras?, loadPlays: suspend (SportsEvent) -> List<ScoringPlay>
+): GameDetails {
+    val latest = rememberUpdatedState(game)
+    var details by remember(game.id) { mutableStateOf(GameDetails()) }
     LaunchedEffect(game.id) {
         while (true) {
             var next = 30_000L
-            runCatching { vm.heldExtras(latest.value) }.getOrNull()?.let { h ->
-                h.shown?.let { extras = it }
-                held = if (h.shown == null && extras == null) h.waiting else null
+            runCatching { load(latest.value) }.getOrNull()?.let { h ->
+                details = GameDetails(h.shown ?: details.extras, if (h.shown == null && details.extras == null) h.waiting else null, details.plays)
                 if (h.shown == null && h.readyInMs > 0) next = (h.readyInMs + 1_000L).coerceIn(2_000L, 30_000L)
             }
-            runCatching { vm.scoringPlays(latest.value) }.getOrNull()?.let { plays = it }
+            runCatching { loadPlays(latest.value) }.getOrNull()?.let { details = GameDetails(details.extras, details.held, it) }
             if (latest.value.state != GameState.LIVE) break
             delay(next)
         }
     }
+    return details
+}
+
+/** The tabs about [game], over the video and on a phone beside the TV. [live]: its league's table with the games under way counted in. */
+@Composable
+internal fun gamePanelTabs(game: SportsEvent, details: GameDetails, settings: SportsSettings, live: LiveTable?): List<PanelTab> {
+    // Held back by Score Delay: the tabs this game will have, each saying it's catching up.
+    val catchingUp = details.extras == null && details.held != null
+    val extrasTabs = gameExtrasTabs(game, details.extras ?: details.held, settings, inPanel = true)
+    return buildList {
+        if (!settings.hideScores && live != null) add(PanelTab(GamePanelTab.TABLE, sportsText(R.string.sportsui_live_table)) { LiveTableView(live, game.leagueId) })
+        val moments = details.extras?.moments.orEmpty()
+        val incidents = details.extras?.incidents.orEmpty()
+        if (!settings.hideScores && (moments.isNotEmpty() || incidents.isNotEmpty() || details.plays.isNotEmpty()))
+            add(PanelTab(GamePanelTab.EVENTS, sportsText(R.string.sportsui_events), rows = { eventRows(moments, incidents, details.plays, game.home?.team, game.away?.team) }))
+        extrasTabs.forEach { (label, panel) ->
+            // The live table already is the table; Events has its own tab here.
+            if (panel.key == "table" && live != null || panel.key == "events") return@forEach
+            add(PanelTab(panel.key, label) { if (catchingUp) CatchingUp() else panel.content() })
+        }
+    }
+}
+
+/** What is under the tabs: [tab], or a line for a game that has none (yet). */
+@Composable
+internal fun GameTabBody(tab: PanelTab?, loading: Boolean, list: LazyListState = rememberLazyListState(), padding: PaddingValues = PaddingValues(4.dp)) {
+    val rows = tab?.rows
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = padding) {
+        when {
+            rows != null -> rows()
+            tab != null -> item(key = "tab:" + tab.key) { Column(Modifier.fillMaxWidth()) { tab.content() } }
+            loading -> item(key = "loading") { LiveText(stringResource(R.string.iptv_sports_loading_game_details), color = SportsLook.Dim, size = 13.sp) }
+            else -> item(key = "nothing") { LiveText(stringResource(R.string.iptv_sports_nothing_more_game), color = SportsLook.Dim, size = 13.sp) }
+        }
+    }
+}
+
+@Composable
+internal fun LiveGamePanel(
+    game: SportsEvent,
+    vm: SportsWatchViewModel,
+    background: Color,
+    onOpenGamePage: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The channel playing, for the Modern look's "video keeps playing" line. */
+    channelName: String = ""
+) {
+    val settings by vm.settings.collectAsState()
+    val events by vm.events.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val league = SportsCatalog.league(game.leagueId)
+    val sport = league?.sport
+    val details = rememberGameDetails(game, vm::heldExtras, vm::scoringPlays)
 
     // The league table: asked again when a game of the league finishes (so the result is in the
     // table and not only in the live part), and when the copy we have is over ten minutes old.
@@ -132,41 +180,14 @@ internal fun LiveGamePanel(
         }
     }
     val live = remember(table, events, game) {
-        table?.takeIf { SportsLiveTable.supports(sport, it.kind) }?.let { SportsLiveTable.build(it, events, game) }
+        table?.takeIf { SportsLiveTable.supports(sport, it.kind) }?.let { SportsLiveTable.build(it, events, game, context) }
     }
 
-    val home = game.home?.team
-    val away = game.away?.team
-    // Held back by Score Delay: the tabs this game will have, each saying it's catching up.
-    val catchingUp = extras == null && held != null
-    val extrasTabs = gameExtrasTabs(game, extras ?: held, settings, inPanel = true)
-    val tabs = buildList {
-        if (!settings.hideScores && live != null) add(PanelTab(GamePanelTab.TABLE, sportsText(R.string.sportsui_live_table)) { LiveTableView(live, game.leagueId) })
-        val moments = extras?.moments.orEmpty()
-        val incidents = extras?.incidents.orEmpty()
-        if (!settings.hideScores && (moments.isNotEmpty() || incidents.isNotEmpty() || plays.isNotEmpty()))
-            add(PanelTab(GamePanelTab.EVENTS, sportsText(R.string.sportsui_events), rows = { eventRows(moments, incidents, plays, home, away) }))
-        extrasTabs.forEach { (label, panel) ->
-            // The live table already is the table; Events has its own tab here.
-            if (panel.key == "table" && live != null || panel.key == "events") return@forEach
-            add(PanelTab(panel.key, label) { if (catchingUp) CatchingUp() else panel.content() })
-        }
-    }
+    val tabs = gamePanelTabs(game, details, settings, live)
 
-    var tabIndex by remember(game.id) { mutableIntStateOf(-1) }
-    // Open on the tab asked for, once it's there (the details arrive a moment after opening);
-    // the first tab when it doesn't come.
-    val tabCount = rememberUpdatedState(tabs.size)
-    LaunchedEffect(tabs.map { it.key }) {
-        if (tabIndex < 0 || tabIndex > tabs.lastIndex) {
-            val want = tabs.indexOfFirst { it.key == startTab }
-            if (want >= 0) tabIndex = want
-            else if (tabs.isNotEmpty() && (startTab == null || extras != null)) tabIndex = 0
-        }
-    }
-    LaunchedEffect(game.id) {
-        delay(5_000)
-        if (tabIndex < 0 && tabCount.value > 0) tabIndex = 0
+    var tabIndex by remember(game.id) { mutableIntStateOf(0) }
+    LaunchedEffect(tabs.size) {
+        if (tabIndex > tabs.lastIndex) tabIndex = 0
     }
     val shown = tabs.getOrNull(tabIndex)
 
@@ -187,18 +208,12 @@ internal fun LiveGamePanel(
         if (next != tabIndex) { tabIndex = next; scope.launch { list.scrollToItem(0) } }
     }
 
-    Box(
-        modifier
-            .width(560.dp)
-            .fillMaxHeight()
-            .padding(vertical = 24.dp)
-            .padding(end = 24.dp)
-            .glass(background)
+    val keys = Modifier
             .focusRequester(focus)
-            .focusable()
+            .spokenCursor(if (zone == 2) sportsText(R.string.sportsui_open_full_page) else shown?.label)
             .onPreviewKeyEvent { e ->
                 val isOk = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
-                // Back closes the panel (the BackHandler above, like the other menus over the video).
+                // The player handles remote Back on preview. Keep BackHandler for system Back.
                 if (e.key == Key.Back || e.key == Key.Escape) return@onPreviewKeyEvent false
                 if (isOk) {
                     if (e.type == KeyEventType.KeyUp && zone == 2) onOpenGamePage()
@@ -222,82 +237,21 @@ internal fun LiveGamePanel(
                 }
                 true
             }
-    ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-            PanelHeader(game, sport, hideScores = settings.hideScores)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                tabs.forEachIndexed { i, t -> PanelTabChip(t.label, selected = i == tabIndex, focused = i == tabIndex && zone == 0) }
-            }
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .border(if (zone == 1) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, Color.Transparent), RoundedCornerShape(12.dp))
-            ) {
-                // A list built a screenful at a time: a long tab (every basket of a basketball game)
-                // only builds the rows on screen, and a refresh only redraws the rows that changed.
-                val rows = shown?.rows
-                LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(4.dp)) {
-                    when {
-                        rows != null -> rows()
-                        shown != null -> item(key = "tab:" + shown.key) { Column(Modifier.fillMaxWidth()) { shown.content() } }
-                        extras == null && tabs.isEmpty() -> item(key = "loading") { LiveText(sportsText(R.string.sportsui_loading_details), color = SportsLook.Dim, size = 13.sp) }
-                        else -> item(key = "nothing") { LiveText(sportsText(R.string.sportsui_nothing_more), color = SportsLook.Dim, size = 13.sp) }
+            .focusable()
+
+    com.nuvio.tv.livetv.mui.MuiTheme {
+        com.nuvio.tv.livetv.mui.MuiScale {
+            Box(Modifier.fillMaxSize().mobileTapBeside(onClose)) {
+                MuiGamePanelCard(
+                    game = game, sport = sport, hideScores = settings.hideScores,
+                    tabLabels = tabs.map { it.label }, tabIndex = tabIndex, zone = zone, keys = Modifier.mobileTapWithin().then(keys),
+                    channelName = channelName, onTab = { zone = 0; moveTab(it - tabIndex) }, onFullPage = onOpenGamePage,
+                    spread = com.nuvio.tv.livetv.mui.rememberSpread(game, settings.hideScores),
+                    body = {
+                        GameTabBody(shown, loading = details.extras == null, list)
                     }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val shape = RoundedCornerShape(50)
-                LiveText(
-                    sportsText(R.string.sportsui_open_full_page),
-                    modifier = Modifier.clip(shape)
-                        .background(if (zone == 2) Color.White else SportsLook.Card)
-                        .border(if (zone == 2) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, SportsLook.Border), shape)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = if (zone == 2) SportsLook.Ink else Color.White, size = 12.sp, weight = FontWeight.ExtraBold
                 )
-                Spacer(Modifier.weight(1f))
-                LiveText(sportsText(R.string.sportsui_tabs_hint), color = SportsLook.Dim, size = 11.sp)
             }
-        }
-    }
-}
-
-@Composable
-private fun PanelTabChip(text: String, selected: Boolean, focused: Boolean) {
-    val shape = RoundedCornerShape(50)
-    LiveText(
-        text,
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) NuvioTheme.colors.Secondary else SportsLook.Card)
-            .border(if (focused) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, SportsLook.Border), shape)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        color = if (selected) NuvioTheme.colors.OnSecondary else Color.White,
-        size = 12.sp, weight = FontWeight.ExtraBold
-    )
-}
-
-/** The two teams, the score and the clock. */
-@Composable
-private fun PanelHeader(game: SportsEvent, sport: Sport?, hideScores: Boolean) {
-    val sides = if (sport != null) game.ordered(sport) else game.sides
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        sides.forEachIndexed { i, s ->
-            if (i == 1) {
-                val score = if (!hideScores && game.hasScore) "${sides[0].score} – ${sides[1].score}" else "v"
-                LiveText(score, color = Color.White, size = 20.sp, weight = FontWeight.Black,
-                    modifier = Modifier.padding(horizontal = 10.dp))
-            }
-            if (i == 0) { TeamLogo(s.team, 30.dp); Spacer(Modifier.width(8.dp)) }
-            LiveText(s.team.name, color = Color.White, size = 16.sp, weight = FontWeight.ExtraBold,
-                modifier = Modifier.widthIn(max = 150.dp))
-            if (i == 1) { Spacer(Modifier.width(8.dp)); TeamLogo(s.team, 30.dp) }
-        }
-        Spacer(Modifier.weight(1f))
-        if (game.state == GameState.LIVE) {
-            SportsBadge(listOfNotNull(sportsText(R.string.sportsui_live), game.status?.takeIf { !hideScores }).joinToString(" · "), SportsLook.Live, Color.White)
         }
     }
 }
@@ -309,50 +263,50 @@ private fun LiveTableView(t: LiveTable, leagueId: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
         LiveText(
             if (t.liveGames > 0) sportsText(R.string.sportsui_if_ended_now, t.title) else t.title,
-            color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f)
+            color = SportsLook.Dim, size = SportsType.Small, weight = FontWeight.Bold, modifier = Modifier.weight(1f)
         )
-        if (t.liveGames > 0) LiveText(sportsText(R.string.sportsui_places_moved), color = SportsLook.Dim, size = 11.sp)
+        if (t.liveGames > 0) LiveText(sportsText(R.string.sportsui_places_moved), color = SportsLook.Dim, size = SportsType.Small)
     }
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        LiveText("#", color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black, modifier = Modifier.width(24.dp))
+        LiveText("#", color = SportsLook.Dim, size = SportsType.Tiny, weight = FontWeight.Black, modifier = Modifier.width(24.dp))
         Spacer(Modifier.width(18.dp))
-        LiveText(sportsText(R.string.sportsui_col_team), color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+        LiveText(sportsText(R.string.sportsui_col_team), color = SportsLook.Dim, size = SportsType.Tiny, weight = FontWeight.Black, modifier = Modifier.weight(1f))
         listOf("P", "GD", "PTS").forEach {
-            LiveText(it, color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black, modifier = Modifier.width(38.dp), align = TextAlign.End)
+            LiveText(it, color = SportsLook.Dim, size = SportsType.Tiny, weight = FontWeight.Black, modifier = Modifier.width(38.dp), align = TextAlign.End)
         }
     }
     Spacer(Modifier.height(2.dp))
     t.rows.forEach { r ->
         Row(
             Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(6.dp))
-                .background(if (r.mine) Color.White.copy(alpha = 0.12f) else Color.Transparent),
+                .background(if (r.mine) NuvioColors.TextPrimary.copy(alpha = 0.12f) else Color.Transparent),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // The place's zone (Champions League, relegation…) as a thin edge.
             Box(Modifier.width(3.dp).fillMaxHeight().background(r.zone?.let { Color(it.color) } ?: Color.Transparent))
             Spacer(Modifier.width(3.dp))
-            LiveText(r.pos.toString(), color = Color.White, size = 12.sp, weight = FontWeight.Bold, modifier = Modifier.width(24.dp))
+            LiveText(r.pos.toString(), color = NuvioColors.TextPrimary, size = SportsType.Small, weight = FontWeight.Bold, modifier = Modifier.width(24.dp))
             val (arrow, ink) = when {
-                r.move > 0 -> "▲" to Color(0xFF7FD99A)
-                r.move < 0 -> "▼" to Color(0xFFF08A6A)
+                r.move > 0 -> "▲" to SportsLook.Score
+                r.move < 0 -> "▼" to SportsLook.Bad
                 else -> "–" to SportsLook.Faint
             }
-            LiveText(arrow, color = ink, size = 10.sp, weight = FontWeight.Black, modifier = Modifier.width(18.dp))
+            LiveText(arrow, color = ink, size = SportsType.Tiny, weight = FontWeight.Black, modifier = Modifier.width(18.dp))
             TeamLogo(TeamInfo(leagueId, r.id, r.name, r.name, r.abbr, null, r.color, null, r.logo), 20.dp)
             Spacer(Modifier.width(8.dp))
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                LiveText(r.name, color = Color.White, size = 12.sp, weight = if (r.mine) FontWeight.ExtraBold else FontWeight.Medium,
+                LiveText(r.name, color = NuvioColors.TextPrimary, size = SportsType.Small, weight = if (r.mine) FontWeight.ExtraBold else FontWeight.Medium,
                     modifier = Modifier.weight(1f, fill = false))
                 r.liveScore?.let { sc ->
                     Spacer(Modifier.width(6.dp))
-                    SportsBadge(sc, Color(0xFF7FD99A), SportsLook.Ink)
+                    SportsBadge(sc, SportsLook.Score, SportsLook.Ink)
                 }
             }
-            LiveText(r.played.toString(), color = Color(0xFFC9CCD6), size = 12.sp, modifier = Modifier.width(38.dp), align = TextAlign.End)
-            LiveText(if (r.goalDiff > 0) "+${r.goalDiff}" else r.goalDiff.toString(), color = Color(0xFFC9CCD6), size = 12.sp,
+            LiveText(r.played.toString(), color = SportsLook.Soft, size = SportsType.Small, modifier = Modifier.width(38.dp), align = TextAlign.End)
+            LiveText(if (r.goalDiff > 0) "+${r.goalDiff}" else r.goalDiff.toString(), color = SportsLook.Soft, size = SportsType.Small,
                 modifier = Modifier.width(38.dp), align = TextAlign.End)
-            LiveText(r.points.toString(), color = Color.White, size = 12.sp, weight = FontWeight.Black,
+            LiveText(r.points.toString(), color = NuvioColors.TextPrimary, size = SportsType.Small, weight = FontWeight.Black,
                 modifier = Modifier.width(38.dp).padding(end = 4.dp), align = TextAlign.End)
         }
     }
@@ -407,18 +361,24 @@ private fun teamOf(i: MatchIncident, home: TeamInfo?, away: TeamInfo?): TeamInfo
 
 @Composable
 private fun EventsHeading(text: String) {
-    LiveText(text, color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp))
+    LiveText(text, color = SportsLook.Dim, size = SportsType.Small, weight = FontWeight.Bold, modifier = Modifier.spokenHeading().padding(start = 6.dp, end = 6.dp, bottom = 4.dp))
 }
 
 @Composable
 private fun PlayRow(p: ScoringPlay) {
+    val text = when (p.textCode) {
+        "goal" -> stringResource(R.string.iptv_sports_moment_goal)
+        "score" -> stringResource(R.string.iptv_sports_play_score)
+        else -> p.text
+    } + (p.assist?.let { " " + stringResource(R.string.iptv_sports_moment_assist, it) } ?: "") +
+        (if (p.unassisted) " " + stringResource(R.string.iptv_sports_moment_unassisted) else "")
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         LiveText(p.clock, color = Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.width(74.dp))
         LiveText(p.teamAbbr.orEmpty(), color = Color.White, size = 11.sp, weight = FontWeight.Black, modifier = Modifier.width(44.dp))
-        LiveText(p.text, color = Color.White, size = 12.sp, maxLines = 2, modifier = Modifier.weight(1f))
+        LiveText(text, color = Color.White, size = 12.sp, maxLines = 2, modifier = Modifier.weight(1f))
         if (p.awayScore != null && p.homeScore != null) {
             Spacer(Modifier.width(6.dp))
-            LiveText("${p.awayScore}–${p.homeScore}", color = Color.White, size = 12.sp, weight = FontWeight.Black)
+            LiveText("${p.awayScore}–${p.homeScore}", color = NuvioColors.TextPrimary, size = SportsType.Small, weight = FontWeight.Black)
         }
     }
 }
@@ -428,41 +388,60 @@ private fun PlayRow(p: ScoringPlay) {
 private fun CatchingUp() {
     LiveText(
         sportsText(R.string.sportsui_catching_up),
-        color = SportsLook.Dim, size = 13.sp, modifier = Modifier.padding(6.dp)
+        color = SportsLook.Dim, size = SportsType.Body, modifier = Modifier.padding(6.dp)
     )
 }
 
 @Composable
 private fun MomentRow(m: GameMoment, team: TeamInfo?) {
     if (m.kind == MomentKind.BREAK) {
+        val breakText = when (m.breakCode) {
+            "halftime" -> stringResource(R.string.iptv_sports_break_halftime)
+            "second_half" -> stringResource(R.string.iptv_sports_break_second_half)
+            "extra_time" -> stringResource(R.string.iptv_sports_break_extra_time)
+            "penalties" -> stringResource(R.string.iptv_sports_break_penalties)
+            "full_time" -> stringResource(R.string.iptv_sports_break_full_time)
+            else -> m.title
+        }
         LiveText(
-            m.title.uppercase(), color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black,
+            breakText.uppercase(), color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black,
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), align = TextAlign.Center
         )
         return
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (m.kind == MomentKind.GOAL) Color(0xFF7FD99A).copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (m.kind == MomentKind.GOAL) Color.White.copy(alpha = 0.05f) else Color.Transparent)
             .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         LiveText(m.clock, color = Color(0xFFC9CCD6), size = 12.sp, weight = FontWeight.Bold, modifier = Modifier.width(52.dp))
         Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterStart) {
             when (m.kind) {
-                MomentKind.GOAL -> SportsBadge(sportsText(R.string.sportsui_badge_goal), Color(0xFF7FD99A), SportsLook.Ink)
-                MomentKind.SUB -> SportsBadge(sportsText(R.string.sportsui_badge_sub), Color(0xFF2A3448), Color(0xFFC9D0DC))
+                MomentKind.GOAL -> SportsBadge(stringResource(R.string.iptv_sports_badge_goal), Color(0xFFE8EEFC), Color(0xFF16243F))
+                MomentKind.SUB -> SportsBadge(stringResource(R.string.iptv_sports_badge_sub), Color(0xFF2A3448), Color(0xFFC9D0DC))
                 MomentKind.YELLOW -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF2C230)))
                 MomentKind.RED -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFE5483C)))
-                MomentKind.INJURY -> SportsBadge(sportsText(R.string.sportsui_badge_inj), Color(0xFF4A2A2E), Color(0xFFF0B8B8))
-                MomentKind.TACTIC -> SportsBadge(sportsText(R.string.sportsui_badge_tac), Color(0xFF2A3448), Color(0xFFC9D0DC))
+                MomentKind.INJURY -> SportsBadge(stringResource(R.string.iptv_sports_badge_inj), Color(0xFF4A2A2E), Color(0xFFF0B8B8))
+                MomentKind.TACTIC -> SportsBadge(stringResource(R.string.iptv_sports_badge_tac), Color(0xFF2A3448), Color(0xFFC9D0DC))
                 MomentKind.BREAK -> Unit
             }
         }
         if (team != null) { TeamLogo(team, 20.dp); Spacer(Modifier.width(8.dp)) }
         Column(Modifier.weight(1f)) {
-            LiveText(m.title, color = Color.White, size = 13.sp, weight = if (m.kind == MomentKind.GOAL) FontWeight.ExtraBold else FontWeight.SemiBold)
-            m.detail?.let { LiveText(it, color = SportsLook.Dim, size = 11.sp) }
+            val title = when (m.titleCode) {
+                "goal" -> stringResource(R.string.iptv_sports_moment_goal)
+                "substitution" -> stringResource(R.string.iptv_sports_moment_substitution)
+                else -> m.title
+            }
+            LiveText(title, color = Color.White, size = 13.sp, weight = if (m.kind == MomentKind.GOAL) FontWeight.ExtraBold else FontWeight.SemiBold)
+            val detail = listOfNotNull(
+                if (m.ownGoal) stringResource(R.string.iptv_sports_moment_own_goal) else null,
+                m.assist?.let { stringResource(R.string.iptv_sports_moment_assist, it) },
+                m.offPlayer?.let { stringResource(R.string.iptv_sports_moment_off, it) },
+                m.detail
+            ).joinToString(" · ").ifBlank { null }
+            detail?.let { LiveText(it, color = SportsLook.Dim, size = 11.sp) }
         }
     }
 }
@@ -471,7 +450,7 @@ private fun MomentRow(m: GameMoment, team: TeamInfo?) {
  * Football and rugby: ESPN's key events, plus the injuries and tactical changes only the wider
  * match feed reports, each put in at its minute.
  */
-private fun withExtraMoments(moments: List<GameMoment>, incidents: List<MatchIncident>, homeId: String?): List<GameMoment> {
+internal fun withExtraMoments(moments: List<GameMoment>, incidents: List<MatchIncident>, homeId: String?): List<GameMoment> {
     val extra = incidents.mapNotNull { i ->
         val kind = when (i.kind) {
             MatchIncidentKind.INJURY -> MomentKind.INJURY
@@ -504,77 +483,31 @@ private fun IncidentRow(i: MatchIncident, team: TeamInfo?) {
     val scored = i.kind == MatchIncidentKind.SCORE
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (scored) Color(0xFF7FD99A).copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (scored) SportsLook.Score.copy(alpha = 0.10f) else Color.Transparent)
             .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LiveText(i.clock, color = Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(64.dp))
+        LiveText(i.clock, color = SportsLook.Soft, size = SportsType.Small, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(64.dp))
         Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterStart) {
             when (i.kind) {
-                MatchIncidentKind.SCORE -> SportsBadge(sportsText(R.string.sportsui_badge_score), Color(0xFF7FD99A), SportsLook.Ink)
-                MatchIncidentKind.SUBSTITUTION -> SportsBadge(sportsText(R.string.sportsui_badge_sub), Color(0xFF2A3448), Color(0xFFC9D0DC))
-                MatchIncidentKind.INJURY -> SportsBadge(sportsText(R.string.sportsui_badge_inj), Color(0xFF4A2A2E), Color(0xFFF0B8B8))
-                MatchIncidentKind.TACTICAL_CHANGE -> SportsBadge(sportsText(R.string.sportsui_badge_tac), Color(0xFF2A3448), Color(0xFFC9D0DC))
-                MatchIncidentKind.YELLOW_CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF2C230)))
-                MatchIncidentKind.RED_CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFE5483C)))
-                MatchIncidentKind.CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF9AA3B2)))
+                MatchIncidentKind.SCORE -> SportsBadge(sportsText(R.string.sportsui_badge_score), SportsLook.Score, SportsLook.Ink)
+                MatchIncidentKind.SUBSTITUTION -> SportsBadge(sportsText(R.string.sportsui_badge_sub), SportsLook.QuietBadge, SportsLook.QuietBadgeInk)
+                MatchIncidentKind.INJURY -> SportsBadge(sportsText(R.string.sportsui_badge_inj), SportsLook.InjuryBadge, SportsLook.InjuryBadgeInk)
+                MatchIncidentKind.TACTICAL_CHANGE -> SportsBadge(sportsText(R.string.sportsui_badge_tac), SportsLook.QuietBadge, SportsLook.QuietBadgeInk)
+                MatchIncidentKind.YELLOW_CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(SportsLook.YellowCard))
+                MatchIncidentKind.RED_CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(SportsLook.RedCard))
+                MatchIncidentKind.CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(SportsLook.OtherCard))
             }
         }
         if (team != null) { TeamLogo(team, 20.dp); Spacer(Modifier.width(8.dp)) }
-        else if (i.teamAbbr != null) LiveText(i.teamAbbr, color = Color.White, size = 11.sp, weight = FontWeight.Black, modifier = Modifier.width(44.dp))
-        LiveText(i.text, color = Color.White, size = 12.sp, weight = if (scored) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+        else if (i.teamAbbr != null) LiveText(i.teamAbbr, color = NuvioColors.TextPrimary, size = SportsType.Small, weight = FontWeight.Black, modifier = Modifier.width(44.dp))
+        LiveText(i.text, color = NuvioColors.TextPrimary, size = SportsType.Small, weight = if (scored) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
         if (i.awayScore != null && i.homeScore != null) {
             Spacer(Modifier.width(6.dp))
-            LiveText("${i.awayScore}–${i.homeScore}", color = Color.White, size = 12.sp, weight = FontWeight.Black)
+            LiveText("${i.awayScore}–${i.homeScore}", color = NuvioColors.TextPrimary, size = SportsType.Small, weight = FontWeight.Black)
         }
     }
 }
 
 // Basketball feeds list every basket; the panel shows the latest ones.
 private const val MAX_EVENT_ROWS = 60
-
-// ------------------------------------------------------------------ goal pop-up
-
-/**
- * The game being watched just scored: a card in the top right for a few seconds with the new
- * score and, for league games, where the team now sits in the live table. OK opens the panel.
- */
-@Composable
-internal fun GoalPopup(ev: SportsEvent, team: TeamInfo, table: LiveTable?, modifier: Modifier = Modifier) {
-    val league = SportsCatalog.league(ev.leagueId)
-    val sport = league?.sport
-    val sides = if (sport != null) ev.ordered(sport) else ev.sides
-    Column(modifier.padding(top = 28.dp, end = 32.dp).width(320.dp).sportsFrame(focused = false, playing = true, accent = SportsLook.Flash)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            val goal = sport == Sport.FOOTBALL || sport == Sport.HOCKEY || sport == Sport.HANDBALL
-            SportsBadge(if (goal) sportsText(R.string.sportsui_flash_goal, team.name.uppercase()) else sportsText(R.string.sportsui_flash_score, team.name.uppercase()), SportsLook.Flash, SportsLook.Ink)
-            Spacer(Modifier.weight(1f))
-            ev.status?.let { LiveText(it, color = Color.White, size = 11.sp, weight = FontWeight.Black) }
-        }
-        if (sides.size == 2) {
-            val lead = sides.maxByOrNull { it.score?.toDoubleOrNull() ?: 0.0 }
-            val tied = sides[0].score == sides[1].score
-            sides.forEach { s ->
-                TeamBand(ev.id, s, showScore = true, dim = !tied && s != lead, followed = false, modifier = Modifier.height(40.dp), logo = 28.dp, name = 13.sp, score = 20.sp)
-            }
-        }
-        val row = table?.rows?.firstOrNull { it.mine && (it.id == team.id || it.name.equals(team.name, true)) }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            if (row != null && table != null && table.liveGames > 0) {
-                val move = when {
-                    row.move > 0 -> " ▲ " + sportsText(R.string.sportsui_up_to, ordinal(row.pos))
-                    row.move < 0 -> " ▼ " + sportsText(R.string.sportsui_down_to, ordinal(row.pos))
-                    else -> " " + sportsText(R.string.sportsui_stays, ordinal(row.pos))
-                }
-                LiveText(sportsText(R.string.sportsui_live_table_row, row.name) + move, color = Color.White, size = 12.sp, weight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-            }
-            LiveText(if (table != null) "OK · " + sportsText(R.string.sportsui_live_table) else "OK · " + sportsText(R.string.sportsui_game_info), color = NuvioTheme.colors.Secondary, size = 11.sp, weight = FontWeight.Black)
-        }
-    }
-}
-
-private fun ordinal(n: Int): String {
-    val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
-    return "$n$suffix"
-}

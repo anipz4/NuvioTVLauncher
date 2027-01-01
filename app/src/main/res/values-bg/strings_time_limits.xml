@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Ограничения на времето</string>
+    <string name="time_limits_description">Дневен лимит и заключени часове, с ПИН кода на %1$s</string>
+    <string name="time_limits_off">Изключено</string>
+    <string name="time_limits_on">Включено</string>
+    <string name="time_limits_pin_support">Въведете ПИН кода на основния профил, за да промените ограниченията на времето за този профил.</string>
+    <string name="time_limits_watched">Гледано днес: %1$s</string>
+    <string name="time_limits_watched_left">Гледано днес: %1$s · Остава: %2$s</string>
+    <string name="time_limits_nothing">още нищо</string>
+    <string name="time_limits_none_left">нищо</string>
+    <string name="time_limits_locked_now">Заключено до %1$s</string>
+    <string name="time_limits_daily">Дневен лимит</string>
+    <string name="time_limits_daily_subtitle">Броят се филмите, сериалите, Live TV и nuTube, общо на всичките ви устройства. Музиката не се брои.</string>
+    <string name="time_limits_locked_hours">Заключени часове</string>
+    <string name="time_limits_locked_hours_subtitle">В тези часове профилът се отваря само с ПИН кода на %1$s.</string>
+    <string name="time_limits_starts">Начало</string>
+    <string name="time_limits_ends">Край</string>
+    <string name="time_limits_next_day">%1$s на следващия ден</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Използване на тези часове за</string>
+    <string name="time_limits_every_day">Всеки ден</string>
+    <string name="time_limits_weekdays">От понеделник до петък</string>
+    <string name="time_limits_weekend">Събота и неделя</string>
+    <string name="time_limits_add">Добавяне на време</string>
+    <string name="time_limits_add_subtitle">Още колко време може да гледа %1$s?</string>
+    <string name="time_limits_rest_of_day">До края на деня</string>
+    <string name="time_limits_added">%1$s има още време.</string>
+    <string name="time_limits_up_title">Това е всичко за днес</string>
+    <string name="time_limits_up_text">Днешното време на %1$s изтече (%2$s). Утре има още.</string>
+    <string name="time_limits_locked_title">Заключено до %1$s</string>
+    <string name="time_limits_locked_text">Профилът на %1$s засега е затворен.</string>
+    <string name="time_limits_up_hint">%1$s може да добави време тук с ПИН код или от друго устройство.</string>
+    <string name="time_limits_up_pin_support">Въведете ПИН кода на основния профил, за да добавите време.</string>
+    <string name="time_limits_switch">Смяна на профила</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Остава %1$d минута</item>
+        <item quantity="other">Остават %1$d минути</item>
+    </plurals>
+</resources>

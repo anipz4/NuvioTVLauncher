@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Corectează melodia</string>
+    <string name="music_fix_match_pick">Alege melodia corectă</string>
+    <string name="music_fix_match_search">Caută alta</string>
+    <string name="music_fix_match_used">În uz</string>
+    <string name="music_fix_match_note">Alegerea ta se aplică peste tot unde apare melodia, și pe celelalte dispozitive ale tale.</string>
+</resources>

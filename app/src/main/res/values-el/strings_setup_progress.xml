@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Συνδεθείτε στο Nuvio από το κινητό σας. Η τηλεόραση αναλαμβάνει τα υπόλοιπα στο μεταξύ.</string>
+    <string name="setup_check_phone">Δείτε το κινητό σας</string>
+    <string name="setup_waiting_login">Αναμονή για σύνδεση στο Nuvio</string>
+</resources>

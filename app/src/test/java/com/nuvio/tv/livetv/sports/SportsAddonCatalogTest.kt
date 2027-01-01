@@ -7,6 +7,7 @@ import com.nuvio.tv.data.remote.dto.StreamDto
 import com.nuvio.tv.data.remote.dto.StreamResponseDto
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
+import com.nuvio.tv.domain.model.CatalogExtra
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.repository.AddonRepository
 import io.mockk.coEvery
@@ -23,6 +24,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SportsAddonCatalogTest {
+    @Test fun `an add-on's message is not a channel, a stream that names its add-on is`() {
+        assertTrue(SportsAddonSource.isAddonNotice("Please reinstall the addon · We have updated our free addon"))
+        assertTrue(SportsAddonSource.isAddonNotice("Update your add-on to keep watching"))
+        assertTrue(!SportsAddonSource.isAddonNotice("Nebula Sports · TSN SPORTS · ClearKey DASH Plays"))
+        assertTrue(!SportsAddonSource.isAddonNotice("Sports Update · ESPN"))
+    }
+
     @Test fun `a finished game requests replay by default and only an explicit live lookup returns the broadcast`() = runBlocking {
         val base = "https://sports.example.invalid"
         val game = SportsEvent("game", "nfl", System.currentTimeMillis(), true, GameState.POST,
@@ -48,6 +56,88 @@ class SportsAddonCatalogTest {
         val requested = source.findLive(game)
         assertEquals(listOf("$base/live.m3u8"), requested.map { it.channel.url })
         coVerify(exactly = 1) { api.getStreams("$base/stream/sport/replays.json") }
+    }
+
+    @Test fun `no sources notices allow search and a later retry without probing a placeholder`() = runBlocking {
+        val base = "https://sports.example.invalid"
+        val game = SportsEvent("game", "basketball/mens-college-basketball", System.currentTimeMillis(),
+            true, GameState.LIVE, "Duke at Texas Tech", null, null, null, null)
+        val catalog = CatalogDescriptor(ContentType.TV, "sport", "live", "Live", listOf(CatalogExtra("search")))
+        val addon = Addon(id = "fixture", name = "Fixture", version = "1", description = null, logo = null,
+            baseUrl = base, catalogs = listOf(catalog), types = emptyList(), resources = emptyList())
+        val installed = mockk<AddonRepository>()
+        every { installed.getInstalledAddons() } returns flowOf(listOf(addon))
+        val api = mockk<AddonApi>()
+        val listed = MetaPreviewDto(id = "listed", type = "sport", name = game.title)
+        val alternate = listed.copy(id = "alternate")
+        coEvery { api.getCatalog("$base/catalog/sport/live.json") } returns Response.success(CatalogResponseDto(listOf(listed)))
+        coEvery { api.getCatalog("$base/catalog/sport/live/search=Duke%20at%20Texas%20Tech.json") } returns
+            Response.success(CatalogResponseDto(listOf(listed, alternate)))
+        val notices = listOf(
+            StreamDto(name = "No Sources Exist", url = "$base/info"),
+            StreamDto(title = "No sources have been scheduled for this event", url = "$base/notice"),
+            StreamDto(description = "  NO STREAMS AVAILABLE", url = "$base/message")
+        )
+        val stream = StreamDto(name = "Game feed", url = "$base/live.m3u8")
+        coEvery { api.getStreams("$base/stream/sport/listed.json") } returns Response.success(StreamResponseDto(notices))
+        coEvery { api.getStreams("$base/stream/sport/alternate.json") } returnsMany listOf(
+            Response.success(StreamResponseDto(notices)), Response.success(StreamResponseDto(notices + stream))
+        )
+        val source = SportsAddonSource(mockk(), api, installed)
+        assertTrue(source.find(game).live.isEmpty())
+        assertEquals(listOf(stream.url), source.find(game).live.map { it.channel.url })
+        coVerify(exactly = 2) { api.getStreams("$base/stream/sport/listed.json") }
+        coVerify(exactly = 2) { api.getStreams("$base/stream/sport/alternate.json") }
+    }
+
+    @Test fun `links to web pages are not channels and the game is asked for again`() = runBlocking {
+        val base = "https://sports.example.invalid"
+        val game = SportsEvent("game", "basketball/nba", System.currentTimeMillis(), true, GameState.LIVE,
+            "North Owls vs South Bears", null, null, null, null)
+        val catalog = CatalogDescriptor(ContentType.TV, "sport", "live", "Live")
+        val addon = Addon(id = "fixture", name = "Fixture", version = "1", description = null, logo = null,
+            baseUrl = base, catalogs = listOf(catalog), types = emptyList(), resources = emptyList())
+        val installed = mockk<AddonRepository>()
+        every { installed.getInstalledAddons() } returns flowOf(listOf(addon))
+        val api = mockk<AddonApi>()
+        val meta = MetaPreviewDto(id = "listed", type = "sport", name = game.title)
+        coEvery { api.getCatalog("$base/catalog/sport/live.json") } returns Response.success(CatalogResponseDto(listOf(meta)))
+        val notices = listOf(
+            StreamDto(name = "Scheduled · 3 sources", url = "$base/health"),
+            StreamDto(name = "Please reinstall the addon", url = "$base/abc/Configure/?from=player"),
+            StreamDto(name = "Locked feed · Upgrade to watch", url = "https://www.example.invalid"),
+            StreamDto(name = "A sale", url = "https://shop.example.invalid/")
+        )
+        val feeds = listOf(
+            StreamDto(name = "Game feed", url = "$base/m3u/1/live.m3u8?token=a/health"),
+            StreamDto(name = "Path feed", url = "$base/health/live.ts")
+        )
+        coEvery { api.getStreams("$base/stream/sport/listed.json") } returnsMany listOf(
+            Response.success(StreamResponseDto(notices)), Response.success(StreamResponseDto(notices + feeds))
+        )
+        val source = SportsAddonSource(mockk(), api, installed)
+        assertTrue(source.find(game).live.isEmpty())
+        assertEquals(feeds.map { it.url }, source.find(game).live.map { it.channel.url })
+    }
+
+    @Test fun `long stream names end on a whole part and lose no dots to the picture size`() = runBlocking {
+        val base = "https://sports.example.invalid"
+        val game = SportsEvent("game", "basketball/nba", System.currentTimeMillis(), true, GameState.LIVE,
+            "North Owls vs South Bears", null, null, null, null)
+        val catalog = CatalogDescriptor(ContentType.TV, "sport", "live", "Live")
+        val addon = Addon(id = "fixture", name = "Fixture", version = "1", description = null, logo = null,
+            baseUrl = base, catalogs = listOf(catalog), types = emptyList(), resources = emptyList())
+        val installed = mockk<AddonRepository>()
+        every { installed.getInstalledAddons() } returns flowOf(listOf(addon))
+        val api = mockk<AddonApi>()
+        val meta = MetaPreviewDto(id = "listed", type = "sport", name = game.title)
+        coEvery { api.getCatalog("$base/catalog/sport/live.json") } returns Response.success(CatalogResponseDto(listOf(meta)))
+        val stream = StreamDto(name = "Feed (Strong) · US : ONE", url = "$base/live.m3u8",
+            title = "1280x720 · Stereo · ~7.2 Mbps · Feed (Strong) · small delay")
+        coEvery { api.getStreams("$base/stream/sport/listed.json") } returns Response.success(StreamResponseDto(listOf(stream)))
+        val name = SportsAddonSource(mockk(), api, installed).find(game).live.single().channel.name
+        assertEquals("Feed (Strong) · US : ONE · 1280x720 · Stereo · ~7.2 Mbps", name)
+        assertEquals("Feed (Strong) · US : ONE · Stereo · ~7.2 Mbps", ChannelNameTags.withoutQualityWords(name))
     }
 
     private fun rank(id: String, name: String, sport: Sport, league: List<String>, days: Int?) =
@@ -84,5 +174,70 @@ class SportsAddonCatalogTest {
         // Another league's own list goes after the sport's general list.
         assertTrue(rank("nuvio_sports_replays_football_premier_league", "Premier League Replays", Sport.FOOTBALL, listOf("La Liga", "LaLiga"), 3) <
             rank("nuvio_sports_replays_football", "⚽ All Football Replays", Sport.FOOTBALL, listOf("La Liga", "LaLiga"), 3))
+    }
+
+    @Test fun `national teams match however an addon writes them, and only with the right opponent`() {
+        fun team(name: String) = TeamInfo("tsdb/5998", name, name, name, name.take(3), null, null, null, null)
+        fun game(away: String, home: String, listed: String): Int {
+            val now = System.currentTimeMillis()
+            val ev = SportsEvent("game", "tsdb/5998", now, true, GameState.LIVE, "$away at $home", null, null,
+                Side(team(away), null, null, false, false), Side(team(home), null, null, false, true))
+            val addon = Addon(id = "fixture", name = "Fixture", version = "1", description = null, logo = null,
+                baseUrl = "https://sports.example.invalid", catalogs = emptyList(), types = emptyList(), resources = emptyList())
+            val name = SportsCatalog.norm(listed)
+            return SportsAddonSource.gameScore(ev, SportsAddonSource.AddonGame(addon, "sport", "g", listed, name, name, now), false)
+        }
+        assertEquals(100, game("USA", "Finland", "Finland U20 vs USA U20"))
+        assertEquals(100, game("USA", "Finland", "United States vs Finland"))
+        assertEquals(100, game("United States", "Finland", "USA vs Finland"))
+        assertEquals(100, game("Czechia", "Norway", "Czech Republic U20 vs Norway U20"))
+        assertEquals(0, game("USA", "Finland", "USA U20 vs Sweden U20"))
+        assertEquals(0, game("USA", "Finland", "Canada U20 vs Finland U20"))
+    }
+
+    // PenguPlay's lists, with its own words (its streams need its sign-in, so none are in here).
+    private fun side(id: String, name: String, abbr: String, home: Boolean) =
+        Side(TeamInfo("hockey/nhl", id, name.substringAfterLast(' '), name, abbr, null, null, null, null), null, null, false, home)
+    private val oilers = SportsEvent("g", "hockey/nhl", System.currentTimeMillis(), true, GameState.LIVE, "Calgary Flames at Edmonton Oilers",
+        null, null, side("1", "Calgary Flames", "CGY", false), side("2", "Edmonton Oilers", "EDM", true))
+    private fun listed(name: String, about: String): SportsAddonSource.AddonGame {
+        val addon = mockk<Addon>()
+        return SportsAddonSource.AddonGame(addon, "tv", "pp-live:1", name, SportsCatalog.norm("$name $about"), SportsCatalog.norm(name), null)
+    }
+
+    @Test
+    fun `a game listed by short names is found, in its own sport only`() {
+        assertEquals(Sport.HOCKEY, SportsCatalog.league("hockey/nhl")?.sport)
+        fun score(name: String, about: String) = SportsAddonSource.gameScore(oilers, listed(name, about), false)
+        assertTrue(score("🔴 LIVE: EDM vs CGY", "NHL\nHockey\n🔴 Live now\nKickoff: Dec 24, 22:05") > 0)
+        assertTrue(score("⏱️ CGY vs EDM", "ESPN+\nHockey") > 0)
+        assertTrue(score("🔴 LIVE: Edmonton Oilers vs Calgary Flames", "Hockey") > 0)
+        assertEquals(0, score("🔴 LIVE: EDM vs CGY", "CFL\nAmerican Football"))
+        assertEquals(0, score("🔴 LIVE: EDM vs CGY", "Kickoff: Dec 24, 22:05"))
+        assertEquals(0, score("🔴 LIVE: EDM vs VAN", "Hockey"))
+    }
+
+    @Test
+    fun `a sport named twice is still only that sport`() {
+        assertEquals(setOf(Sport.AMERICAN_FOOTBALL), SportsAddonSource.sportsNamed(" pp live american football american football tv "))
+    }
+
+    @Test
+    fun `a game that isn't listed is searched for in its sport's own list, not in all of them`() = runBlocking {
+        val base = "https://sports.example.invalid"
+        val search = listOf(com.nuvio.tv.domain.model.CatalogExtra("search"))
+        val catalogs = listOf("pp-live-now" to "Live Now - TV", "pp-live-hockey" to "Hockey - TV", "pp-live-football" to "Soccer - TV", "pp-live-upcoming" to "Upcoming - TV")
+            .map { (id, name) -> CatalogDescriptor(ContentType.TV, "tv", id, name, extra = search) }
+        val addon = Addon(id = "fixture", name = "Fixture", version = "1", description = null, logo = null,
+            baseUrl = base, catalogs = catalogs, types = emptyList(), resources = emptyList())
+        val installed = mockk<AddonRepository>()
+        every { installed.getInstalledAddons() } returns flowOf(listOf(addon))
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val api = mockk<AddonApi>()
+        coEvery { api.getCatalog(any()) } answers { asked += firstArg<String>(); Response.success(CatalogResponseDto(emptyList())) }
+        assertTrue(SportsAddonSource(mockk(), api, installed).find(oilers).live.isEmpty())
+        assertEquals(3, asked.count { "search=" !in it })
+        assertEquals(2, asked.count { "search=" in it })
+        assertTrue(asked.filter { "search=" in it }.all { "/pp-live-hockey/" in it })
     }
 }

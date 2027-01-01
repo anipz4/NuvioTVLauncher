@@ -171,8 +171,6 @@
 -keep class com.eclipsesource.v8.** { *; }
 -dontwarn com.eclipsesource.v8.**
 -keep class com.nuvio.tv.youtube.** { *; }
--dontwarn org.chromium.net.**
--dontwarn com.google.net.cronet.**
 -dontwarn com.jayway.jsonpath.**
 -dontwarn net.minidev.**
 -dontwarn sun.net.spi.nameservice.NameService
@@ -199,3 +197,8 @@
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# AccessibilityTreeGate.kt empties this list while nothing reads the screen.
+-keepclassmembers class androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat {
+    java.util.List _enabledServices;
+}

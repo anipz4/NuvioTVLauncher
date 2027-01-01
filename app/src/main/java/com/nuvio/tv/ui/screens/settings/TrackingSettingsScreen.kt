@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,11 +69,17 @@ fun TrackingSettingsContent(
     simklViewModel: SimklSettingsViewModel = hiltViewModel(),
     mdbListViewModel: MdbListTrackerViewModel = hiltViewModel(),
     trackingViewModel: TrackingSettingsViewModel = hiltViewModel(),
-    initialFocusRequester: FocusRequester? = null
+    weTrakrViewModel: WeTrakrSettingsViewModel = hiltViewModel(),
+    initialFocusRequester: FocusRequester? = null,
+    /** Opens scrolled to [integrationItems]: coming back from one of their pages. */
+    openAtIntegrations: Boolean = false,
+    /** Cards below the tracking ones, making this the Integrations page. */
+    integrationItems: (LazyListScope.() -> Unit)? = null
 ) {
     val traktState by traktViewModel.uiState.collectAsStateWithLifecycle()
     val simklState by simklViewModel.uiState.collectAsStateWithLifecycle()
     val mdbListState by mdbListViewModel.uiState.collectAsStateWithLifecycle()
+    val weTrakrState by weTrakrViewModel.state.collectAsStateWithLifecycle()
     val mdbListLibraryLists by mdbListViewModel.libraryLists.collectAsStateWithLifecycle()
     val trackingState by trackingViewModel.uiState.collectAsStateWithLifecycle()
     val rewatchUpgradeRequested by trackingViewModel.rewatchUpgradeRequested.collectAsStateWithLifecycle()
@@ -81,6 +87,7 @@ fun TrackingSettingsContent(
     val traktFocusRequester = initialFocusRequester ?: ownTraktFocusRequester
     val simklFocusRequester = remember { FocusRequester() }
     val mdbListFocusRequester = remember { FocusRequester() }
+    val weTrakrFocusRequester = remember { FocusRequester() }
     val libraryFocusRequester = remember { FocusRequester() }
     val watchProgressFocusRequester = remember { FocusRequester() }
     val continueWatchingFocusRequester = remember { FocusRequester() }
@@ -117,12 +124,14 @@ fun TrackingSettingsContent(
         dismissOnConnected,
         traktState.mode,
         simklState.mode,
-        mdbListState.isConnected
+        mdbListState.isConnected,
+        weTrakrState.isAuthenticated
     ) {
         val connected = when (dismissOnConnected) {
             TrackingProviderId.TRAKT -> traktState.mode == TraktConnectionMode.CONNECTED
             TrackingProviderId.SIMKL -> simklState.mode == SimklConnectionMode.CONNECTED
             TrackingProviderId.MDBLIST -> mdbListState.isConnected
+            TrackingProviderId.WETRAKR -> weTrakrState.isAuthenticated
             null -> false
         }
         if (activeProvider == dismissOnConnected && connected) {
@@ -140,6 +149,7 @@ fun TrackingSettingsContent(
                 TrackingFocusTarget.TRAKT -> traktFocusRequester.requestFocus()
                 TrackingFocusTarget.SIMKL -> simklFocusRequester.requestFocus()
                 TrackingFocusTarget.MDBLIST -> mdbListFocusRequester.requestFocus()
+                TrackingFocusTarget.WETRAKR -> weTrakrFocusRequester.requestFocus()
                 TrackingFocusTarget.LIBRARY -> libraryFocusRequester.requestFocus()
                 TrackingFocusTarget.WATCH_PROGRESS -> watchProgressFocusRequester.requestFocus()
                 TrackingFocusTarget.CONTINUE_WATCHING -> continueWatchingFocusRequester.requestFocus()
@@ -155,6 +165,7 @@ fun TrackingSettingsContent(
             TrackingProviderId.TRAKT -> TrackingFocusTarget.TRAKT
             TrackingProviderId.SIMKL -> TrackingFocusTarget.SIMKL
             TrackingProviderId.MDBLIST -> TrackingFocusTarget.MDBLIST
+            TrackingProviderId.WETRAKR -> TrackingFocusTarget.WETRAKR
         }
         activeProvider = provider
         disconnectProvider = null
@@ -188,6 +199,10 @@ fun TrackingSettingsContent(
                     mdbListViewModel.onConnect()
                 }
             }
+            TrackingProviderId.WETRAKR -> {
+                dismissOnConnected = provider.takeIf { !weTrakrState.isAuthenticated }
+                if (!weTrakrState.isAuthenticated) weTrakrViewModel.connect()
+            }
         }
     }
 
@@ -206,6 +221,9 @@ fun TrackingSettingsContent(
         onTraktClick = { openProvider(TrackingProviderId.TRAKT) },
         onSimklClick = { openProvider(TrackingProviderId.SIMKL) },
         onMdbListClick = { openProvider(TrackingProviderId.MDBLIST) },
+        weTrakrState = weTrakrState,
+        weTrakrFocusRequester = weTrakrFocusRequester,
+        onWeTrakrClick = { openProvider(TrackingProviderId.WETRAKR) },
         onLibrarySourceClick = {
             restoreFocusTarget = TrackingFocusTarget.LIBRARY
             showLibrarySourceDialog = true
@@ -227,6 +245,7 @@ fun TrackingSettingsContent(
             showAnimeIdDialog = true
         },
         onWatchedThresholdChange = trackingViewModel::setSimklWatchedThresholdPercent,
+        onMdbListWatchedThresholdChange = trackingViewModel::setMdbListWatchedThresholdPercent,
         onRewatchModeClick = {
             showRewatchModeDialog = true
         },
@@ -239,7 +258,9 @@ fun TrackingSettingsContent(
         onRatingsClick = {
             restoreFocusTarget = TrackingFocusTarget.RATINGS
             showRatingSourceDialog = true
-        }
+        },
+        openAtIntegrations = openAtIntegrations,
+        integrationItems = integrationItems
     )
 
     when (activeProvider) {
@@ -301,6 +322,21 @@ fun TrackingSettingsContent(
                 }
             )
         }
+        TrackingProviderId.WETRAKR -> WeTrakrAccountDialog(
+            state = weTrakrState,
+            onConnect = weTrakrViewModel::connect,
+            onSync = weTrakrViewModel::syncNow,
+            onDisconnect = {
+                activeProvider = null
+                dismissOnConnected = null
+                disconnectProvider = TrackingProviderId.WETRAKR
+            },
+            onDismiss = {
+                if (!weTrakrState.isAuthenticated) weTrakrViewModel.cancel()
+                activeProvider = null
+                dismissOnConnected = null
+            }
+        )
         null -> Unit
     }
 
@@ -315,6 +351,7 @@ fun TrackingSettingsContent(
                     TrackingProviderId.TRAKT -> R.string.trakt_disconnect_title
                     TrackingProviderId.SIMKL -> R.string.simkl_disconnect_title
                     TrackingProviderId.MDBLIST -> R.string.mdblist_disconnect_title
+                    TrackingProviderId.WETRAKR -> R.string.wetrakr_disconnect_title
                 }
             ),
             subtitle = stringResource(
@@ -322,6 +359,7 @@ fun TrackingSettingsContent(
                     TrackingProviderId.TRAKT -> R.string.trakt_disconnect_subtitle
                     TrackingProviderId.SIMKL -> R.string.simkl_disconnect_subtitle
                     TrackingProviderId.MDBLIST -> R.string.mdblist_disconnect_subtitle
+                    TrackingProviderId.WETRAKR -> R.string.wetrakr_disconnect_subtitle
                 }
             ),
             width = 520.dp,
@@ -343,6 +381,7 @@ fun TrackingSettingsContent(
                             TrackingProviderId.TRAKT -> traktViewModel.onDisconnectClick()
                             TrackingProviderId.SIMKL -> simklViewModel.onDisconnect()
                             TrackingProviderId.MDBLIST -> mdbListViewModel.onDisconnect()
+                            TrackingProviderId.WETRAKR -> weTrakrViewModel.disconnect()
                         }
                     },
                     primary = true
@@ -453,7 +492,7 @@ fun TrackingSettingsContent(
                 SettingsPickerOption<TrackingProviderId?>(
                     null,
                     ratingSourceLabel(null),
-                    description = stringResource(R.string.tracking_ratings_off_description)
+                    description = stringResource(R.string.tracking_ratings_off_kept)
                 )
             ) + trackingState.availableRatingSources.map { source ->
                 SettingsPickerOption<TrackingProviderId?>(
@@ -558,17 +597,27 @@ internal fun TrackingSettingsOverview(
     onMoreLikeThisClick: () -> Unit,
     onAnimeIdClick: () -> Unit,
     onWatchedThresholdChange: (Int) -> Unit = {},
+    onMdbListWatchedThresholdChange: (Int) -> Unit = {},
     onRewatchModeClick: () -> Unit = {},
     mdbListLibraryLists: MdbListLibraryListsUiState = MdbListLibraryListsUiState(),
     onMdbListLibraryListsClick: () -> Unit = {},
+    weTrakrState: com.nuvio.tv.data.wetrakr.WeTrakrAuthState = com.nuvio.tv.data.wetrakr.WeTrakrAuthState(),
+    weTrakrFocusRequester: FocusRequester? = null,
+    onWeTrakrClick: () -> Unit = {},
     ratingsFocusRequester: FocusRequester? = null,
-    onRatingsClick: () -> Unit = {}
+    onRatingsClick: () -> Unit = {},
+    openAtIntegrations: Boolean = false,
+    integrationItems: (LazyListScope.() -> Unit)? = null
 ) {
-    val listState = rememberLazyListState()
+    val mdbListConnected = mdbListState.isConnected
+    val simklConnected = simklState.mode == SimklConnectionMode.CONNECTED
+    val traktConnected = traktState.mode == TraktConnectionMode.CONNECTED
+    // The cards above the integrations' one: tracking, sources, and one for each connected service's own settings.
+    val trackingCards = 2 + listOf(traktConnected, simklConnected, mdbListConnected).count { it }
+    val listState = rememberSettingsSearchListState(if (openAtIntegrations) trackingCards else 0)
     val traktPresentation = traktConnectionPresentation(traktState)
     val simklPresentation = simklConnectionPresentation(simklState)
     val mdbListPresentation = mdbListConnectionPresentation(mdbListState)
-    val traktConnected = traktState.mode == TraktConnectionMode.CONNECTED
     val traktProgressActive = trackingState.watchProgressSource == WatchProgressSource.TRAKT
 
     Column(
@@ -576,13 +625,13 @@ internal fun TrackingSettingsOverview(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.settings_tracking_title),
-            subtitle = stringResource(R.string.settings_tracking_description)
+            title = stringResource(if (integrationItems != null) R.string.settings_integrations_section else R.string.settings_tracking_title),
+            subtitle = stringResource(if (integrationItems != null) R.string.settings_integrations_subtitle else R.string.settings_tracking_description)
         )
         Box(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
+                modifier = Modifier.settingsArrowRoom(listState)
                     .fillMaxSize()
                     .testTag(TrackingSettingsTestTags.OVERVIEW_LIST),
                 contentPadding = PaddingValues(bottom = NuvioTheme.spacing.md),
@@ -590,7 +639,7 @@ internal fun TrackingSettingsOverview(
             ) {
                 item(key = "tracking_accounts") {
                     SettingsGroupCard(
-                        title = stringResource(R.string.tracking_accounts_title),
+                        title = stringResource(R.string.settings_tracking_title),
                         subtitle = stringResource(R.string.tracking_accounts_subtitle)
                     ) {
                         SettingsActionRow(
@@ -629,6 +678,7 @@ internal fun TrackingSettingsOverview(
                                 .focusRequester(mdbListFocusRequester)
                                 .testTag(TrackingSettingsTestTags.MDBLIST_PROVIDER)
                         )
+                        WeTrakrRow(weTrakrState, onWeTrakrClick, weTrakrFocusRequester)
                     }
                 }
                 item(key = "tracking_sources") {
@@ -656,7 +706,7 @@ internal fun TrackingSettingsOverview(
                                 .focusRequester(watchProgressFocusRequester)
                                 .testTag(TrackingSettingsTestTags.WATCH_PROGRESS_SOURCE)
                         )
-                        if (traktConnected || simklState.mode == SimklConnectionMode.CONNECTED) {
+                        if (traktConnected || simklConnected) {
                             SettingsActionRow(
                                 title = stringResource(R.string.trakt_more_like_this_source_title),
                                 subtitle = stringResource(R.string.trakt_more_like_this_source_subtitle),
@@ -714,7 +764,7 @@ internal fun TrackingSettingsOverview(
                         }
                     }
                 }
-                if (simklState.mode == SimklConnectionMode.CONNECTED) {
+                if (simklConnected) {
                     item(key = "tracking_simkl_features") {
                         SettingsGroupCard(
                             title = stringResource(R.string.tracking_simkl_features_title),
@@ -759,7 +809,7 @@ internal fun TrackingSettingsOverview(
                         }
                     }
                 }
-                if (mdbListState.isConnected) {
+                if (mdbListConnected) {
                     item(key = "tracking_mdblist_features") {
                         SettingsGroupCard(
                             title = stringResource(R.string.tracking_mdblist_features_title),
@@ -774,16 +824,32 @@ internal fun TrackingSettingsOverview(
                                 onClick = onMdbListLibraryListsClick,
                                 modifier = Modifier.testTag(TrackingSettingsTestTags.MDBLIST_LIBRARY_LISTS)
                             )
+                            SliderSettingsItem(
+                                title = stringResource(R.string.settings_tracking_completion_title),
+                                subtitle = stringResource(R.string.settings_tracking_completion_subtitle),
+                                value = trackingState.mdbListWatchedThresholdPercent,
+                                valueText = stringResource(
+                                    R.string.settings_tracking_completion_value,
+                                    trackingState.mdbListWatchedThresholdPercent.toString()
+                                ),
+                                minValue = SIMKL_WATCHED_THRESHOLD_MIN_PERCENT,
+                                maxValue = SIMKL_WATCHED_THRESHOLD_MAX_PERCENT,
+                                step = 1,
+                                showStepper = false,
+                                onValueChange = onMdbListWatchedThresholdChange,
+                                modifier = Modifier.testTag(TrackingSettingsTestTags.MDBLIST_WATCHED_THRESHOLD)
+                            )
                         }
                     }
                 }
+                integrationItems?.invoke(this)
             }
             SettingsVerticalScrollIndicators(state = listState)
         }
     }
 }
 
-private data class TrackingConnectionPresentation(
+internal data class TrackingConnectionPresentation(
     val subtitle: String,
     val value: String,
     val color: Color
@@ -872,6 +938,7 @@ private fun watchProgressSourceLabel(source: WatchProgressSource): String = when
     WatchProgressSource.TRAKT -> stringResource(R.string.trakt_name)
     WatchProgressSource.SIMKL -> stringResource(R.string.simkl_name)
     WatchProgressSource.MDBLIST -> stringResource(R.string.mdblist_name)
+    WatchProgressSource.WETRAKR -> stringResource(R.string.wetrakr_name)
     WatchProgressSource.NUVIO_SYNC -> stringResource(R.string.trakt_watch_progress_source_nuvio)
 }
 
@@ -880,6 +947,7 @@ private fun librarySourceLabel(mode: LibrarySourceMode): String = when (mode) {
     LibrarySourceMode.TRAKT -> stringResource(R.string.trakt_name)
     LibrarySourceMode.SIMKL -> stringResource(R.string.simkl_name)
     LibrarySourceMode.MDBLIST -> stringResource(R.string.mdblist_name)
+    LibrarySourceMode.WETRAKR -> stringResource(R.string.wetrakr_name)
     LibrarySourceMode.LOCAL -> stringResource(R.string.trakt_library_source_nuvio)
 }
 
@@ -895,6 +963,7 @@ private fun ratingSourceLabel(source: TrackingProviderId?): String = when (sourc
     TrackingProviderId.TRAKT -> stringResource(R.string.trakt_name)
     TrackingProviderId.SIMKL -> stringResource(R.string.simkl_name)
     TrackingProviderId.MDBLIST -> stringResource(R.string.mdblist_name)
+    TrackingProviderId.WETRAKR -> stringResource(R.string.wetrakr_name)
     null -> stringResource(R.string.trakt_setting_off)
 }
 
@@ -903,6 +972,7 @@ private fun ratingSourceDescription(source: TrackingProviderId): String? = when 
     TrackingProviderId.SIMKL -> stringResource(R.string.tracking_ratings_simkl_description)
     TrackingProviderId.MDBLIST -> stringResource(R.string.tracking_ratings_mdblist_description)
     TrackingProviderId.TRAKT -> stringResource(R.string.tracking_ratings_trakt_description)
+    TrackingProviderId.WETRAKR -> null
 }
 
 @Composable
@@ -952,6 +1022,7 @@ private enum class TrackingFocusTarget {
     TRAKT,
     SIMKL,
     MDBLIST,
+    WETRAKR,
     LIBRARY,
     WATCH_PROGRESS,
     CONTINUE_WATCHING,
@@ -964,7 +1035,9 @@ internal object TrackingSettingsTestTags {
     const val TRAKT_PROVIDER = "tracking_provider_trakt"
     const val SIMKL_PROVIDER = "tracking_provider_simkl"
     const val MDBLIST_PROVIDER = "tracking_provider_mdblist"
+    const val WETRAKR_PROVIDER = "tracking_provider_wetrakr"
     const val MDBLIST_LIBRARY_LISTS = "tracking_mdblist_library_lists"
+    const val MDBLIST_WATCHED_THRESHOLD = "tracking_mdblist_watched_threshold"
     const val LIBRARY_SOURCE = "tracking_source_library"
     const val WATCH_PROGRESS_SOURCE = "tracking_source_watch_progress"
     const val CONTINUE_WATCHING = "tracking_trakt_continue_watching"

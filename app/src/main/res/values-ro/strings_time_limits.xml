@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Limite de timp</string>
+    <string name="time_limits_description">O limită zilnică și ore blocate, cu PIN-ul lui %1$s</string>
+    <string name="time_limits_off">Oprit</string>
+    <string name="time_limits_on">Pornit</string>
+    <string name="time_limits_pin_support">Introdu PIN-ul profilului principal ca să schimbi limitele de timp ale acestui profil.</string>
+    <string name="time_limits_watched">Vizionat azi: %1$s</string>
+    <string name="time_limits_watched_left">Vizionat azi: %1$s · Rămas: %2$s</string>
+    <string name="time_limits_nothing">încă nimic</string>
+    <string name="time_limits_none_left">nimic</string>
+    <string name="time_limits_locked_now">Blocat până la %1$s</string>
+    <string name="time_limits_daily">Limită zilnică</string>
+    <string name="time_limits_daily_subtitle">Se numără filmele, serialele, Live TV și nuTube, pe toate dispozitivele tale la un loc. Muzica nu.</string>
+    <string name="time_limits_locked_hours">Ore blocate</string>
+    <string name="time_limits_locked_hours_subtitle">În aceste ore profilul se deschide doar cu PIN-ul lui %1$s.</string>
+    <string name="time_limits_starts">Începe</string>
+    <string name="time_limits_ends">Se termină</string>
+    <string name="time_limits_next_day">%1$s în ziua următoare</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Folosește aceste ore pentru</string>
+    <string name="time_limits_every_day">În fiecare zi</string>
+    <string name="time_limits_weekdays">De luni până vineri</string>
+    <string name="time_limits_weekend">Sâmbătă și duminică</string>
+    <string name="time_limits_add">Adaugă timp</string>
+    <string name="time_limits_add_subtitle">Cât timp în plus primește %1$s?</string>
+    <string name="time_limits_rest_of_day">Restul zilei</string>
+    <string name="time_limits_added">%1$s are mai mult timp.</string>
+    <string name="time_limits_up_title">Atât pentru azi</string>
+    <string name="time_limits_up_text">%1$s a folosit timpul de azi (%2$s). Mâine mai este.</string>
+    <string name="time_limits_locked_title">Blocat până la %1$s</string>
+    <string name="time_limits_locked_text">Profilul lui %1$s este închis deocamdată.</string>
+    <string name="time_limits_up_hint">%1$s poate adăuga timp aici cu un PIN sau de pe alt dispozitiv.</string>
+    <string name="time_limits_up_pin_support">Introdu PIN-ul profilului principal ca să adaugi timp.</string>
+    <string name="time_limits_switch">Schimbă profilul</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">A mai rămas %1$d minut</item>
+        <item quantity="few">Au mai rămas %1$d minute</item>
+        <item quantity="other">Au mai rămas %1$d de minute</item>
+    </plurals>
+</resources>

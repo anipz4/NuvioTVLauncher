@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.repository
 
 import android.util.Log
+import com.nuvio.tv.core.util.boundedCache
 import com.nuvio.tv.data.remote.api.TraktApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -9,6 +10,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+
+internal sealed interface TraktEpisodeResolution {
+    data object Unchanged : TraktEpisodeResolution
+    data class Mapped(val entry: EpisodeMappingEntry) : TraktEpisodeResolution
+    data object Unavailable : TraktEpisodeResolution
+}
 
 internal sealed interface AddonEpisodeResolution {
     data object Unchanged : AddonEpisodeResolution
@@ -30,9 +37,9 @@ class TraktEpisodeMappingService @Inject constructor(
         traktAuthService.getCurrentAuthState().isAuthenticated
 
     private val cacheMutex = Mutex()
-    private val mappingCache = mutableMapOf<String, EpisodeMappingEntry>()
-    private val traktEpisodesCache = mutableMapOf<String, List<EpisodeMappingEntry>>()
-    private val reverseMappingCache = mutableMapOf<String, EpisodeMappingEntry>()
+    private val mappingCache = boundedCache<String, EpisodeMappingEntry>(2000)
+    private val traktEpisodesCache = boundedCache<String, List<EpisodeMappingEntry>>(100)
+    private val reverseMappingCache = boundedCache<String, EpisodeMappingEntry>(2000)
     private val traktEpisodesInFlight = mutableMapOf<String, CompletableDeferred<List<EpisodeMappingEntry>>>()
 
     internal suspend fun prefetchEpisodeMapping(
@@ -137,28 +144,40 @@ class TraktEpisodeMappingService @Inject constructor(
         season: Int?,
         episode: Int?,
         episodeTitle: String? = null
-    ): EpisodeMappingEntry? {
-        if (!traktAuthService.getCurrentAuthState().isAuthenticated) return null
+    ): EpisodeMappingEntry? =
+        (resolveTraktEpisode(contentId, contentType, videoId, season, episode, episodeTitle)
+            as? TraktEpisodeResolution.Mapped)?.entry
 
-        val key = cacheKey(contentId, contentType, videoId, season, episode) ?: return null
+    internal suspend fun resolveTraktEpisode(
+        contentId: String?,
+        contentType: String?,
+        videoId: String?,
+        season: Int?,
+        episode: Int?,
+        episodeTitle: String? = null
+    ): TraktEpisodeResolution {
+        if (!traktAuthService.getCurrentAuthState().isAuthenticated) return TraktEpisodeResolution.Unchanged
+
+        val key = cacheKey(contentId, contentType, videoId, season, episode) ?: return TraktEpisodeResolution.Unchanged
         cacheMutex.withLock {
-            mappingCache[key]?.let { return it }
+            mappingCache[key]?.let { return TraktEpisodeResolution.Mapped(it) }
         }
 
-        val requestedSeason = season ?: return null
-        val requestedEpisode = episode ?: return null
-        val resolvedContentId = contentId?.takeIf { it.isNotBlank() } ?: return null
-        val resolvedContentType = contentType?.takeIf { it.isNotBlank() } ?: return null
+        val requestedSeason = season ?: return TraktEpisodeResolution.Unchanged
+        val requestedEpisode = episode ?: return TraktEpisodeResolution.Unchanged
+        val resolvedContentId = contentId?.takeIf { it.isNotBlank() } ?: return TraktEpisodeResolution.Unchanged
+        val resolvedContentType = contentType?.takeIf { it.isNotBlank() } ?: return TraktEpisodeResolution.Unchanged
 
         val addonEpisodes = getAddonEpisodes(resolvedContentId, resolvedContentType)
-        if (addonEpisodes.isEmpty()) return null
+        if (addonEpisodes.isEmpty()) return TraktEpisodeResolution.Unavailable
 
-        val showLookupId = resolveShowLookupId(contentId = resolvedContentId, videoId = videoId) ?: return null
+        val showLookupId = resolveShowLookupId(contentId = resolvedContentId, videoId = videoId)
+            ?: return TraktEpisodeResolution.Unchanged
         val traktEpisodes = getTraktEpisodes(showLookupId)
-        if (traktEpisodes.isEmpty()) return null
+        if (traktEpisodes.isEmpty()) return TraktEpisodeResolution.Unavailable
 
         if (hasSameSeasonStructure(addonEpisodes, traktEpisodes)) {
-            return null
+            return TraktEpisodeResolution.Unchanged
         }
 
         // Writes (scrobbles, marking watched/unwatched) keep the addon's number when Trakt has
@@ -173,12 +192,12 @@ class TraktEpisodeMappingService @Inject constructor(
             addonEpisodes = addonEpisodes,
             traktEpisodes = traktEpisodes,
             preferSameNumberOverIndex = hasSameSeasonNumbers(addonEpisodes, traktEpisodes)
-        ) ?: return null
+        ) ?: return TraktEpisodeResolution.Unavailable
 
         cacheMutex.withLock {
             mappingCache[key] = mapped
         }
-        return mapped
+        return TraktEpisodeResolution.Mapped(mapped)
     }
 
     private suspend fun getAddonEpisodes(

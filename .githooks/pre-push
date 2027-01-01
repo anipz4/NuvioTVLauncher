@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs the quick checks before a push, so a stale list never reaches GitHub (scripts/before_push.sh turns this on).
+while read -r _ local_sha _ remote_sha; do
+  [ "$local_sha" = "$(git rev-parse HEAD)" ] || continue # a deleted branch, or not what is checked out
+  exec bash scripts/before_push.sh "$remote_sha" </dev/null
+done
+exit 0

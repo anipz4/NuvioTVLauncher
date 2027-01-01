@@ -1,13 +1,5 @@
 package com.nuvio.tv.ui.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Snooze
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -16,13 +8,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.core.player.QueuedTitle
 import com.nuvio.tv.domain.model.isSeriesLikeType
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
+import com.nuvio.tv.ui.screens.home.LocalContinueWatchingPin
 import com.nuvio.tv.ui.screens.home.LocalHomeContinueWatchingDownload
+import com.nuvio.tv.ui.screens.home.isPinned
 import com.nuvio.tv.ui.screens.home.canMarkWatched
 import com.nuvio.tv.ui.screens.home.contentType
+import com.nuvio.tv.ui.screens.discover.DiscoverAddToMixLine
+import com.nuvio.tv.ui.screens.discover.discoverMixPreview
 
-/** A Continue Watching card's long-hold menu (both layouts), in the launcher's menu look ([LauncherMenuDialog]). */
+/** A Continue Watching card's long-hold menu (both layouts), in the launcher's menu look ([NuvioMenuDialog]). */
 @Composable
 fun ContinueWatchingOptionsDialog(
     item: ContinueWatchingItem,
@@ -47,18 +44,22 @@ fun ContinueWatchingOptionsDialog(
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
-    LauncherMenuDialog(title = title, onDismiss = onDismiss) {
+    NuvioMenuDialog(title = title, onDismiss = onDismiss) {
         if (showDetails) {
-            LauncherRow(stringResource(R.string.cw_action_go_to_details), icon = Icons.Default.Info, onClick = onDetails, modifier = Modifier.focusRequester(first))
+            NuvioMenuRow(stringResource(R.string.cw_action_go_to_details), onClick = onDetails, modifier = Modifier.focusRequester(first))
+        }
+        if (showDetails) LocalContinueWatchingPin.current?.let { pin ->
+            val label = if (isPinned(item, pin.contentId)) R.string.cw_action_unpin else R.string.cw_action_pin
+            NuvioMenuRow(stringResource(label), onClick = { onDismiss(); pin.toggle(item) })
         }
         download?.let { action ->
             val label = if (isSeriesLikeType(item.contentType())) R.string.home_action_download_episode else R.string.home_action_download_movie
-            LauncherRow(stringResource(label), icon = Icons.Default.Download, onClick = { onDismiss(); action() })
+            NuvioMenuRow(stringResource(label), onClick = { onDismiss(); action() })
         }
         // A Calendar "new episode" card can be put off until tomorrow.
         if (item is ContinueWatchingItem.NextUp && item.info.fromCalendar && item.info.isReleaseAlert) {
-            LauncherRow(
-                "Not Today", icon = Icons.Default.Snooze, description = "Back on Home tomorrow.",
+            NuvioMenuRow(
+                stringResource(R.string.cw_dialog_not_today), description = stringResource(R.string.cw_dialog_not_today_desc),
                 onClick = {
                     com.nuvio.tv.livetv.calendar.CalendarHomeFeed.snooze(item.info.contentId, item.info.season, item.info.episode)
                     onDismiss()
@@ -66,20 +67,24 @@ fun ContinueWatchingOptionsDialog(
             )
         }
         if (showPlayManually && isPlayEnabled) {
-            LauncherRow(stringResource(R.string.play_manually), icon = Icons.Default.Tune, onClick = onPlayManually)
+            NuvioMenuRow(stringResource(R.string.play_manually), onClick = onPlayManually)
         }
         if (startVisible) {
-            LauncherRow(
-                stringResource(R.string.cw_action_start_from_beginning), icon = Icons.Default.Replay, onClick = onStartFromBeginning,
+            NuvioMenuRow(
+                stringResource(R.string.cw_action_start_from_beginning), onClick = onStartFromBeginning,
                 modifier = if (!showDetails) Modifier.focusRequester(first) else Modifier
             )
         }
         if (item.canMarkWatched()) {
-            LauncherRow(stringResource(R.string.hero_mark_watched), icon = Icons.Default.CheckCircle, onClick = onMarkWatched)
+            NuvioMenuRow(stringResource(R.string.hero_mark_watched), onClick = onMarkWatched)
         }
-        LauncherRow(
-            stringResource(R.string.cw_action_remove), icon = Icons.Default.Close, onClick = onRemove,
+        NuvioMenuRow(
+            stringResource(R.string.cw_action_remove), onClick = onRemove,
             modifier = if (!showDetails && !startVisible) Modifier.focusRequester(first) else Modifier
         )
+        if (showDetails) remember(item) { discoverMixPreview(item) }?.let {
+            WatchQueueLine(remember(it) { QueuedTitle.of(it) }, onDone = onDismiss)
+            DiscoverAddToMixLine(it, onDone = onDismiss)
+        }
     }
 }

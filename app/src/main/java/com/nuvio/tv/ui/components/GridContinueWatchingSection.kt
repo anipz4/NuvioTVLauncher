@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.ui.util.tryRequestFocus
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import com.nuvio.tv.ui.screens.home.continueWatchingItemKey
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
+import com.nuvio.tv.ui.util.spokenHeading
 import kotlin.math.abs
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -70,7 +72,6 @@ fun GridContinueWatchingSection(
     cornerRadius: Dp = NuvioTheme.radii.md,
     posterCardWidth: Dp? = null,
     posterCardHeight: Dp? = null,
-    showLiveTvHint: Boolean = true,
     /** False for a row whose cards have no details page (YouTube videos). */
     showDetailsOption: Boolean = true
 ) {
@@ -87,7 +88,7 @@ fun GridContinueWatchingSection(
             for (attempt in 0 until 3) {
                 withFrameNanos { }
                 val requester = focusRequesters[focusedItemIndex] ?: continue
-                focused = runCatching { requester.requestFocus() }.isSuccess
+                focused = requester.tryRequestFocus()
                 if (focused) break
             }
             if (focused) {
@@ -109,10 +110,11 @@ fun GridContinueWatchingSection(
                     Text(
                         text = title ?: stringResource(R.string.continue_watching),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = NuvioTheme.colors.TextPrimary
+                        color = NuvioTheme.colors.TextPrimary,
+                        modifier = Modifier.spokenHeading()
                     )
                     // "Live TV ▲" hint when this is the top row.
-                    if (showLiveTvHint) com.nuvio.tv.livetv.home.LiveTvHomeHint()
+                    com.nuvio.tv.livetv.home.LiveTvHomeHint()
                 }
             }
         }
@@ -126,6 +128,7 @@ fun GridContinueWatchingSection(
                     else
                         Modifier.fillMaxWidth()
                 )
+                .rowEdgeFade(listState)
                 .focusRequester(rowFocusRequester)
                 .focusRestorer {
                     // Take the remembered card when it is on screen, otherwise the nearest one
@@ -230,7 +233,7 @@ fun GridContinueWatchingSection(
                 var focused = false
                 for (attempt in 0 until 3) {
                     withFrameNanos { }
-                    focused = runCatching { requester.requestFocus() }.isSuccess
+                    focused = requester.tryRequestFocus()
                     if (focused) break
                 }
                 if (focused) {

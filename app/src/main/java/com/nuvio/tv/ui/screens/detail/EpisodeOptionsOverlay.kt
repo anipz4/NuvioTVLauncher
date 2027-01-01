@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.NuvioActionButton
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
 import android.content.Context
@@ -57,7 +58,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,13 +65,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.mobile.MobileTouchDialog as Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -84,6 +81,8 @@ import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingRatingState
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.domain.model.listEpisode
+import com.nuvio.tv.domain.model.listSeason
 import com.nuvio.tv.ui.components.ImdbRatingSourceLabel
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -94,6 +93,7 @@ import com.nuvio.tv.ui.util.toAbsoluteAlignment
 import kotlinx.coroutines.launch
 import java.util.Locale
 import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
+import com.nuvio.tv.ui.util.spokenHeading
 
 private data class EpisodeOverlayAction(
     val label: String,
@@ -210,7 +210,7 @@ internal fun EpisodeOptionsOverlay(
     }
     val episodeLabel = when {
         episode.season != null && episode.episode != null -> {
-            stringResource(R.string.season_episode_format, episode.season, episode.episode)
+            stringResource(R.string.season_episode_format, episode.listSeason ?: episode.season, episode.listEpisode ?: episode.episode)
         }
         episode.episode != null -> {
             "${stringResource(R.string.episodes_episode)} ${episode.episode}"
@@ -514,8 +514,9 @@ internal fun EpisodeOptionsOverlay(
 
                     Text(
                         text = title,
-                        modifier = Modifier.align(title.contentTextDirection().toAbsoluteAlignment()),
-                        style = if (isNoneStyle) MaterialTheme.typography.displayLarge else titleStyle,
+                        modifier = Modifier.spokenHeading().align(title.contentTextDirection().toAbsoluteAlignment()),
+                        style = (if (isNoneStyle) MaterialTheme.typography.displayLarge else titleStyle)
+                            .copy(textDirection = title.contentTextDirection()),
                         color = Color.White,
                         maxLines = if (isNoneStyle) 3 else Int.MAX_VALUE,
                         overflow = TextOverflow.Ellipsis
@@ -524,6 +525,7 @@ internal fun EpisodeOptionsOverlay(
                     if (description.isNotBlank()) {
                         Text(
                             text = description,
+                            modifier = Modifier.align(description.contentTextDirection().toAbsoluteAlignment()),
                             style = (if (isNoneStyle) {
                                 MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Normal)
                             } else {
@@ -575,7 +577,8 @@ internal fun EpisodeOptionsOverlay(
                             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                         ) {
                             actions.forEachIndexed { index, action ->
-                                Button(
+                                NuvioActionButton(
+                                    text = action.label,
                                     onClick = action.onClick,
                                     enabled = action.enabled,
                                     modifier = Modifier
@@ -606,14 +609,8 @@ internal fun EpisodeOptionsOverlay(
                                             } else {
                                                 Modifier
                                             }
-                                        ),
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = NuvioTheme.colors.BackgroundCard,
-                                        contentColor = NuvioTheme.colors.TextPrimary
-                                    )
-                                ) {
-                                    Text(action.label)
-                                }
+                                        )
+                                )
                             }
                         }
                     }

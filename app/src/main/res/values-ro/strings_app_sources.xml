@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Aplicații de streaming pe paginile surselor</string>
+    <string name="app_sources_sub">Arată aplicațiile de streaming de pe acest dispozitiv care au filmul sau episodul, cum ar fi Netflix sau Prime Video, după celelalte surse, și îl deschide acolo. JustWatch primește numele titlului și țara ta.</string>
+    <string name="app_sources_group">Aplicații de streaming</string>
+    <string name="app_sources_watch_on">Vezi pe %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Verifică episodul în aplicație</string>
+    <string name="app_sources_subscription">Abonament</string>
+    <string name="app_sources_free">Gratuit</string>
+    <string name="app_sources_free_with_ads">Gratuit cu reclame</string>
+    <string name="app_sources_rent">Închiriere</string>
+    <string name="app_sources_buy">Cumpărare</string>
+</resources>

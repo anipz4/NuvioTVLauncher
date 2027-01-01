@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
+import com.nuvio.tv.core.network.SharedHttp
 import com.nuvio.tv.core.sync.CollectionSyncService
 import com.nuvio.tv.data.local.CollectionsDataStore
 import com.nuvio.tv.data.local.ValidationResult
 import com.nuvio.tv.domain.model.Collection
+import com.nuvio.tv.livetv.ui.plainError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -295,7 +297,7 @@ class CollectionManagementViewModel @Inject constructor(
         _uiState.update { it.copy(isLoadingImport = true, importError = null) }
         viewModelScope.launch {
             try {
-                val client = okhttp3.OkHttpClient.Builder()
+                val client = SharedHttp.builder()
                     .dns(com.nuvio.tv.core.network.IPv4FirstDns())
                     .socketFactory(com.nuvio.tv.core.network.NoDelaySocketFactory)
                     .build()
@@ -326,7 +328,7 @@ class CollectionManagementViewModel @Inject constructor(
                         isLoadingImport = false,
                         importError = context.getString(
                             R.string.collections_import_failed_fetch_url,
-                            e.message ?: context.getString(R.string.error_unknown)
+                            plainError(context, e, context.getString(R.string.error_unknown))
                         )
                     )
                 }
@@ -396,7 +398,7 @@ class CollectionManagementViewModel @Inject constructor(
                         isLoadingImport = false,
                         importError = context.getString(
                             R.string.collections_import_failed_read_file,
-                            e.message ?: context.getString(R.string.error_unknown)
+                            plainError(context, e, context.getString(R.string.error_unknown))
                         )
                     )
                 }

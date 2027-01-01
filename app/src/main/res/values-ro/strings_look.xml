@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Negru AMOLED</string>
+    <string name="look_fine_tune">Reglaj fin</string>
+    <string name="look_one_theme">O singură temă peste tot</string>
+    <string name="look_same_as_theme">La fel ca tema principală</string>
+    <string name="look_posters">Postere și carduri</string>
+    <string name="look_title_pages">Pagini de titluri</string>
+    <string name="look_live">TV în direct și sport</string>
+    <string name="look_player">Player și subtitrări</string>
+    <string name="look_text">Text și dimensiune</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Ascunde bara laterală</string>
+    <string name="look_hide_until_opened_sub">Apasă Stânga ca să o deschizi</string>
+    <string name="look_divider_lines">Linii despărțitoare</string>
+    <string name="look_divider_lines_sub">Linii subțiri între grupurile de pagini</string>
+    <string name="look_reset">Resetează: %1$s</string>
+    <string name="look_reset_sub">Readuce aceste setări la starea inițială</string>
+    <string name="look_darkness_sub">Cât de întunecate sunt ghidul și bara de redare</string>
+    <string name="look_phone_tablet">Telefon și tabletă</string>
+    <string name="look_same_as_tv">La fel ca pe TV</string>
+    <string name="look_same_as_tv_sub">Dezactivează pentru ca telefoanele și tabletele să aibă tema lor</string>
+    <string name="look_black_about">Negru complet pentru ecrane AMOLED și OLED</string>
+    <string name="look_theme">Temă</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Bară laterală: Temă</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Bară de meniu: Temă</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Setări rapide: Temă</string>
+    <string name="look_about_classic">Panouri închise, opace</string>
+    <string name="look_about_glass">Panouri transparente cu o estompare fină</string>
+    <string name="look_about_material">Culori pastel blânde și forme mai rotunjite</string>
+</resources>

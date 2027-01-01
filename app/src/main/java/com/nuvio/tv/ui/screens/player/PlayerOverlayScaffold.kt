@@ -1,8 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 
+import com.nuvio.tv.ui.util.tapBehind
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -35,6 +34,8 @@ internal fun PlayerOverlayScaffold(
     dismissOnCenter: Boolean = false,
     dismissOnBackgroundClick: Boolean = false,
     overlayTint: Color = Color.Black.copy(alpha = 0.34f),
+    /** A soft dark band along the bottom, behind text that sits there; 0 for none. */
+    bottomBandAlpha: Float = 0f,
     contentPadding: PaddingValues = PaddingValues(),
     topEndContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
@@ -58,9 +59,7 @@ internal fun PlayerOverlayScaffold(
                 .fillMaxSize()
                 .then(
                     if (dismissOnBackgroundClick) {
-                        Modifier.pointerInput(Unit) {
-                            detectTapGestures(onTap = { onDismiss() })
-                        }
+                        Modifier.tapBehind(onDismiss)
                     } else {
                         Modifier
                     }
@@ -129,6 +128,15 @@ internal fun PlayerOverlayScaffold(
                                 drawRect(color = overlayTint)
                             }
                             drawRect(brush = verticalGradient)
+                            if (bottomBandAlpha > 0f) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.3f to Color.Transparent,
+                                        0.75f to Color.Black.copy(alpha = bottomBandAlpha * 0.6f), // theme-check: ok: dark scrim over video, like the gradients above
+                                        1f to Color.Black.copy(alpha = bottomBandAlpha) // theme-check: ok: dark scrim over video, like the gradients above
+                                    )
+                                )
+                            }
                         }
                     }
                     .padding(contentPadding)

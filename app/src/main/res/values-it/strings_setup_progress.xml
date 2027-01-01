@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Accedi a Nuvio sul telefono. Nel frattempo la TV pensa al resto.</string>
+    <string name="setup_check_phone">Controlla il telefono</string>
+    <string name="setup_waiting_login">In attesa dell\'accesso a Nuvio</string>
+</resources>

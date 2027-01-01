@@ -6,13 +6,25 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class PlayerChapter(
     val startMs: Long,
-    val title: String?
+    val title: String?,
+    /** Has a name worth showing. One without gets no label over the seek bar and no mark on it. */
+    val named: Boolean = title != null
 )
 
 internal object PlayerChapters {
 
     /** Going back within this much of a chapter's start goes to the chapter before, as in mpv. */
     const val PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
+
+    /** Names that only number a chapter or give its time: "Chapter 2", "Kapitel 02", "3", "00:05:12.345". */
+    private val PLACEHOLDER = Regex(
+        "(?:(?:chapter|chap|ch|chapitre|kapitel|cap[ií]tulo|capitolo|hoofdstuk|rozdzia[lł]|глава|チャプター|章节)[\\s._#:-]*)?\\d+|\\d{1,2}(?::\\d{2}){1,2}(?:[.,:]\\d+)?",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** A chapter from a video file, whose names are often only numbers. */
+    fun fromFile(startMs: Long, title: String?): PlayerChapter =
+        PlayerChapter(startMs, title, named = !title.isNullOrBlank() && !PLACEHOLDER.matches(title.trim()))
 
     /**
      * Sorted, one per start time, and only when there are at least two: a lone chapter (often a

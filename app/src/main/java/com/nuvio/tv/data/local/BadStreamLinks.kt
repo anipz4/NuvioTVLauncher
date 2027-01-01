@@ -2,13 +2,17 @@ package com.nuvio.tv.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.nuvio.tv.domain.model.Stream
 import java.security.MessageDigest
 
 /**
  * Links marked as not working on this TV (for example a debrid addon's "Not ready yet" placeholder
  * that plays like a real link), either by hand (long-press OK on a source) or automatically when a
- * playback is far shorter than the title. Best quality auto-play and the list leave them out until they're unmarked.
+ * playback is far shorter than the title. Auto-play leaves them out; the lists keep them at the end, labelled
+ * ([failedLast]), and the mark goes once one plays as long as it should.
  * Kept on the device, not per profile, so a link that's dead for one profile is dead for all.
  */
 object BadStreamLinks {
@@ -23,11 +27,12 @@ object BadStreamLinks {
     /** A link is bad when any identity it has is marked: its address, and its torrent hash when it has one. */
     fun isBad(stream: Stream): Boolean {
         val set = marked()
+        if (set.isEmpty()) return false
         return identityKeys(stream).any { it in set }
     }
 
-    /** Changes whenever a link is marked, so a caller that remembers isBad answers knows when they went stale. */
-    @Volatile var version: Int = 0
+    /** Changes whenever a mark is made or lifted, so a caller that remembers isBad answers knows when they went stale. */
+    var version: Int by mutableIntStateOf(0)
         private set
 
     fun mark(stream: Stream) = markKeys(identityKeys(stream))
@@ -40,7 +45,24 @@ object BadStreamLinks {
         if (fresh.isEmpty()) return
         p.edit().putStringSet(KEY_SET, marked() + fresh).apply()
         version++
-        android.util.Log.i("BadStreamLinks", "stored keys=${fresh.map { it.take(12) }} total=${marked().size}")
+        android.util.Log.d("BadStreamLinks", "stored ${fresh.size} keys, total=${marked().size}")
+    }
+
+    /** One of these links played properly after all: it is an ordinary source again. */
+    fun unmarkKeys(keys: Collection<String>) {
+        val p = prefs ?: return
+        val before = marked()
+        val left = before - keys.toSet()
+        if (left.size == before.size) return
+        p.edit().putStringSet(KEY_SET, left).apply()
+        version++
+    }
+
+    /** [streams] in their own order, those that didn't play last time at the end. */
+    fun failedLast(streams: List<Stream>): List<Stream> {
+        if (marked().isEmpty()) return streams
+        val (failed, others) = streams.partition(::isBad)
+        return if (failed.isEmpty()) streams else others + failed
     }
 
     /** Every identity the link has, so a mark made under any of them still matches the list. */
@@ -56,8 +78,11 @@ object BadStreamLinks {
     fun keyOf(stream: Stream): String {
         val where = stream.url?.takeIf { it.isNotBlank() }
             ?: stream.infoHash?.let { "$it#${stream.fileIdx ?: -1}" }
+            ?: stream.nzbUrl?.takeIf { it.isNotBlank() }
+            ?: stream.getEffectiveInfoHash()?.let { "$it#${stream.getEffectiveFileIdx() ?: -1}" }
             ?: stream.ytId
-            ?: stream.name.orEmpty()
+            // An add-on may give many sources one name: the text under it tells them apart.
+            ?: "${stream.name.orEmpty()}|${stream.title.orEmpty()}|${stream.description.orEmpty()}"
         val raw = "${stream.addonName}|$where"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
         return lowerHex(digest)

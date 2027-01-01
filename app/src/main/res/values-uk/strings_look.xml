@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Чорний AMOLED</string>
+    <string name="look_fine_tune">"Точне налаштування"</string>
+    <string name="look_one_theme">Одна тема всюди</string>
+    <string name="look_same_as_theme">Як основна тема</string>
+    <string name="look_posters">Постери та картки</string>
+    <string name="look_title_pages">Сторінки фільмів і серіалів</string>
+    <string name="look_live">Живе ТБ і спорт</string>
+    <string name="look_player">Програвач і субтитри</string>
+    <string name="look_text">Текст і розмір</string>
+    <string name="look_modern">Сучасний</string>
+    <string name="look_hide_until_opened">Сховати бічну панель</string>
+    <string name="look_hide_until_opened_sub">Натисніть «Вліво», щоб відкрити її</string>
+    <string name="look_divider_lines">Розділювальні лінії</string>
+    <string name="look_divider_lines_sub">Тонкі лінії між групами сторінок</string>
+    <string name="look_reset">Скинути: %1$s</string>
+    <string name="look_reset_sub">Повертає ці налаштування до початкових</string>
+    <string name="look_darkness_sub">Наскільки темні програма передач і панель відтворення</string>
+    <string name="look_phone_tablet">Телефон і планшет</string>
+    <string name="look_same_as_tv">Як на ТБ</string>
+    <string name="look_same_as_tv_sub">Вимкніть, щоб телефони й планшети мали власну тему</string>
+    <string name="look_black_about">Повністю чорний для екранів AMOLED і OLED</string>
+    <string name="look_theme">Тема</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Бічна панель: Тема</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Панель меню: Тема</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Швидкі налаштування: Тема</string>
+    <string name="look_about_classic">Суцільні темні панелі</string>
+    <string name="look_about_glass">Прозорі панелі з м\'яким розмиттям</string>
+    <string name="look_about_material">М\'які пастельні кольори та округліші форми</string>
+</resources>

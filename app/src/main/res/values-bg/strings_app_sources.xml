@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Стрийминг приложения в страниците с източници</string>
+    <string name="app_sources_sub">Показва стрийминг приложенията на това устройство, които имат филма или епизода, като Netflix или Prime Video, след другите източници и го отваря там. JustWatch получава името на заглавието и държавата ви.</string>
+    <string name="app_sources_group">Стрийминг приложения</string>
+    <string name="app_sources_watch_on">Гледайте в %1$s</string>
+    <string name="app_sources_check_episode">С%1$d Е%2$d · Проверете епизода в приложението</string>
+    <string name="app_sources_subscription">Абонамент</string>
+    <string name="app_sources_free">Безплатно</string>
+    <string name="app_sources_free_with_ads">Безплатно с реклами</string>
+    <string name="app_sources_rent">Наем</string>
+    <string name="app_sources_buy">Покупка</string>
+</resources>

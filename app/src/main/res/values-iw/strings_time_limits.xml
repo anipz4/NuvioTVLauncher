@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">מגבלות זמן</string>
+    <string name="time_limits_description">מגבלה יומית ושעות נעולות, עם ה-PIN של %1$s</string>
+    <string name="time_limits_off">כבוי</string>
+    <string name="time_limits_on">פעיל</string>
+    <string name="time_limits_pin_support">הזינו את ה-PIN של הפרופיל הראשי כדי לשנות את מגבלות הזמן של הפרופיל הזה.</string>
+    <string name="time_limits_watched">צפייה היום: %1$s</string>
+    <string name="time_limits_watched_left">צפייה היום: %1$s · נותרו: %2$s</string>
+    <string name="time_limits_nothing">עדיין כלום</string>
+    <string name="time_limits_none_left">כלום</string>
+    <string name="time_limits_locked_now">נעול עד %1$s</string>
+    <string name="time_limits_daily">מגבלה יומית</string>
+    <string name="time_limits_daily_subtitle">סרטים, סדרות, Live TV ו-nuTube נספרים, בכל המכשירים שלכם יחד. מוזיקה לא נספרת.</string>
+    <string name="time_limits_locked_hours">שעות נעולות</string>
+    <string name="time_limits_locked_hours_subtitle">בשעות האלה הפרופיל נפתח רק עם ה-PIN של %1$s.</string>
+    <string name="time_limits_starts">התחלה</string>
+    <string name="time_limits_ends">סיום</string>
+    <string name="time_limits_next_day">%1$s למחרת</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">שימוש בשעות האלה עבור</string>
+    <string name="time_limits_every_day">בכל יום</string>
+    <string name="time_limits_weekdays">שני עד שישי</string>
+    <string name="time_limits_weekend">שבת וראשון</string>
+    <string name="time_limits_add">הוספת זמן</string>
+    <string name="time_limits_add_subtitle">כמה זמן צפייה להוסיף לפרופיל של %1$s?</string>
+    <string name="time_limits_rest_of_day">שארית היום</string>
+    <string name="time_limits_added">נוסף זמן לפרופיל של %1$s.</string>
+    <string name="time_limits_up_title">זה הכול להיום</string>
+    <string name="time_limits_up_text">הזמן של היום בפרופיל של %1$s נגמר (%2$s). מחר יהיה עוד.</string>
+    <string name="time_limits_locked_title">נעול עד %1$s</string>
+    <string name="time_limits_locked_text">הפרופיל של %1$s סגור כרגע.</string>
+    <string name="time_limits_up_hint">אפשר להוסיף זמן כאן עם ה-PIN של %1$s, או ממכשיר אחר.</string>
+    <string name="time_limits_up_pin_support">הזינו את ה-PIN של הפרופיל הראשי כדי להוסיף זמן.</string>
+    <string name="time_limits_switch">החלפת פרופיל</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">נותרה דקה אחת (%1$d)</item>
+        <item quantity="two">נותרו שתי דקות (%1$d)</item>
+        <item quantity="many">נותרו %1$d דקות</item>
+        <item quantity="other">נותרו %1$d דקות</item>
+    </plurals>
+</resources>

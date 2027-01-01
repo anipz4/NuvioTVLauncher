@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,21 +96,32 @@ internal object HomeWeather {
         }
     }
 
+    /** Whether the temperature is in °F, as far as is known without asking where the TV is. */
+    fun inFahrenheit(context: Context): Boolean = when (units(context)) {
+        "c" -> false
+        "f" -> true
+        else -> (prefs(context).getString("country", null).orEmpty().ifBlank { Locale.getDefault().country }).uppercase() in FAHRENHEIT_COUNTRIES
+    }
+
+    /** Read by [units] and [city], so what shows them follows a change. */
+    private var changes by mutableIntStateOf(0)
+
     private const val KEY_UNITS = "units"
     private const val KEY_CITY = "city"
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** "auto", "c" or "f" (Settings → Launcher → Weather Units). */
-    fun units(context: Context): String = prefs(context).getString(KEY_UNITS, null) ?: "auto"
+    fun units(context: Context): String = changes.let { prefs(context) }.getString(KEY_UNITS, null) ?: "auto"
 
     fun setUnits(context: Context, units: String) {
         prefs(context).edit().putString(KEY_UNITS, units).apply()
+        changes++
         fetchedAt = 0L
     }
 
     /** The city typed in Settings, or null when the location is found automatically. */
-    fun city(context: Context): String? = prefs(context).getString(KEY_CITY, null)
+    fun city(context: Context): String? = changes.let { prefs(context) }.getString(KEY_CITY, null)?.takeIf { it.isNotBlank() }
 
     /**
      * Sets the weather to [name] (looked up with Open-Meteo's free place search), or, with a blank [name], goes back to
@@ -117,7 +130,8 @@ internal object HomeWeather {
     suspend fun setCity(context: Context, name: String): Boolean = withContext(Dispatchers.IO) {
         val p = prefs(context)
         if (name.isBlank()) {
-            p.edit().remove("lat").remove("lon").remove("country").remove(KEY_CITY).apply()
+            // Emptied rather than removed: Settings Sync would bring a removed city back.
+            p.edit().putString("lat", "").putString("lon", "").putString("country", "").putString(KEY_CITY, "").apply()
         } else {
             val place = runCatching {
                 JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + java.net.URLEncoder.encode(name.trim(), "UTF-8")))
@@ -131,9 +145,13 @@ internal object HomeWeather {
                 .apply()
         }
         fetchedAt = 0L
+        changes++
         refresh(context)
         true
     }
+
+    /** Settings Sync wrote this from another device: asked afresh the next time. */
+    fun reload() { fetchedAt = 0L }
 
     private fun get(url: String): String {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -149,9 +167,9 @@ internal object HomeWeather {
     private val FAHRENHEIT_COUNTRIES = setOf("US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH")
 }
 
-/** The weather beside the clock: an icon and the temperature in medium weight, a touch greyer than the clock so the two read apart, shadowed like the clock so it reads on bright art. */
+/** Keeps [HomeWeather] fresh while Home's top bar is up. Composed only while a weather reading is switched on (Home's or Ambient Mode's), so with both off nothing is fetched. */
 @Composable
-internal fun HomeTopBarWeather() {
+internal fun HomeWeatherRefresher() {
     val context = LocalContext.current
     val prefRev by com.nuvio.tv.islamic.IslamicFamilyPrefs.revision.collectAsState()
     LaunchedEffect(prefRev) {
@@ -161,6 +179,11 @@ internal fun HomeTopBarWeather() {
             delay(5 * 60_000L)
         }
     }
+}
+
+/** The weather beside the clock: an icon and the temperature in the clock's colour and shadow, and heavier because it is smaller, so it reads on bright art. */
+@Composable
+internal fun HomeTopBarWeather() {
     val data by com.nuvio.tv.islamic.MalaysiaWeatherService.data.collectAsState()
     val weather = data ?: return
     val icon = when {
@@ -168,25 +191,28 @@ internal fun HomeTopBarWeather() {
         weather.weatherCode >= 2 -> Icons.Default.Cloud
         else -> Icons.Default.WbSunny
     }
+    HomeTopBarWeather(icon, "${Math.round(weather.tempC)}°")
+}
+
+/** The reading itself, also shown in Settings' preview of the bar. */
+@Composable
+internal fun HomeTopBarWeather(icon: ImageVector, degrees: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box {
+            // A soft dark copy just behind the icon, the icon's version of the text shadow.
             Icon(icon, contentDescription = null, tint = Color.Black.copy(alpha = 0.85f), modifier = Modifier.size(16.dp).offset(0.dp, 1.dp))
-            Icon(icon, contentDescription = null, tint = WeatherGrey, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = com.nuvio.tv.ui.theme.NuvioTheme.skin.overlayInk, modifier = Modifier.size(16.dp))
         }
         Text(
-            text = "${Math.round(weather.tempC)}°",
-            style = topBarTextStyle().copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
-            color = WeatherGrey,
+            text = degrees,
+            style = topBarTextStyle().copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+            color = com.nuvio.tv.ui.theme.NuvioTheme.skin.overlayInk,
             maxLines = 1
         )
     }
 }
 
-// A light silver, a step down from the white clock (a see-through white still read as white; a mid
-// grey, 0xFF9A9DA3, was lost on many backdrops).
-private val WeatherGrey = Color(0xFFD3D6DB)
-
-/** The same reading in the gear panel, beside the date and in its style. Shows nothing until Home has fetched it. */
+/** The same reading in the gear panel, beside the time. Shows nothing until Home has fetched it. */
 @Composable
 internal fun HomeWeatherInline() {
     val weather = com.nuvio.tv.islamic.MalaysiaWeatherService.data.collectAsState().value ?: return
@@ -195,7 +221,7 @@ internal fun HomeWeatherInline() {
         weather.weatherCode >= 2 -> Icons.Default.Cloud
         else -> Icons.Default.WbSunny
     }
-    val color = com.nuvio.tv.ui.theme.NuvioTheme.colors.TextPrimary // white like the time, apart from the grey date
+    val color = com.nuvio.tv.ui.theme.NuvioTheme.colors.TextPrimary
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text("${Math.round(weather.tempC)}°", style = androidx.tv.material3.MaterialTheme.typography.titleMedium, color = color, maxLines = 1)

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Časovne omejitve</string>
+    <string name="time_limits_description">Dnevna omejitev in zaklenjene ure, s PIN-om profila %1$s</string>
+    <string name="time_limits_off">Izklopljeno</string>
+    <string name="time_limits_on">Vklopljeno</string>
+    <string name="time_limits_pin_support">Vnesite PIN glavnega profila, da spremenite časovne omejitve tega profila.</string>
+    <string name="time_limits_watched">Gledano danes: %1$s</string>
+    <string name="time_limits_watched_left">Gledano danes: %1$s · Preostalo: %2$s</string>
+    <string name="time_limits_nothing">še nič</string>
+    <string name="time_limits_none_left">nič</string>
+    <string name="time_limits_locked_now">Zaklenjeno do %1$s</string>
+    <string name="time_limits_daily">Dnevna omejitev</string>
+    <string name="time_limits_daily_subtitle">Štejejo filmi, serije, Live TV in nuTube, skupaj na vseh vaših napravah. Glasba ne šteje.</string>
+    <string name="time_limits_locked_hours">Zaklenjene ure</string>
+    <string name="time_limits_locked_hours_subtitle">V teh urah se profil odpre samo s PIN-om profila %1$s.</string>
+    <string name="time_limits_starts">Začetek</string>
+    <string name="time_limits_ends">Konec</string>
+    <string name="time_limits_next_day">%1$s naslednji dan</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Uporabi te ure za</string>
+    <string name="time_limits_every_day">Vsak dan</string>
+    <string name="time_limits_weekdays">Od ponedeljka do petka</string>
+    <string name="time_limits_weekend">Sobota in nedelja</string>
+    <string name="time_limits_add">Dodaj čas</string>
+    <string name="time_limits_add_subtitle">Koliko dodatnega časa dobi %1$s?</string>
+    <string name="time_limits_rest_of_day">Preostanek dneva</string>
+    <string name="time_limits_added">%1$s ima več časa.</string>
+    <string name="time_limits_up_title">To je vse za danes</string>
+    <string name="time_limits_up_text">Današnji čas profila %1$s je porabljen (%2$s). Jutri bo nov.</string>
+    <string name="time_limits_locked_title">Zaklenjeno do %1$s</string>
+    <string name="time_limits_locked_text">Profil %1$s je za zdaj zaprt.</string>
+    <string name="time_limits_up_hint">%1$s lahko doda čas tukaj s PIN-om ali z druge naprave.</string>
+    <string name="time_limits_up_pin_support">Vnesite PIN glavnega profila, da dodate čas.</string>
+    <string name="time_limits_switch">Preklopi profil</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Še %1$d minuta</item>
+        <item quantity="two">Še %1$d minuti</item>
+        <item quantity="few">Še %1$d minute</item>
+        <item quantity="other">Še %1$d minut</item>
+    </plurals>
+</resources>

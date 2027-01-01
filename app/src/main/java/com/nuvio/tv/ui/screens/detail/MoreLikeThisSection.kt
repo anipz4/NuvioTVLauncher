@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.pageRowFade
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -50,7 +51,7 @@ fun MoreLikeThisSection(
     restoreItemId: String? = null,
     restoreFocusToken: Int = 0,
     blockDefaultRestore: Boolean = false,
-    lastFocusedItemId: String? = null,
+    lastFocusedItemId: () -> String? = { null },
     onLastFocusedItemIdChange: (String) -> Unit = {},
     onRestoreFocusHandled: () -> Unit = {},
     onItemFocused: (MetaPreview) -> Unit = {},
@@ -73,12 +74,13 @@ fun MoreLikeThisSection(
     val firstItemFocusRequester = remember { FocusRequester() }
     val restoreFocusRequester = remember { FocusRequester() }
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    val lastFocusedRequester = remember(lastFocusedItemId, items, restoreItemId) {
-        when {
-            lastFocusedItemId == null -> firstItemFocusRequester
-            lastFocusedItemId == restoreItemId -> restoreFocusRequester
-            lastFocusedItemId == items.firstOrNull()?.id -> firstItemFocusRequester
-            else -> itemFocusRequesters.getOrPut(lastFocusedItemId) { FocusRequester() }
+    fun lastFocusedRequester(): FocusRequester {
+        val lastFocusedId = lastFocusedItemId()
+        return when {
+            lastFocusedId == null -> firstItemFocusRequester
+            lastFocusedId == restoreItemId -> restoreFocusRequester
+            lastFocusedId == items.firstOrNull()?.id -> firstItemFocusRequester
+            else -> itemFocusRequesters.getOrPut(lastFocusedId) { FocusRequester() }
         }
     }
 
@@ -106,10 +108,11 @@ fun MoreLikeThisSection(
         Modifier
     }
 
-    val landscapeStyle = remember(posterCardCornerRadius) {
+    val wideCard = com.nuvio.tv.livetv.ui.rememberHomeWideCardSize() // As big as Home's
+    val landscapeStyle = remember(posterCardCornerRadius, wideCard) {
         PosterCardStyle(
-            width = 260.dp,
-            height = 146.dp,
+            width = wideCard.width,
+            height = wideCard.height,
             cornerRadius = posterCardCornerRadius,
             focusedBorderWidth = NuvioTheme.spacing.xxs,
             focusedScale = 1.02f
@@ -123,14 +126,14 @@ fun MoreLikeThisSection(
     ) {
         LazyRow(
             state = listState,
-            modifier = Modifier
+            modifier = Modifier.pageRowFade(listState)
                 .fillMaxWidth()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
                         blockDefaultRestore -> FocusRequester.Cancel
-                        else -> lastFocusedRequester
+                        else -> lastFocusedRequester()
                     }
                 }
                 .focusGroup(),

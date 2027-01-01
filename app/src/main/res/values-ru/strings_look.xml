@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Чёрный AMOLED</string>
+    <string name="look_fine_tune">Точная настройка</string>
+    <string name="look_one_theme">Одна тема везде</string>
+    <string name="look_same_as_theme">Как основная тема</string>
+    <string name="look_posters">Постеры и карточки</string>
+    <string name="look_title_pages">Страницы фильмов и сериалов</string>
+    <string name="look_live">Живое ТВ и спорт</string>
+    <string name="look_player">Плеер и субтитры</string>
+    <string name="look_text">Текст и размер</string>
+    <string name="look_modern">Современный</string>
+    <string name="look_hide_until_opened">Скрыть боковую панель</string>
+    <string name="look_hide_until_opened_sub">Нажмите «Влево», чтобы открыть её</string>
+    <string name="look_divider_lines">Разделительные линии</string>
+    <string name="look_divider_lines_sub">Тонкие линии между группами страниц</string>
+    <string name="look_reset">Сбросить: %1$s</string>
+    <string name="look_reset_sub">Возвращает эти настройки к исходным</string>
+    <string name="look_darkness_sub">Насколько тёмные программа передач и панель воспроизведения</string>
+    <string name="look_phone_tablet">Телефон и планшет</string>
+    <string name="look_same_as_tv">Как на ТВ</string>
+    <string name="look_same_as_tv_sub">Выключите, чтобы у телефонов и планшетов была своя тема</string>
+    <string name="look_black_about">Полностью чёрный для экранов AMOLED и OLED</string>
+    <string name="look_theme">Тема</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Боковая панель: Тема</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Панель меню: Тема</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Быстрые настройки: Тема</string>
+    <string name="look_about_classic">Сплошные тёмные панели</string>
+    <string name="look_about_glass">Прозрачные панели с мягким размытием</string>
+    <string name="look_about_material">Мягкие пастельные цвета и более округлые формы</string>
+</resources>

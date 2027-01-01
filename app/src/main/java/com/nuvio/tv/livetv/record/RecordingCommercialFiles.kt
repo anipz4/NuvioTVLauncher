@@ -23,7 +23,7 @@ internal fun commercialSidecarBreaks(context: Context, dir: File, durationMs: Lo
         val path = RecordingCommercials.sidecarName(file.path)
         if (path.split('/', '\\').any { it.isBlank() || it == ".." || it == "." }) return@runCatching null
         if (file.onNetwork) {
-            val share = NetworkFolderStore.folder(context) ?: return@runCatching null
+            val share = NetworkFolderStore.folderOf(context, dir) ?: return@runCatching null
             if (NetworkMarker.folder(dir) != share.config.label) return@runCatching null
             val size = share.size(path)?.takeIf { it in 1..limit } ?: return@runCatching null
             val buffer = ByteArrayOutputStream(size.toInt())

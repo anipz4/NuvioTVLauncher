@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Inicia sesión en Nuvio en tu móvil. Mientras tanto, tu TV se encarga del resto.</string>
+    <string name="setup_check_phone">Mira tu móvil</string>
+    <string name="setup_waiting_login">Esperando el inicio de sesión en Nuvio</string>
+</resources>

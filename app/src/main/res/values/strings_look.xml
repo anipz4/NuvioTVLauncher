@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › Themes & Look -->
+<resources>
+    <string name="look_black_background">AMOLED Black</string>
+    <string name="look_fine_tune">Fine-Tune</string>
+    <string name="look_one_theme">Use One Theme Everywhere</string>
+    <string name="look_same_as_theme">Same as Main Theme</string>
+    <string name="look_posters">Posters &amp; Cards</string>
+    <string name="look_title_pages">Title Pages</string>
+    <string name="look_live">Live TV &amp; Sports</string>
+    <string name="look_player">Player &amp; Subtitles</string>
+    <string name="look_text">Text &amp; Size</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Hide Sidebar</string>
+    <string name="look_hide_until_opened_sub">Press Left to open it</string>
+    <string name="look_divider_lines">Divider Lines</string>
+    <string name="look_divider_lines_sub">Thin lines between the groups of pages</string>
+    <string name="look_reset">Reset %1$s</string>
+    <string name="look_reset_sub">These settings go back to their defaults</string>
+    <string name="look_darkness_sub">How dark the guide and the play bar are</string>
+    <string name="look_phone_tablet">Phone &amp; Tablet</string>
+    <string name="look_same_as_tv">Same as TV</string>
+    <string name="look_same_as_tv_sub">Turn this off to give phones and tablets their own theme</string>
+    <string name="look_black_about">Solid black, for AMOLED and OLED screens</string>
+    <string name="look_theme">Theme</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Sidebar: Theme</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menu Bar: Theme</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Quick Settings: Theme</string>
+    <string name="look_about_classic">Solid, dark panels</string>
+    <string name="look_about_glass">See-through panels with a soft blur</string>
+    <string name="look_about_material">Soft pastel colors and rounder shapes</string>
+</resources>

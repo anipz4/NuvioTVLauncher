@@ -9,6 +9,10 @@ import com.nuvio.tv.core.sync.HomeCatalogSettingsSyncService
 import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.core.sync.homeCatalogKey
 import com.nuvio.tv.core.sync.homeLegacyDisabledCatalogKey
+import com.nuvio.tv.core.sync.isLocalOnlyHomeKey
+import com.nuvio.tv.core.sync.withLocalServerKeys
+import com.nuvio.tv.core.catalog.BuiltInCatalogs
+import com.nuvio.tv.livetv.home.isLiveHomeRowKey
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.qr.QrCodeGenerator
 import com.nuvio.tv.core.server.AddonConfigServer
@@ -26,6 +30,7 @@ import com.nuvio.tv.core.server.LiveRowGroupInfo
 import com.nuvio.tv.core.server.LiveRowInfo
 import com.nuvio.tv.core.server.LiveRowSportInfo
 import com.nuvio.tv.core.server.LiveRowVodInfo
+import com.nuvio.tv.core.util.plainMessage
 import com.nuvio.tv.livetv.home.HomeLiveRow
 import com.nuvio.tv.livetv.home.HomeLiveRows
 import com.nuvio.tv.livetv.home.HomeRowChoices
@@ -59,6 +64,7 @@ import com.nuvio.tv.domain.model.TmdbCollectionSourceType
 import com.nuvio.tv.domain.model.TraktCollectionSource
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
+import com.nuvio.tv.livetv.ui.plainError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -208,7 +214,7 @@ class AddonManagerViewModel @Inject constructor(
                     }
                 }
                 is NetworkResult.Error -> {
-                    val message = result.message
+                    val message = plainMessage(context, result.message)
                     _uiState.update {
                         it.copy(
                             isInstalling = false,
@@ -426,7 +432,7 @@ class AddonManagerViewModel @Inject constructor(
             return
         }
 
-        val url = "http://$ip:${activeServer.listeningPort}"
+        val url = activeServer.address(ip)
         val qrBitmap = QrCodeGenerator.generate(url, 512)
 
         _uiState.update {
@@ -896,13 +902,13 @@ class AddonManagerViewModel @Inject constructor(
                     throw e
                 } catch (e: Exception) {
                     // The add-ons are applied; say the collections weren't, rather than dropping them unseen.
-                    _uiState.update { it.copy(error = e.message ?: context.getString(R.string.error_generic)) }
+                    _uiState.update { it.copy(error = plainError(context, e, context.getString(R.string.error_generic))) }
                 }
             }
             // Apply disabled collection key changes
             if (pending.proposedDisabledCollectionKeys.isNotEmpty() || disabledHomeCatalogKeys.any { it.startsWith("collection_") }) {
                 // Read fresh: the catalog changes just saved aren't in the cached copy yet.
-                val nonCollectionDisabledKeys = layoutPreferenceDataStore.disabledHomeCatalogKeys.first().filter { !it.startsWith("collection_") }
+                val nonCollectionDisabledKeys = layoutPreferenceDataStore.disabledHomeCatalogKeys.first().filter { !it.startsWith("collection_") || BuiltInCatalogs.isBuiltInKey(it) }
                 val mergedDisabledKeys = nonCollectionDisabledKeys + pending.proposedDisabledCollectionKeys
                 layoutPreferenceDataStore.setDisabledHomeCatalogKeys(mergedDisabledKeys)
                 homeCatalogSettingsSyncService.triggerPush()
@@ -966,8 +972,11 @@ class AddonManagerViewModel @Inject constructor(
             .distinct()
             .toList()
 
-        layoutPreferenceDataStore.setHomeCatalogOrderKeys(validCatalogOrder)
-        layoutPreferenceDataStore.setDisabledHomeCatalogKeys(validDisabledCatalogs)
+        // The page lists no Discover, media server, Apps or Continue Watching rows: they stay as they are,
+        // or a row turned off here would come back.
+        val notOnPage = { key: String -> isLocalOnlyHomeKey(key) && !isLiveHomeRowKey(key) && key !in allValidOrderKeys }
+        layoutPreferenceDataStore.setHomeCatalogOrderKeys(validCatalogOrder.withLocalServerKeys(homeCatalogOrderKeys, notOnPage))
+        layoutPreferenceDataStore.setDisabledHomeCatalogKeys(validDisabledCatalogs + disabledHomeCatalogKeys.filter(notOnPage))
         homeCatalogSettingsSyncService.triggerPush()
     }
 
@@ -1088,7 +1097,7 @@ class AddonManagerViewModel @Inject constructor(
             }
             addonRepository.getInstalledAddons()
                 .catch { error ->
-                    _uiState.update { it.copy(isLoading = false, error = error.message) }
+                    _uiState.update { it.copy(isLoading = false, error = plainMessage(context, error.message)) }
                 }
                 .collect { addons ->
                     val draftAddonUrls = addonDraftOrder?.filterNot { it == BUILT_IN_USENET_KEY }

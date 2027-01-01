@@ -16,6 +16,7 @@ import com.nuvio.tv.data.trakt.TraktStatsService
 import com.nuvio.tv.data.trakt.toStats
 import com.nuvio.tv.data.trakt.TraktSyncRepository
 import com.nuvio.tv.data.repository.TraktTokenPollResult
+import com.nuvio.tv.livetv.ui.plainError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -160,8 +161,9 @@ class TraktViewModel @Inject constructor(
                     } else {
                         state.copy(
                             isLoading = false,
-                            errorMessage = result.exceptionOrNull()?.message
-                                ?: context.getString(R.string.trakt_error_failed_start)
+                            errorMessage = plainError(
+                                context, result.exceptionOrNull(), context.getString(R.string.trakt_error_failed_start)
+                            )
                         )
                     }
                 }
@@ -478,6 +480,7 @@ class TraktViewModel @Inject constructor(
                 val delaySeconds = (_uiState.value.pollIntervalSeconds).coerceAtLeast(1)
                 delay(delaySeconds * 1000L)
             }
+            com.nuvio.tv.mobile.SignInPage.comeBack(context)
         }
     }
 }

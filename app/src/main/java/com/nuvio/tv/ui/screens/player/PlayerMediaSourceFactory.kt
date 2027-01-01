@@ -30,12 +30,12 @@ import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
 import com.nuvio.tv.NuvioApplication
 import com.nuvio.tv.R
+import com.nuvio.tv.core.player.PgsPassthroughSubtitleParserFactory
 import com.nuvio.tv.core.util.findCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -57,6 +57,7 @@ import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import java.util.Base64
 import java.util.Locale
+import com.nuvio.tv.youtube.NuTubeSabr
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -114,6 +115,11 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     }
     private val parallelStartupPrefetchUnlocked = AtomicBoolean(true)
 
+    /** The current stream's parallel connections; null when it uses only one. */
+    @Volatile
+    var connectionMeter: ParallelConnectionMeter? = null
+        private set
+
     fun unlockStartupPrefetch() {
         parallelStartupPrefetchUnlocked.set(true)
     }
@@ -140,11 +146,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     // OkHttp client used only by the opt-in parallel-connections path.
     // Many piece sockets at once: each keeps the kernel's own window, so they cannot pile up big receive buffers.
     private val playbackHttpClient by lazy {
-        PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
+        val http1Client = PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
             .socketFactory(NoDelaySocketFactory)
             .cookieJar(NuvioApplication.extensionCookieJar)
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()
+        PlayerPlaybackNetworking.withHttp2On426Fallback(http1Client)
     }
 
     private fun computePrefetchDepthChunks(
@@ -236,7 +243,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                     useLongReadTimeout = isLoopbackUrl(url),
                 ),
             )
-            if (isHls) HlsParameterSetInitDataSource.Factory(adaptiveFactory) else adaptiveFactory
+            // Fork: the playlists and first pieces read already (EarlyVideo.kt).
+            if (isHls) HlsParameterSetInitDataSource.Factory(com.nuvio.tv.core.player.EarlyVideo.inFrontOf(adaptiveFactory, url, sanitizedHeaders)) else adaptiveFactory
         } else {
             PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders)
         }
@@ -277,9 +285,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         )
         val useChunkSessionSource = stalkerMediaPolicy == null && !nativeUsenet && useParallelConnections && !isHls && !isDash
         parallelStartupPrefetchUnlocked.set(!useChunkSessionSource)
+        val meter = if (useChunkSessionSource) ParallelConnectionMeter(parallelConnectionCount) else null
+        connectionMeter = meter
         val networkProgressiveFactory: DataSource.Factory = if (useChunkSessionSource) {
             val sessionConnections = parallelConnectionCount
             val okHttpFactory = OkHttpDataSource.Factory(com.nuvio.vpn.android.VpnHttpClient.wrap(playbackHttpClient)).apply {
+                setTransferListener(meter)
                 setDefaultRequestProperties(sanitizedHeaders)
                 if (sanitizedHeaders.none { it.key.equals("User-Agent", ignoreCase = true) }) {
                     setUserAgent(DEFAULT_USER_AGENT)
@@ -304,12 +315,20 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             )
         } else if (stalkerMediaPolicy == null && directLoopback) {
             PlayerPlaybackNetworking.createHttpDataSourceFactory(sanitizedHeaders, useLongReadTimeout = true)
+        } else if (!isHls && !isDash && RedirectPinningDataSource.isHttpUrl(url)) {
+            com.nuvio.tv.core.player.EarlyVideo.networkFor(url, sanitizedHeaders) ?: RedirectPinningDataSource.Factory(
+                upstream = httpDataSourceFactory,
+                requestedUrl = url,
+                requestHeaders = sanitizedHeaders
+            )
         } else {
             httpDataSourceFactory
         }
         val progressiveUpstreamFactory: DataSource.Factory =
             RedirectReportingDataSource.Factory(
-                networkProgressiveFactory, url,
+                // Fork: the first seconds the title page read already (EarlyVideo.kt).
+                if (isHls || isDash || stalkerMediaPolicy != null) networkProgressiveFactory
+                else com.nuvio.tv.core.player.EarlyVideo.inFrontOf(networkProgressiveFactory, url, sanitizedHeaders), url,
                 startupTrace = if (isHls || isDash) null else startupTrace
             ) { resolvedUrl ->
                 onStreamRedirected?.invoke(url, resolvedUrl)
@@ -381,10 +400,16 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         }
         val forceDefaultFactory = customExtractorsFactory != null || customSubtitleParserFactory != null
 
+        // A nuTube video that streams by SABR has only its captions at its address.
+        fun withSabr(source: () -> MediaSource) = NuTubeSabr.source(
+            url, mediaItem, PlayerPlaybackNetworking.createHttpDataSourceFactory(sanitizedHeaders, readTimeoutMs = NuTubeSabr.READ_TIMEOUT_MS),
+            addedSubtitles = subtitleConfigurations.isNotEmpty(), others = { com.nuvio.tv.youtube.NuTubeStartSource.of(url, source()) }
+        )
+
         // Sidecar subtitles are more reliable through DefaultMediaSourceFactory.
         if (subtitleConfigurations.isNotEmpty()) {
             return wrapAudioDelay(
-                mediaSource = defaultFactory.createMediaSource(mediaItem),
+                mediaSource = withSabr { defaultFactory.createMediaSource(mediaItem) },
                 audioDelayUsProvider = audioDelayUsProvider
             )
         }
@@ -395,11 +420,11 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
                 .apply { drmSessionManager?.let { manager -> setDrmSessionManagerProvider { manager } } }
                 .createMediaSource(mediaItem)
-            isDash && !forceDefaultFactory -> DashMediaSource.Factory(httpDataSourceFactory)
+            isDash && !forceDefaultFactory -> withSabr { DashMediaSource.Factory(httpDataSourceFactory)
                 .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
                 .apply { drmSessionManager?.let { manager -> setDrmSessionManagerProvider { manager } } }
-                .createMediaSource(mediaItem)
-            else -> defaultFactory.createMediaSource(mediaItem)
+                .createMediaSource(mediaItem) }
+            else -> withSabr { defaultFactory.createMediaSource(mediaItem) }
         }
         return wrapAudioDelay(mediaSource = mediaSource, audioDelayUsProvider = audioDelayUsProvider)
     }
@@ -421,11 +446,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // after frame 0; without FLAG_ALLOW_NON_IDR_KEYFRAMES, H264Reader emits no keyframes after t=0,
         // breaking in-buffer seeks, audio track switches, and post-seek video recovery.
         val payloadReaders = BdavTsPayloadReaderFactory.withDefaults(BDAV_TS_PAYLOAD_READER_FLAGS)
-        // Subtitle samples, the disc's PGS among them, are parsed into cues here, as the text renderer expects.
+        // Subtitle samples are parsed into cues here, except the disc's PGS: it reaches the text
+        // renderer raw, so only the selected track is decoded.
         return TsExtractor(
             TsExtractor.MODE_SINGLE_PMT,
             /* extractorFlags= */ 0,
-            DefaultSubtitleParserFactory(),
+            PgsPassthroughSubtitleParserFactory(),
             TimestampAdjuster(0),
             payloadReaders,
             BDAV_TIMESTAMP_SEARCH_BYTES
@@ -601,14 +627,6 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val cacheKey = buildMimeProbeCacheKey(url, sanitizedHeaders)
             return synchronized(probeInfoCache) {
                 probeInfoCache[cacheKey]
-            }
-        }
-
-        private fun cacheProbeInfo(url: String, headers: Map<String, String>, contentLength: Long, acceptsRanges: Boolean) {
-            val sanitizedHeaders = sanitizeHeaders(headers)
-            val cacheKey = buildMimeProbeCacheKey(url, sanitizedHeaders)
-            synchronized(probeInfoCache) {
-                probeInfoCache[cacheKey] = StreamProbeInfo(contentLength, acceptsRanges)
             }
         }
 
@@ -1121,6 +1139,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
                 return@withContext null
             }
+            HlsParameterSetInitDataSource.videoFiles[url]?.let { return@withContext it }
             val sanitizedHeaders = sanitizeHeaders(headers)
             val probeClient = PlayerPlaybackNetworking.createHttpClient(defaultHeaders = sanitizedHeaders)
             val methods = listOf("HEAD", "GET")
@@ -1401,7 +1420,7 @@ private class PlayerLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6) 
         val httpException = loadErrorInfo.exception.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
         if (httpException != null) {
             val code = httpException.responseCode
-            if (code == 400 || code == 401 || code == 403 || code == 404 || code == 410) {
+            if (isPermanentHttpStatus(code)) {
                 return androidx.media3.common.C.TIME_UNSET
             }
         }

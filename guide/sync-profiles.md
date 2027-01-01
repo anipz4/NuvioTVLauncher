@@ -4,11 +4,12 @@
 
 ## Your setup, everywhere
 
-- **Setup Sync (Nuvio Account Sync):** sign in to Nuvio and your Live TV setup (playlists, guides, favorites, hidden and renamed channels, reminders, Sports and Calendar follows and settings) is restored and kept in sync on every TV and phone with that account. You can **choose what to sync**.
-- **A new TV in minutes:** sign in with the QR code and everything comes back by itself.
-- **Encrypted:** your saved setup, including your IPTV logins, is encrypted before it's stored. Nothing is written to Nuvio's own servers.
-- **In your control:** **Settings → Live TV → Setup Sync** has Sync Now, Restore Earlier Copy, Turn Off and Delete Saved Setup.
-- **Coming from Google Drive sync?** **Import from Google Drive** moves your Drive backup over in one step. Drive sync keeps working too.
+- **Setup Sync:** turn it on and your setup (playlists, guides, favorites, hidden and renamed channels, reminders, Sports and Calendar follows, liked songs and playlists in Music, your Spotify, Jellyfin, Emby and Plex sign-ins and settings) is kept in sync on every TV and phone signed in to the same Nuvio account. You can **choose what to sync**.
+- **A new TV in minutes:** sign in to Nuvio there, choose to use your saved setup, and everything comes back by itself.
+- **Encrypted:** the saved setup, including your IPTV logins, is encrypted on your device before it is sent. Only your Nuvio account can open it: the key is kept there and on your own devices, never on our server.
+- **First device out of reach?** A new device that can't open your saved setup yet can start from your Google Drive backup. It joins by itself later and asks which setup to keep.
+- **Lost a device?** Remove it under **Your Devices**. It can no longer open your saved setup, but it keeps what is already on it, so change any logins you worry about.
+- **In your control:** **Launcher settings → Account & Profiles → Sync to your other devices** has Sync Now, Restore Earlier Copy, Disconnect and Delete Saved Setup.
 
 ---
 
@@ -21,7 +22,7 @@ The launcher follows Nuvio + IPTV here, so profiles work the same way as in Nuvi
 - Watch history, Continue Watching, library and reminders
 - Nuvio's own settings: theme, layout, player and the Apps row
 - Live TV favorites, recent channels, hidden channels and groups, and group order
-- OneTube and Music use the settings and sign-ins of the whole app
+- nuTube and Music use the settings and sign-ins of the whole app
 
 **Shared by every profile:**
 - Live TV playlists, guides, Live TV settings, channel renames and numbers, guide (EPG) choices and parental locks

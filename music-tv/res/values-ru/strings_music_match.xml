@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Исправить песню</string>
+    <string name="music_fix_match_pick">Выберите нужную песню</string>
+    <string name="music_fix_match_search">Найти другую</string>
+    <string name="music_fix_match_used">Сейчас</string>
+    <string name="music_fix_match_note">Ваш выбор действует везде, где есть эта песня, и на других ваших устройствах.</string>
+</resources>

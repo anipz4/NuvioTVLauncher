@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">समय सीमाएँ</string>
+    <string name="time_limits_description">दैनिक सीमा और लॉक के घंटे, %1$s के PIN से खुलते हैं</string>
+    <string name="time_limits_off">ऑफ</string>
+    <string name="time_limits_on">चालू</string>
+    <string name="time_limits_pin_support">इस प्रोफ़ाइल की समय सीमाएँ बदलने के लिए मुख्य प्रोफ़ाइल का PIN डालें।</string>
+    <string name="time_limits_watched">आज देखा गया: %1$s</string>
+    <string name="time_limits_watched_left">आज देखा गया: %1$s · बाकी: %2$s</string>
+    <string name="time_limits_nothing">अभी कुछ नहीं</string>
+    <string name="time_limits_none_left">कुछ नहीं</string>
+    <string name="time_limits_locked_now">%1$s तक लॉक</string>
+    <string name="time_limits_daily">दैनिक सीमा</string>
+    <string name="time_limits_daily_subtitle">आपके सभी डिवाइस पर मिलाकर फ़िल्में, शो, Live TV और nuTube गिने जाते हैं। संगीत नहीं गिना जाता।</string>
+    <string name="time_limits_locked_hours">लॉक के घंटे</string>
+    <string name="time_limits_locked_hours_subtitle">इन घंटों में प्रोफ़ाइल सिर्फ़ %1$s के PIN से खुलती है।</string>
+    <string name="time_limits_starts">शुरू</string>
+    <string name="time_limits_ends">समाप्त</string>
+    <string name="time_limits_next_day">अगले दिन %1$s</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">ये घंटे इनके लिए इस्तेमाल करें</string>
+    <string name="time_limits_every_day">हर दिन</string>
+    <string name="time_limits_weekdays">सोमवार से शुक्रवार</string>
+    <string name="time_limits_weekend">शनिवार और रविवार</string>
+    <string name="time_limits_add">समय जोड़ें</string>
+    <string name="time_limits_add_subtitle">%1$s के लिए और कितना समय?</string>
+    <string name="time_limits_rest_of_day">आज का बाकी समय</string>
+    <string name="time_limits_added">%1$s को और समय मिल गया।</string>
+    <string name="time_limits_up_title">आज के लिए बस इतना ही</string>
+    <string name="time_limits_up_text">%1$s का आज का %2$s का समय पूरा हो गया। कल और समय मिलेगा।</string>
+    <string name="time_limits_locked_title">%1$s तक लॉक</string>
+    <string name="time_limits_locked_text">%1$s की प्रोफ़ाइल अभी बंद है।</string>
+    <string name="time_limits_up_hint">%1$s के PIN से यहाँ या किसी दूसरे डिवाइस से समय जोड़ा जा सकता है।</string>
+    <string name="time_limits_up_pin_support">समय जोड़ने के लिए मुख्य प्रोफ़ाइल का PIN डालें।</string>
+    <string name="time_limits_switch">प्रोफ़ाइल बदलें</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">%1$d मिनट बाकी</item>
+        <item quantity="other">%1$d मिनट बाकी</item>
+    </plurals>
+</resources>

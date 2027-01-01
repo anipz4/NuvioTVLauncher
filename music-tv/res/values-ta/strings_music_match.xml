@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">பாடல் பொருத்தத்தைச் சரிசெய்</string>
+    <string name="music_fix_match_pick">சரியான பாடலைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="music_fix_match_search">வேறு பாடலைத் தேடு</string>
+    <string name="music_fix_match_used">பயன்பாட்டில்</string>
+    <string name="music_fix_match_note">இந்தப் பாடல் உள்ள எல்லா இடங்களிலும், உங்கள் பிற சாதனங்களிலும் உங்கள் தேர்வு பயன்படுத்தப்படும்.</string>
+</resources>

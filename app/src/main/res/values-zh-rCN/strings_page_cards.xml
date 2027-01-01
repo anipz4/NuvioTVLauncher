@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"其他页面的卡片"</string>
+    <string name="page_cards_page">"页面"</string>
+    <string name="page_cards_same">"与首页相同"</string>
+</resources>

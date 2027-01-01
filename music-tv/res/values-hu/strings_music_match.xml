@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Dal javítása</string>
+    <string name="music_fix_match_pick">Válaszd ki a megfelelő dalt</string>
+    <string name="music_fix_match_search">Másik keresése</string>
+    <string name="music_fix_match_used">Használatban</string>
+    <string name="music_fix_match_note">A választásod mindenhol érvényes, ahol ez a dal szerepel, a többi eszközödön is.</string>
+</resources>

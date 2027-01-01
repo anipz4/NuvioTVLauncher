@@ -24,7 +24,8 @@ class SettingsStructureTest {
                 PlaybackSection.SUBTITLES,
                 PlaybackSection.VIDEO,
                 PlaybackSection.BUFFER_NETWORK,
-                PlaybackSection.P2P
+                PlaybackSection.P2P,
+                PlaybackSection.DOWNLOADS
             ),
             visiblePlaybackSections(PlayerSettings(internalPlayerEngine = InternalPlayerEngine.EXOPLAYER))
         )
@@ -48,33 +49,27 @@ class SettingsStructureTest {
     fun `layout sections follow the documented order`() {
         assertEquals(
             listOf(
-                LayoutSection.HOME_LAYOUT,
                 LayoutSection.HOME_CONTENT,
-                LayoutSection.SIDEBAR,
                 LayoutSection.CONTINUE_WATCHING,
                 LayoutSection.FOCUSED_POSTER,
-                LayoutSection.POSTER_CARD,
-                LayoutSection.CARD_DEPTH,
-                LayoutSection.CUSTOM_POSTERS,
-                LayoutSection.DETAIL_PAGE,
-                LayoutSection.STREAMS
+                LayoutSection.DETAIL_PAGE
             ),
-            visibleLayoutSections(essentialMode = false, focusedPosterHasOptions = true)
+            visibleLayoutSections(focusedPosterHasOptions = true)
         )
     }
 
     @Test
-    fun `essential layout only offers the home layout`() {
-        assertEquals(
-            listOf(LayoutSection.HOME_LAYOUT),
-            visibleLayoutSections(essentialMode = true, focusedPosterHasOptions = true)
-        )
+    fun `an upright phone has the menu bar piece, and neither the sidebar, Quick Settings nor Apps`() {
+        val tv = LookPiece.shown(upright = false, essential = false)
+        val phone = LookPiece.shown(upright = true, essential = false)
+        assertEquals(LookPiece.entries - setOf(LookPiece.PHONE, LookPiece.MENU_BAR), tv)
+        assertEquals(LookPiece.entries - setOf(LookPiece.PHONE, LookPiece.SIDEBAR, LookPiece.QUICK_SETTINGS, LookPiece.APPS), phone)
     }
 
     @Test
     fun `focused poster section is hidden when it has nothing to show`() {
         assertFalse(
-            LayoutSection.FOCUSED_POSTER in visibleLayoutSections(essentialMode = false, focusedPosterHasOptions = false)
+            LayoutSection.FOCUSED_POSTER in visibleLayoutSections(focusedPosterHasOptions = false)
         )
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"Schede nelle altre pagine"</string>
+    <string name="page_cards_page">"Pagina"</string>
+    <string name="page_cards_same">"Come la Home"</string>
+</resources>

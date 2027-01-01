@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Jelentkezz be a Nuvióba a telefonodon. A többit közben a tévéd elintézi.</string>
+    <string name="setup_check_phone">Nézd meg a telefonodat</string>
+    <string name="setup_waiting_login">Várakozás a Nuvio-bejelentkezésre</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Streamingappar på källsidor</string>
+    <string name="app_sources_sub">Visar streamingapparna på den här enheten som har filmen eller avsnittet, till exempel Netflix eller Prime Video, efter dina andra källor och öppnar det där. JustWatch får titelns namn och ditt land.</string>
+    <string name="app_sources_group">Streamingappar</string>
+    <string name="app_sources_watch_on">Titta på %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Kontrollera avsnittet i appen</string>
+    <string name="app_sources_subscription">Abonnemang</string>
+    <string name="app_sources_free">Gratis</string>
+    <string name="app_sources_free_with_ads">Gratis med reklam</string>
+    <string name="app_sources_rent">Hyra</string>
+    <string name="app_sources_buy">Köp</string>
+</resources>

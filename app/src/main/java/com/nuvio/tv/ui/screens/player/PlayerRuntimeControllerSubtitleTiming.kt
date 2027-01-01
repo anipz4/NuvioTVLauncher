@@ -2,14 +2,13 @@ package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Subtitle
+import com.nuvio.tv.livetv.ui.plainError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.nuvio.tv.core.player.SubtitleCharsetDetector
-import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.player.SubtitleArchiveException
 import com.nuvio.tv.core.player.SubtitleDownloadBody
 import com.nuvio.tv.core.player.SubtitleEpisode
@@ -215,7 +214,7 @@ private fun PlayerRuntimeController.maybeLoadSubtitleAutoSyncCues(force: Boolean
                 it.copy(
                     subtitleAutoSyncLoading = false,
                     subtitleAutoSyncCues = emptyList(),
-                    subtitleAutoSyncError = e.message ?: context.getString(com.nuvio.tv.R.string.subtitle_timing_load_lines_failed),
+                    subtitleAutoSyncError = plainError(context, e, context.getString(com.nuvio.tv.R.string.subtitle_timing_load_lines_failed)),
                     subtitleAutoSyncLoadedTrackKey = selectedTrackKey
                 )
             }

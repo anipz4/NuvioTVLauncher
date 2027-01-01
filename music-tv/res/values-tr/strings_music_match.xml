@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Şarkı Eşleşmesini Düzelt</string>
+    <string name="music_fix_match_pick">Doğru Şarkıyı Seç</string>
+    <string name="music_fix_match_search">Başka Şarkı Ara</string>
+    <string name="music_fix_match_used">Kullanımda</string>
+    <string name="music_fix_match_note">Seçimin, bu şarkının bulunduğu her yerde ve diğer cihazlarında kullanılır.</string>
+</resources>

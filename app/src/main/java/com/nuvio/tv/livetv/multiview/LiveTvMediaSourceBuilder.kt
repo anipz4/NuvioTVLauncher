@@ -73,6 +73,8 @@ internal class LiveTvMediaSourceBuilder(
     private val trackProgressiveHttp: ((HttpDataSource.Factory) -> HttpDataSource.Factory)? = null,
     /** "Now playing" (channel name, logo) for the player's MediaSession: Android's media controls, Google Home. */
     private val mediaMetadata: androidx.media3.common.MediaMetadata? = null,
+    /** Stop a progressive load whose answer is a playlist (see PlaylistAnswerDataSourceFactory). */
+    private val detectPlaylistAnswer: Boolean = false,
 ) {
     private fun captionExtractor(factory: DefaultHlsExtractorFactory): HlsExtractorFactory =
         if (observeCaptions) LiveCaptions.Hls(factory) else factory
@@ -104,7 +106,8 @@ internal class LiveTvMediaSourceBuilder(
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000), headers, headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA),
             headers, headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA)
-        val http = httpDecorator?.invoke(baseHttp) ?: baseHttp
+        val routed = if (stalkerPolicy == null) com.nuvio.tv.livetv.player.XtreamMediaDataSourceFactory(baseHttp) else baseHttp
+        val http = httpDecorator?.invoke(routed) ?: routed
         val configuration = checkNotNull(item.localConfiguration)
         // Closed captions: TV channels usually carry them inside the video (CEA-608/708) without
         // announcing them, so the player never offered them and Subtitles only showed "Off".
@@ -137,7 +140,9 @@ internal class LiveTvMediaSourceBuilder(
                 (requireMediaPreparation && configuration.mimeType == null)) &&
             configuration.uri.scheme?.lowercase() in setOf("http", "https")
         val progressiveHttp = if (continuousTransport) ContinuousTsDataSourceFactory(http) else http
-        val transport = trackProgressiveHttp?.invoke(progressiveHttp) ?: progressiveHttp
+        val checkedHttp = if (detectPlaylistAnswer)
+            com.nuvio.tv.livetv.player.PlaylistAnswerDataSourceFactory(progressiveHttp) else progressiveHttp
+        val transport = trackProgressiveHttp?.invoke(checkedHttp) ?: checkedHttp
         val extractors = liveTsExtractors(observeCaptions)
         if (requireMediaPreparation &&
             Util.inferContentTypeForUriAndMimeType(configuration.uri, configuration.mimeType) == C.CONTENT_TYPE_OTHER
@@ -270,8 +275,7 @@ internal class LiveTvMediaSourceBuilder(
         val lower = url.lowercase().substringBefore('?')
         when {
             forcedMime != null -> builder.setMimeType(forcedMime)
-            lower.endsWith(".m3u8") || lower.contains("/hls/") || lower.contains("m3u8") ||
-                com.nuvio.tv.livetv.model.PlaylistSource.asksForHls(url) -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            com.nuvio.tv.livetv.player.LiveStreamFormats.isHls(url) -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
             lower.endsWith(".mpd") -> builder.setMimeType(MimeTypes.APPLICATION_MPD)
             lower.endsWith(".ts") -> builder.setMimeType(MimeTypes.VIDEO_MP2T)
         }

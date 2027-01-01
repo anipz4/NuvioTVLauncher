@@ -2,6 +2,7 @@ package com.nuvio.tv.livetv.model
 
 import com.nuvio.stalker.StalkerConfig
 import com.nuvio.stalker.StalkerStreamRef
+import com.nuvio.tv.ui.util.datePattern
 import kotlinx.coroutines.flow.update
 
 /**
@@ -106,6 +107,8 @@ data class PlaylistSource(
      * in its settings), so finding them in the playlist later doesn't switch them back on.
      */
     val vodSwitchSet: Boolean = false,
+    /** Optional curated live lineup. Null comes from older setups, while "" explicitly clears it. */
+    val lineupM3uUrl: String? = null,
     /**
      * Add-on channel lists ([sourceType] "addon"): the list's type and id in the add-on (whose
      * address is [url]). The channels' links are asked from the add-on when one is tuned.
@@ -116,7 +119,16 @@ data class PlaylistSource(
      * Add-on channel lists: their channels get listings from your guides by channel name (they
      * have no guide ids of their own). Switched off when the matches are wrong.
      */
-    val guideNameMatch: Boolean = true
+    val guideNameMatch: Boolean = true,
+    /**
+     * The profile this belongs to when that profile keeps its own playlists (Settings → Live TV →
+     * Playlists on This Profile); 0 = shared by the profiles that share playlists. Others don't see it.
+     */
+    val ownerProfileId: Int = 0,
+    /** Ordered alternate addresses for this same Xtream login. */
+    val xtreamBackupHosts: List<String> = emptyList(),
+    /** Import live channels and listings for Sports Hub, but omit them from normal Live TV. */
+    val sportsOnly: Boolean = false
 ) {
     /** The user agent requests for this playlist go out with ("" = the app default). */
     val effectiveUserAgent: String get() = userAgent.ifBlank { fallbackUserAgent }
@@ -328,7 +340,12 @@ data class EpgSource(
     val userAgent: String = "",
     /** With none typed in: the one that worked when the app's default was turned away (a media
      *  player's), remembered on this TV. Blank: the app's default. */
-    val fallbackUserAgent: String = ""
+    val fallbackUserAgent: String = "",
+    /**
+     * The profile this belongs to when that profile keeps its own playlists (Settings → Live TV →
+     * Playlists on This Profile); 0 = shared by the profiles that share playlists. Others don't see it.
+     */
+    val ownerProfileId: Int = 0
 )
 
 data class CatchupInfo(
@@ -484,7 +501,7 @@ data class PlaylistAccount(
         }
     ): String? {
         val days = daysLeft(now) ?: return null
-        val date = java.text.SimpleDateFormat("d MMM yyyy", locale).format(java.util.Date(expiresAtMs))
+        val date = java.text.SimpleDateFormat(datePattern("dMMMy", locale), locale).format(java.util.Date(expiresAtMs))
         return "$date (${remainingLabel(days, expiresAtMs <= now)})"
     }
 }
@@ -513,11 +530,16 @@ data class LiveTvSettings(
     val showChannelNames: Boolean = true,
     /** Long channel names wrap onto a second line in the guide instead of being cut off. */
     val twoLineChannelNames: Boolean = false,
+    val detailedGuideRows: Boolean = false,
     val showChannelNumbers: Boolean = true,
     /** A red outline around the channel you're watching, in the guide's channel list. */
     val markPlayingChannel: Boolean = true,
     val showChannelLogos: Boolean = true,
     val showPreview: Boolean = true,
+    val keepLiveOnHome: Boolean = false,
+    val previewHomeChannels: Boolean = false,
+    val muteHomePreview: Boolean = false,
+    val homePreviewMinutes: Int = 0,
     val showProgramDetails: Boolean = true,
     val showFavoritesGroup: Boolean = true,
     val showRecentGroup: Boolean = true,
@@ -581,6 +603,10 @@ data class LiveTvSettings(
     val showGroupCounts: Boolean = true,
     /** Left from the guide goes straight to Nuvio's menu; holding Left opens the group list. */
     val groupsOnHoldLeft: Boolean = false,
+    /** Modern Interface: the flag or icon in front of each group in the group list. */
+    val groupIcons: Boolean = true,
+    /** Modern Interface: the tab Live TV opens on: "guide", "channels" or "last" (the one used last on this TV). */
+    val openLiveTvTab: String = "guide",
     /** Smaller info panel and preview at the top of the guide, so more channels fit. */
     val smallHeader: Boolean = false,
     /** Full-screen picture size, using Nuvio's own modes (Fit, Crop, Stretch, Cinema Zoom, …). */
@@ -650,7 +676,7 @@ data class LiveTvSettings(
     /** Recordings in the side menu (once anything is recorded or set to record). */
     val recordingsInSidebar: Boolean = true,
     /**
-     * The side menu's order (Settings → Menu & Features): page ids, comma separated ("search,library,
+     * The side menu's order (Settings → Sidebar): page ids, comma separated ("search,library,
      * calendar,livetv,sports,ondemand,discover"). Home stays first and Settings last. Empty = the usual order.
      */
     val sideMenuOrder: String = "",
@@ -658,10 +684,8 @@ data class LiveTvSettings(
     val sideMenuHidden: String = "",
     /** Calendar in the side menu even before any show's bell is rung. */
     val calendarInMenu: Boolean = false,
-    /** Side menu: the thin line above the first Live TV page. */
+    /** Side menu: the thin lines above the first Live TV page and above nuTube. */
     val sideMenuLine: Boolean = true,
-    /** Side menu: draw everything a little smaller when the pages don't fit, instead of scrolling. */
-    val sideMenuFit: Boolean = true,
     /** Calendar: your shows' next episodes in Home's Upcoming row. */
     val calendarUpcomingRow: Boolean = true,
     /** Calendar: a "new episode" card in Continue Watching for shows you rang the bell on. */
@@ -686,6 +710,8 @@ data class LiveTvSettings(
     val onDemandStreamsPosition: String = "LAST",
     /** Auto-play may pick your provider's copy (only when its tab is first). */
     val onDemandAutoPlay: Boolean = false,
+    /** Play starts your provider's copy when it has the title; the other sources are the backup (OnDemandFirst). */
+    val onDemandFirst: Boolean = false,
     /** Play on a title opened from On Demand goes straight to your provider's copy (no source list). */
     val onDemandPlayDirect: Boolean = false,
     /** The order of Nuvio's search results: "live", "ondemand" and "catalog", comma separated. */
@@ -694,6 +720,14 @@ data class LiveTvSettings(
     val searchPreview: Boolean = true,
     /** How Live TV results look in search: "posters" (the original row), "cards" (wide cards in a grid) or "list". */
     val searchResultsView: String = "cards",
+    /**
+     * Modern Interface search: the tab it opens on when started from the guide / from On Demand:
+     * "everything", "live", "ondemand" or "catalog". Empty = follow the old per-place switches above.
+     */
+    val searchStartGuide: String = "",
+    val searchStartOnDemand: String = "",
+    /** Modern Interface search: whether "Everything" also includes Nuvio's movies and shows ("on", "off", or "auto" = follow the old switch). */
+    val searchEverythingCatalog: String = "auto",
     /** On Demand posters from your own addons (off = the provider's images only). */
     val onDemandAddonPosters: Boolean = true,
     /** Several playlists: list each playlist's groups under a foldable heading. */
@@ -702,6 +736,8 @@ data class LiveTvSettings(
     val nameRemovals: String = "",
     /** Also take those prefixes/suffixes off group names (off by default). */
     val cleanGroupNames: Boolean = false,
+    /** Take the country identifier ("NL", "US", "UK") off individual channel names automatically. */
+    val cleanChannelNames: Boolean = false,
     /** Apply the same cleanup words to provider movie and series group labels. */
     val cleanVodGroupNames: Boolean = false,
     /** Hidden developer tools (Test poster lookup). Turned on with a secret word. */
@@ -712,6 +748,18 @@ data class LiveTvSettings(
     val showPlaylistInInfo: Boolean = true,
     /** The vertical line marking the current time in the guide. */
     val showNowLine: Boolean = true,
+    /** Modern Interface: the flat charcoal look (neutral grays, rounder cards) in the guide and the Sports hub. */
+    val modernInterface: Boolean = false,
+    /** Modern Interface motion: "smooth" (focus scale and fades), "light" (fades only) or "off". */
+    val modernMotion: String = "smooth",
+    /** Modern Interface: the glow from each team's colour on the match cards. */
+    val modernCardGradient: Boolean = true,
+    /** Modern Interface full screen info bar: "fade", "panel" or "full". */
+    val modernFullBar: String = "fade",
+    /** Modern Interface: a country flag before each channel category that names a country. */
+    val modernFlags: Boolean = true,
+    /** Modern Interface size for Live TV and Sports: "compact", "default", "large" or "xlarge". */
+    val modernSize: String = "default",
     /** Send Dolby / DTS audio untouched to the TV or speaker (off: the app decodes it). */
     val audioPassthrough: Boolean = true,
     /** Show posters for what's on; off: just the channel logo (no poster lookups at all). */
@@ -773,8 +821,12 @@ data class LiveTvSettings(
     val timeshiftMinutes: Int = 10,
     /** Rewind anytime: a rolling buffer of the channel you watch full screen (not only after pausing). */
     val rewindAlways: Boolean = false,
+    /** Fast channel changes: how many channels are kept ready while flipping through them (0 is off). */
+    val channelsAhead: Int = 0,
     /** Turn closed captions on automatically when a channel has them. */
     val captionsByDefault: Boolean = false,
+    /** The speed last picked for catch-up and recordings, in percent. A live channel is always at 100. */
+    val replaySpeedPercent: Int = 100,
     val subtitleAppearance: LiveSubtitleAppearance = LiveSubtitleAppearance(),
     /** On-screen clock while watching: "always", "panel" (only with the info panel) or "never". */
     val clockMode: String = "panel",
@@ -786,9 +838,7 @@ data class LiveTvSettings(
     val clockOpacity: Int = 70,
     /** A soft dark pill behind the always-on clock. */
     val clockBackground: Boolean = true,
-    /** How dark the info panel's background is: "standard", "darker" or "solid". */
-    val panelBackground: String = "darker",
-    /** How dark the info panel above the guide and the guide's bars are (the play bar has its own, [panelBackground]). */
+    /** How dark the guide's info panel and bars, and the play bar, are: "standard", "darker" or "solid". */
     val guideInfoBackground: String = "darker",
     /** The backdrop behind the guide, Sports hub and On Demand: "auto" (match the theme, the default), "onyx", or an app icon color: "original", "arctic", "emerald", "rose", "copper", "graphite". */
     val guideBackdrop: String = "auto",
@@ -844,6 +894,8 @@ data class LiveUserState(
     val groupNames: Map<String, String> = emptyMap(),
     val groupOrder: List<String> = emptyList(),
     val customGroups: List<CustomGroup> = emptyList(),
+    /** Backup channels you added, and matches you said are wrong. */
+    val ownBackups: OwnBackups = OwnBackups(),
     /** Channel key -> EPG assigned by hand from the long-press menu. */
     val epgOverrides: Map<String, EpgAssignment> = emptyMap(),
     /** Group id -> channel keys in the order you set with "Reorder channels". */
@@ -904,9 +956,28 @@ data class EpgAssignment(val sourceId: String, val xmltvId: String) {
     /** "Unassign" in Assign EPG: the channel gets no guide at all (not even an automatic match). */
     val isNone: Boolean get() = sourceId == NONE
 
+    /**
+     * "Automatic" on a copied channel whose original is unassigned: matched automatically, instead of following the
+     * original. No guide has this id, so where it isn't known it counts as a pick from a guide that is gone, which is
+     * matched automatically too.
+     */
+    val isAutomatic: Boolean get() = sourceId == AUTOMATIC
+
     companion object {
         const val NONE = "__none__"
+        const val AUTOMATIC = "__auto__"
         val None = EpgAssignment(NONE, "none")
+        val Automatic = EpgAssignment(AUTOMATIC, "auto")
+
+        /** What to save for [key] so that it is matched automatically (null: nothing saved for it). */
+        fun automaticFor(key: String, picks: Map<String, EpgAssignment>): EpgAssignment? =
+            Automatic.takeIf { ChannelPlacement.isPlacement(key) && picks[ChannelPlacement.baseKeyOf(key)]?.isNone == true }
+
+        /** The Unassign / Automatic button in Assign EPG: what to save for [key], which follows its original until it has a pick of its own. */
+        fun toggleUnassigned(key: String, picks: Map<String, EpgAssignment>): EpgAssignment? {
+            val shown = picks[key] ?: picks[ChannelPlacement.baseKeyOf(key)]
+            return if (shown?.isNone == true) automaticFor(key, picks) else None
+        }
     }
 }
 
@@ -937,7 +1008,11 @@ data class EpgChannelEntry(
  * set). Group id -> place; groups it doesn't name keep the order their channels come in.
  */
 object PlaylistGroupOrder {
-    @Volatile var ranks: Map<String, Int> = emptyMap()
+    private val state = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
+    val changes: kotlinx.coroutines.flow.StateFlow<Map<String, Int>> = state
+    var ranks: Map<String, Int>
+        get() = state.value
+        set(value) { state.value = value }
 }
 
 data class ChannelGroup(
@@ -1096,7 +1171,11 @@ object ChannelNameEditor {
         val counts = HashMap<String, Int>()
         for (n in names) {
             val l = n.trimStart { !it.isLetterOrDigit() }.lowercase()
-            for (w in words) if (l.startsWith("$w ") && l.length > w.length + 1) counts[w] = (counts[w] ?: 0) + 1
+            for (w in words) {
+                if (l.length > w.length + 1 && l[w.length] == ' ' && l.startsWith(w)) {
+                    counts[w] = (counts[w] ?: 0) + 1
+                }
+            }
         }
         return counts.filterValues { it >= 5 }.keys
     }
@@ -1136,6 +1215,16 @@ object ChannelNameEditor {
         return out
     }
 
+
+    // ---------------------------------------------------------------- automatic cleanup
+
+    /**
+     * Automatic channel name cleanup: takes the country or language label a provider puts at the start
+     * or the end of a name off ("NL: Ziggo Sport", "|UK| Sky Sports", "ESPN (US)", "ESPN US HD") and
+     * leaves everything else alone. See [ChannelNameCleaner] for the rules and what it never touches.
+     */
+    fun autoClean(name: String): String = ChannelNameCleaner.clean(name)
+
     /** Common ones, for "Add common prefixes and suffixes". */
     const val COMMON = "USA, US, UK, CA, AU, 24/7, FHD, HD, SD, UHD, 4K, HEVC, RAW, VIP, ᴴᴰ, ᵁᴴᴰ, ᶠᴴᴰ"
 }
@@ -1157,7 +1246,7 @@ object DeveloperTools {
  */
 object LiveTvLoadReport {
     /** Which Live TV kit this app was built from: changed with every kit, so a report shows the exact build. */
-    const val KIT_STAMP = "2026-12-10 08:45"
+    const val KIT_STAMP = "2026-12-21 20:39"
 
     /** The first line of every report: kit and app version, so it's clear which build wrote it. */
     val buildLine: String
@@ -1167,9 +1256,19 @@ object LiveTvLoadReport {
     val lines = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
     fun add(text: String) {
         val t = (System.currentTimeMillis() - startedAt) / 100 / 10.0
-        lines.update { (it + "+${t}s  $text").takeLast(160) }
+        val safe = redactReportText(text)
+        lines.update { (it + "+${t}s  $safe").takeLast(160) }
         // Also in the system log, so the timings can be read off the box (adb logcat -s LiveTvReport).
-        runCatching { android.util.Log.i("LiveTvReport", "+${t}s  $text") }
+        runCatching { android.util.Log.i("LiveTvReport", "+${t}s  $safe") }
+    }
+
+    /** How the last opening of Live TV went. At the top of every report, since the lines themselves roll off. */
+    @Volatile private var lastOpening: String? = null
+
+    /** Notes how Live TV opened (see [lastOpening]). */
+    fun opened(text: String) {
+        lastOpening = text
+        add(text)
     }
 
     /** The device, for the top of the short report. */
@@ -1183,13 +1282,13 @@ object LiveTvLoadReport {
      */
     fun shortText(limit: Int = 1_900): String = ReportShortener.shorten(
         header = (listOf("kit $KIT_STAMP · ${com.nuvio.tv.BuildConfig.VERSION_NAME} (${com.nuvio.tv.BuildConfig.VERSION_CODE}) · $deviceLine") +
-            settingsLines()).joinToString("\n"),
+            settingsLines() + listOfNotNull(lastOpening)).joinToString("\n"),
         lines = lines.value,
         limit = limit
     )
 
     /** The whole report, as it's opened from a phone: build, the settings lines, then every line. */
-    fun fullText(): String = (listOf(buildLine) + settingsLines() + lines.value).joinToString("\n")
+    fun fullText(): String = (listOf(buildLine) + settingsLines() + listOfNotNull(lastOpening) + lines.value).joinToString("\n")
 
     /**
      * Reads the settings that decide what's shown (profile, playlists, On Demand view), set up by
@@ -1218,6 +1317,7 @@ object LiveTvLoadReport {
         val playlistLine = if (playlists.isEmpty()) "Playlists: none" else "Playlists: " + playlists.joinToString(" | ") { p ->
             val parts = buildList {
                 add(if (p.enabled) "on" else "off")
+                if (p.liveEnabled && p.sportsOnly) add("Sports Hub only")
                 if (p.id in user.hiddenPlaylists) add("HIDDEN on this profile")
                 add(if (p.importLive) "live on" else "live off")
                 add(if (p.importVod) "movies & series on" else "movies & series off")
@@ -1254,6 +1354,8 @@ object ReportShortener {
     fun shorten(header: String, lines: List<String>, limit: Int): String {
         // Parse, and keep each repeated line once (its last time), with how often it came.
         val byKey = LinkedHashMap<String, Line>()
+        val lastVideo = lines.indexOfLast { "NuTube: " in it }
+        val lastPlayback = lines.indexOfLast { "Playback: " in it }
         lines.forEachIndexed { i, raw ->
             val m = TIME.find(raw)
             val secs = m?.groupValues?.get(1)?.toDoubleOrNull()
@@ -1264,11 +1366,17 @@ object ReportShortener {
             }
             var text = if (m != null) raw.substring(m.value.length) else raw
             val vpnWait = text.startsWith("VPN: vpn_verification_wait:")
-            val cap = if (text.startsWith("Multiview sample:") || text.startsWith("VPN: vpn_traffic:") || vpnWait) 700 else 220
+            val video = text.startsWith("NuTube: ") || text.startsWith("Playback: ")
+            val cap = when {
+                video -> 400
+                text.startsWith("Multiview sample:") || text.startsWith("VPN: vpn_traffic:") || vpnWait -> 700
+                else -> 220
+            }
             if (text.length > cap) text = text.take(cap - 3) + "..."
             val sourceLookup = text.startsWith("Source lookup (")
             val prio = when {
                 sourceLookup && text.contains("On Demand only:") -> 0
+                video && (i == lastVideo || i == lastPlayback) -> 0
                 vpnWait || PROBLEM.containsMatchIn(text) -> 0
                 NOISE.any { text.contains(it) } -> 3
                 TIMING.containsMatchIn(text) -> 1
@@ -1276,7 +1384,11 @@ object ReportShortener {
             }
             val readerIds = if (text.startsWith("Multiview sample:")) SAMPLE_READERS.findAll(text).joinToString(",") { it.value } else ""
             // Compare consecutive episodes without collapsing their numbers or different HTTP errors.
-            val key = if (sourceLookup) LOOKUP_TIMINGS.replace(text, "#") else readerIds + NUMBERS.replace(text, "#")
+            val key = when {
+                video -> text // Resolutions, decoder names and HDR types can differ only by digits.
+                sourceLookup -> LOOKUP_TIMINGS.replace(text, "#")
+                else -> readerIds + NUMBERS.replace(text, "#")
+            }
             val prev = byKey.remove(key)
             byKey[key] = Line(i, time, text, prio, (prev?.count ?: 0) + 1)
         }

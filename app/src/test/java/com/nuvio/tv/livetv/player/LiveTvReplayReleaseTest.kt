@@ -33,6 +33,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import com.nuvio.tv.livetv.declaredKotlinMethod
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveTvReplayReleaseTest {
@@ -50,7 +51,9 @@ class LiveTvReplayReleaseTest {
         val context = mockk<Context> {
             every { cacheDir } returns temporary.root
             every { getSharedPreferences("livetv_start_guard", Context.MODE_PRIVATE) } returns preferences
+            every { getSharedPreferences("livetv_audio_sync", Context.MODE_PRIVATE) } returns preferences
         }
+        every { context.applicationContext } returns context
         gateway = mockk(relaxed = true)
         controller = LiveTvPlaybackController(context, gateway)
         originalReplayCache = field(controller, "replayCache") as LiveTvTimeshift
@@ -103,7 +106,7 @@ class LiveTvReplayReleaseTest {
         val channel = LiveChannel("channel", "playlist", "Playlist", "Channel", null, null,
             null, "group", "Group", 1, url)
         set(controller, "currentUrl", url)
-        val start = LiveTvPlaybackController::class.java.getDeclaredMethod(
+        val start = LiveTvPlaybackController::class.java.declaredKotlinMethod(
             "startReplayCache", LiveChannel::class.java, String::class.java
         ).apply { isAccessible = true }
         assertTrue(start.invoke(controller, channel, url) as Boolean)

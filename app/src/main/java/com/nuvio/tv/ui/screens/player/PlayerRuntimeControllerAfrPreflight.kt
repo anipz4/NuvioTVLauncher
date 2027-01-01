@@ -9,24 +9,37 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import com.nuvio.tv.core.player.cacheFrameRate
+import com.nuvio.tv.core.player.detectFrameRateFromExtractor
+import com.nuvio.tv.core.player.detectFrameRateFromFfmpeg
+import com.nuvio.tv.core.player.detectFrameRateWithOkHttpProbe
+import com.nuvio.tv.core.player.displayRateFor
+import com.nuvio.tv.core.player.extractorProbeHeaders
+import com.nuvio.tv.core.player.getCachedFrameRate
+import com.nuvio.tv.core.player.isFrameRateNotFieldRate
+import com.nuvio.tv.core.player.matchFrameRateAndWait
+import com.nuvio.tv.core.player.refineFrameRateForDisplay
+import com.nuvio.tv.core.player.snapToStandardRate
+import com.nuvio.tv.core.player.streamHeadersForAfrProbe
 
 /**
  * AFR preflight probe budgets.
  *
  * Keep user-facing wait short. Cold debrid/CDN TTFB is handled by a tiny Range warmup
- * inside the OkHttp probe (not by inflating these ceilings). NextLib/extractor only use
+ * inside the OkHttp probe (not by inflating these ceilings). Ffmpeg/extractor only use
  * whatever remains of the total deadline after OkHttp.
  */
 // A movie waits for this check before it starts, so it gets 6 seconds in all (it was 18, and a
 // source that never answered the check held the movie back that long). When the check runs out,
 // the movie starts anyway and the frame rate is matched from the playing video instead.
 internal const val AFR_PREFLIGHT_OKHTTP_TIMEOUT_MS = 4_000L
-internal const val AFR_PREFLIGHT_NEXTLIB_TIMEOUT_MS = 2_000L
+internal const val AFR_PREFLIGHT_FFMPEG_TIMEOUT_MS = 2_000L
 internal const val AFR_PREFLIGHT_FALLBACK_TIMEOUT_MS = 2_000L
 internal const val AFR_PREFLIGHT_TOTAL_TIMEOUT_MS = 6_000L
-/** Minimum remaining time to attempt NextLib / extractor after OkHttp. */
+/** Minimum remaining time to attempt Ffmpeg / extractor after OkHttp. */
 internal const val AFR_PREFLIGHT_MIN_STAGE_MS = 2_000L
 
 /** A stream switch or a player release: a preflight still running for the old stream stands down. */
@@ -69,8 +82,8 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         it.clearFrameRateDetection().copy(afrProbeRunning = true)
     }
 
-    // Original stream headers (without Range) – used for NextLib bypass decision.
-    // If these contain auth/custom headers, NextLib is skipped (MediaInfoBuilder cannot forward them).
+    // Original stream headers (without Range) – used for Ffmpeg bypass decision.
+    // If these contain auth/custom headers, Ffmpeg is skipped (it is given only the link).
     val streamHeaders = FrameRateUtils.streamHeadersForAfrProbe(headers)
     // Extractor fallback headers – add Connection: close for proper connection teardown.
     val probeHeaders = FrameRateUtils.extractorProbeHeaders(headers)
@@ -93,10 +106,13 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
                 )
             }
             val prefer23976ProbeBias = cached.raw in 23.95f..23.999f
-            val targetFrameRate = FrameRateUtils.refineFrameRateForDisplay(
-                activity = activity,
-                detectedFps = cached.snapped,
-                prefer23976Near24 = prefer23976ProbeBias
+            val targetFrameRate = FrameRateUtils.displayRateFor(
+                frameRate = FrameRateUtils.refineFrameRateForDisplay(
+                    activity = activity,
+                    detectedFps = cached.snapped,
+                    prefer23976Near24 = prefer23976ProbeBias
+                ),
+                interlaced = cached.interlaced
             )
             val initialDisplayModeId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 withContext(Dispatchers.Main) {
@@ -161,11 +177,11 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
             Log.d(PlayerRuntimeController.TAG, "AFR preflight: OkHttp probe succeeded! FPS=${okHttpDetection.snapped}")
             okHttpDetection
         } else {
-            val nextLibBudget = minOf(AFR_PREFLIGHT_NEXTLIB_TIMEOUT_MS, remainingMs())
+            val nextLibBudget = minOf(AFR_PREFLIGHT_FFMPEG_TIMEOUT_MS, remainingMs())
             val nextLibDetection = if (nextLibBudget >= AFR_PREFLIGHT_MIN_STAGE_MS) {
                 withTimeoutOrNull(nextLibBudget) {
                     withContext(Dispatchers.IO) {
-                        FrameRateUtils.detectFrameRateFromNextLib(
+                        FrameRateUtils.detectFrameRateFromFfmpeg(
                             context = context,
                             sourceUrl = url,
                             headers = streamHeaders,
@@ -192,14 +208,16 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
                 } else {
                     Log.w(
                         PlayerRuntimeController.TAG,
-                        "AFR preflight NextLib probe failed/timed out; trying extractor fallback (${fallbackBudget}ms)"
+                        "AFR preflight Ffmpeg probe failed/timed out; trying extractor fallback (${fallbackBudget}ms)"
                     )
                     withTimeoutOrNull(fallbackBudget) {
                         withContext(Dispatchers.IO) {
+                            val probeJob = coroutineContext[Job]
                             FrameRateUtils.detectFrameRateFromExtractor(
                                 context = context,
                                 sourceUrl = url,
-                                headers = probeHeaders
+                                headers = probeHeaders,
+                                isCancelled = { probeJob?.isActive != true || isStale() }
                             )
                         }
                     }
@@ -210,7 +228,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         if (detection == null) {
             Log.w(
                 PlayerRuntimeController.TAG,
-                "AFR preflight probe timed out/failed (OkHttp + NextLib + extractor fallback)"
+                "AFR preflight probe timed out/failed (OkHttp + Ffmpeg + extractor fallback)"
             )
             return
         }
@@ -227,10 +245,13 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         }
 
         val prefer23976ProbeBias = detection.raw in 23.95f..23.999f
-        val targetFrameRate = FrameRateUtils.refineFrameRateForDisplay(
-            activity = activity,
-            detectedFps = detection.snapped,
-            prefer23976Near24 = prefer23976ProbeBias
+        val targetFrameRate = FrameRateUtils.displayRateFor(
+            frameRate = FrameRateUtils.refineFrameRateForDisplay(
+                activity = activity,
+                detectedFps = detection.snapped,
+                prefer23976Near24 = prefer23976ProbeBias
+            ),
+            interlaced = detection.interlaced
         )
         val initialDisplayModeId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             withContext(Dispatchers.Main) {
@@ -272,6 +293,45 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
             withContext(NonCancellable) {
                 _uiState.update { it.copy(afrProbeRunning = false) }
             }
+        }
+    }
+}
+
+/**
+ * The preflight probe cannot always see that a stream is interlaced. When the player's own track shows it and the
+ * display sits at the frame rate, switch once more to the field rate.
+ */
+internal fun PlayerRuntimeController.matchFieldRateForInterlacedTrack(format: androidx.media3.common.Format) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    val state = _uiState.value
+    if (state.frameRateMatchingMode == FrameRateMatchingMode.OFF || state.afrProbeRunning) return
+    if (format.frameRate <= 0f || !com.nuvio.tv.core.player.VideoInterlace.isInterlaced(format)) return
+    val frameRate = FrameRateUtils.snapToStandardRate(format.frameRate)
+    val fieldRate = FrameRateUtils.displayRateFor(frameRate, interlaced = true)
+    if (fieldRate == frameRate) return
+    if (fieldRateSwitchJob?.isActive == true) return
+    val activity = currentHostActivity() ?: return
+    val refresh = activity.window?.decorView?.display?.mode?.refreshRate ?: return
+    if (!FrameRateUtils.isFrameRateNotFieldRate(refresh, frameRate)) return
+    Log.i(PlayerRuntimeController.TAG, "AFR: track is interlaced at ${frameRate}fps, display at ${refresh}Hz; switching to field rate")
+    val resolutionMatching = currentPlayerSettingsForReport.resolutionMatchingEnabled
+    fieldRateSwitchJob = scope.launch {
+        val result = FrameRateUtils.matchFrameRateAndWait(
+            activity = activity,
+            frameRate = fieldRate,
+            videoWidth = format.width.takeIf { it > 0 },
+            videoHeight = format.height.takeIf { it > 0 },
+            resolutionMatchingEnabled = resolutionMatching
+        ) ?: return@launch
+        _uiState.update {
+            it.copy(
+                displayModeInfo = DisplayModeInfo(
+                    width = result.appliedMode.physicalWidth,
+                    height = result.appliedMode.physicalHeight,
+                    refreshRate = result.appliedMode.refreshRate
+                ),
+                showDisplayModeInfo = true
+            )
         }
     }
 }

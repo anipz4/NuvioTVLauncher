@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import com.nuvio.tv.data.local.setSubtitleFontId
 
 data class SubtitleFontImportState(
     val isActive: Boolean = false,
@@ -70,7 +71,7 @@ class SubtitleFontsViewModel @Inject constructor(
             return
         }
         server = startedServer
-        val url = "http://$ip:${startedServer.listeningPort}"
+        val url = startedServer.address(ip)
         mutableImportState.value = SubtitleFontImportState(
             isActive = true,
             qrCodeBitmap = QrCodeGenerator.generate(url, 512),

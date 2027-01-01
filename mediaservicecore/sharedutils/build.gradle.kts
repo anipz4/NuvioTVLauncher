@@ -4,6 +4,8 @@ plugins {
 }
 
 android {
+    // Sources: SmartTube's, pinned, with ours on top (root build.gradle.kts, prepareEngineSources).
+    sourceSets["main"].java.srcDir(rootProject.layout.buildDirectory.dir("engine/sharedutils"))
     namespace = "com.liskovsoft.sharedutils"
     compileSdk = 36
     buildFeatures { buildConfig = true }
@@ -28,9 +30,6 @@ dependencies {
         exclude(group = "com.squareup.okhttp3", module = "okhttp")
     }
 
-    implementation("org.chromium.net:cronet-api:105.5195.68")
-    implementation("org.chromium.net:cronet-embedded:105.5195.68")
-
     implementation("com.google.code.gson:gson:2.10.1")
     api("io.reactivex.rxjava2:rxandroid:2.1.1")
     api("io.reactivex.rxjava2:rxjava:2.2.21")
@@ -40,3 +39,5 @@ dependencies {
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) } }
+
+tasks.named("preBuild") { dependsOn(":prepareEngineSources") }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Süre Sınırları</string>
+    <string name="time_limits_description">"Günlük sınır ve kilitli saatler, %1$s profilinin PIN\'iyle"</string>
+    <string name="time_limits_off">Kapalı</string>
+    <string name="time_limits_on">Açık</string>
+    <string name="time_limits_pin_support">"Bu profilin süre sınırlarını değiştirmek için ana profilin PIN\'ini gir."</string>
+    <string name="time_limits_watched">Bugün izlenen: %1$s</string>
+    <string name="time_limits_watched_left">Bugün izlenen: %1$s · Kalan: %2$s</string>
+    <string name="time_limits_nothing">henüz yok</string>
+    <string name="time_limits_none_left">yok</string>
+    <string name="time_limits_locked_now">Kilitli, açılış: %1$s</string>
+    <string name="time_limits_daily">Günlük Sınır</string>
+    <string name="time_limits_daily_subtitle">Filmler, diziler, Live TV ve nuTube tüm cihazlarında birlikte sayılır. Müzik sayılmaz.</string>
+    <string name="time_limits_locked_hours">Kilitli Saatler</string>
+    <string name="time_limits_locked_hours_subtitle">"Bu saatlerde profil yalnızca %1$s profilinin PIN\'iyle açılır."</string>
+    <string name="time_limits_starts">Başlangıç</string>
+    <string name="time_limits_ends">Bitiş</string>
+    <string name="time_limits_next_day">Ertesi Gün %1$s</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Bu Saatleri Şunlar İçin Kullan</string>
+    <string name="time_limits_every_day">Her gün</string>
+    <string name="time_limits_weekdays">Pazartesiden Cumaya</string>
+    <string name="time_limits_weekend">Cumartesi ve Pazar</string>
+    <string name="time_limits_add">Süre Ekle</string>
+    <string name="time_limits_add_subtitle">%1$s ne kadar daha izleyebilir?</string>
+    <string name="time_limits_rest_of_day">Günün Geri Kalanı</string>
+    <string name="time_limits_added">%1$s için süre eklendi.</string>
+    <string name="time_limits_up_title">Bugünlük Bu Kadar</string>
+    <string name="time_limits_up_text">%1$s bugünkü süresini doldurdu (%2$s). Yarın devam edebilir.</string>
+    <string name="time_limits_locked_title">Kilitli, Açılış: %1$s</string>
+    <string name="time_limits_locked_text">%1$s profili şimdilik kapalı.</string>
+    <string name="time_limits_up_hint">%1$s buradan PIN ile veya başka bir cihazdan süre ekleyebilir.</string>
+    <string name="time_limits_up_pin_support">"Süre eklemek için ana profilin PIN\'ini gir."</string>
+    <string name="time_limits_switch">Profil Değiştir</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">%1$d dakika kaldı</item>
+        <item quantity="other">%1$d dakika kaldı</item>
+    </plurals>
+</resources>

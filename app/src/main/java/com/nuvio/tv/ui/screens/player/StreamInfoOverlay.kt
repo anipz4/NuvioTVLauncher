@@ -1,6 +1,10 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.components.skinControlRing
+import com.nuvio.tv.ui.util.tryRequestFocus
 import com.nuvio.tv.mobile.mobileTap
+import com.nuvio.tv.mobile.rememberIsPhoneDevice
+import com.nuvio.tv.youtube.LocalNuTubeUpright
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.view.KeyEvent
@@ -10,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,8 +23,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +45,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +62,11 @@ import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.util.keepLtr
 import com.nuvio.tv.ui.util.languageCodeToName
+import com.nuvio.tv.livetv.ondemand.shownSourceName
+import com.nuvio.tv.ui.util.spokenHeading
+import com.nuvio.tv.ui.components.skinAccentFocusInk
+import com.nuvio.tv.ui.components.skinNavFill
+import com.nuvio.tv.ui.components.skinNavContent
 
 @Composable
 fun StreamInfoOverlay(
@@ -64,6 +78,10 @@ fun StreamInfoOverlay(
     onToggleHud: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // On an upright phone it stands under the video, from the top; on any phone it scrolls when it's longer than the screen.
+    val upright = LocalNuTubeUpright.current
+    val videoHeight = LocalConfiguration.current.screenWidthDp.dp * 9 / 16
+    val phone = rememberIsPhoneDevice()
     val hudFocusRequester = remember { FocusRequester() }
     var hudFocused by remember(visible) { mutableStateOf(false) }
     var hudPlaced by remember(visible) { mutableStateOf(false) }
@@ -88,10 +106,13 @@ fun StreamInfoOverlay(
                 else -> false
             }
             if (!isDirection || hudFocused || !hudButtonShown) return@onPreviewKeyEvent false
-            runCatching { hudFocusRequester.requestFocus() }.isSuccess
+            hudFocusRequester.tryRequestFocus()
         },
         dismissOnCenter = !hudButtonShown,
-        contentPadding = PaddingValues(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, top = 36.dp, bottom = 36.dp)
+        contentPadding = when {
+            upright -> PaddingValues(start = NuvioTheme.spacing.lg, end = NuvioTheme.spacing.lg, top = videoHeight + NuvioTheme.spacing.lg, bottom = NuvioTheme.spacing.lg)
+            else -> PaddingValues(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, top = 36.dp, bottom = 36.dp)
+        }
     ) {
         // Someone who never turned the overlay on has no use for a control they cannot interpret.
         if (hudButtonShown) {
@@ -101,12 +122,17 @@ fun StreamInfoOverlay(
                 focusRequester = hudFocusRequester,
                 onFocusChanged = { hudFocused = it },
                 onLaidOut = { hudPlaced = true },
-                modifier = Modifier.align(Alignment.BottomEnd)
+                modifier = Modifier.align(Alignment.BottomEnd).then(if (upright) Modifier.navigationBarsPadding() else Modifier)
             )
         }
         if (data != null) {
             Column(
-                modifier = Modifier.align(Alignment.BottomStart),
+                modifier = Modifier
+                    .align(if (upright) Alignment.TopStart else Alignment.BottomStart)
+                    .then(if (upright) Modifier.navigationBarsPadding() else Modifier)
+                    // Its last line ends over the button in the corner.
+                    .padding(bottom = if (phone && hudButtonShown) NuvioTheme.spacing.xxxl else 0.dp)
+                    .then(if (phone) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.Bottom
             ) {
                 StreamInfoContent(data = data)
@@ -124,12 +150,16 @@ private fun StreamInfoContent(data: StreamInfoData) {
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!data.addonLogo.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
+                val context = LocalContext.current
+                val addonLogoRequest = remember(context, data.addonLogo) {
+                    ImageRequest.Builder(context)
                         .data(data.addonLogo)
                         .crossfade(true)
-                        .build(),
-                    contentDescription = data.addonName,
+                        .build()
+                }
+                AsyncImage(
+                    model = addonLogoRequest,
+                    contentDescription = null,
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(NuvioTheme.radii.sm)),
@@ -140,12 +170,13 @@ private fun StreamInfoContent(data: StreamInfoData) {
             Column {
                 if (data.addonName != null) {
                     Text(
-                        text = data.addonName,
+                        text = shownSourceName(data.addonName),
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.spokenHeading()
                     )
                 }
                 if (data.streamName != null && data.streamName != data.addonName) {
@@ -188,7 +219,10 @@ private fun StreamInfoContent(data: StreamInfoData) {
     if (hasFileInfo) {
         SectionLabel(stringResource(R.string.stream_info_section_file))
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-        Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        if (LocalNuTubeUpright.current) InfoRow {
+            InfoItem(label = stringResource(R.string.stream_info_filename), value = data.filename, modifier = Modifier.fillMaxWidth(), lines = 3)
+            InfoItem(label = stringResource(R.string.stream_info_size), value = data.fileSize?.let { formatFileSize(it) })
+        } else Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
             InfoItem(label = stringResource(R.string.stream_info_filename), value = data.filename, modifier = Modifier.weight(1f))
             InfoItem(label = stringResource(R.string.stream_info_size), value = data.fileSize?.let { formatFileSize(it) })
         }
@@ -202,10 +236,7 @@ private fun StreamInfoContent(data: StreamInfoData) {
     if (hasVideoInfo) {
         SectionLabel(stringResource(R.string.stream_info_section_video))
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(36.dp),
-            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-        ) {
+        InfoRow {
             InfoItem(label = stringResource(R.string.stream_info_codec), value = data.videoCodec)
             InfoItem(
                 label = stringResource(R.string.stream_info_dolby_vision),
@@ -243,7 +274,7 @@ private fun StreamInfoContent(data: StreamInfoData) {
     if (hasAudioInfo) {
         SectionLabel(stringResource(R.string.stream_info_section_audio))
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-        Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        InfoRow {
             InfoItem(label = stringResource(R.string.stream_info_codec), value = data.audioCodec)
             InfoItem(label = stringResource(R.string.stream_info_channels), value = data.audioChannels)
             InfoItem(
@@ -263,7 +294,7 @@ private fun StreamInfoContent(data: StreamInfoData) {
     if (hasSubtitleInfo) {
         SectionLabel(stringResource(R.string.stream_info_section_subtitle))
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-        Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        InfoRow {
             InfoItem(label = stringResource(R.string.stream_info_name), value = data.subtitleName)
             InfoItem(label = stringResource(R.string.stream_info_codec), value = data.subtitleCodec)
             InfoItem(
@@ -285,8 +316,15 @@ private fun SectionLabel(text: String) {
     )
 }
 
+/** Facts beside each other; those that don't fit go to the next line. */
 @Composable
-private fun InfoItem(label: String, value: String?, modifier: Modifier = Modifier) {
+private fun InfoRow(facts: @Composable () -> Unit) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(if (LocalNuTubeUpright.current) NuvioTheme.spacing.xl else 36.dp),
+    verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+) { facts() }
+
+@Composable
+private fun InfoItem(label: String, value: String?, modifier: Modifier = Modifier, lines: Int = 1) {
     if (value == null) return
     Column(modifier = modifier) {
         Text(
@@ -298,7 +336,7 @@ private fun InfoItem(label: String, value: String?, modifier: Modifier = Modifie
             text = value.keepLtr(),
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
-            maxLines = 1,
+            maxLines = lines,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -367,8 +405,8 @@ private fun StreamInfoHudButton(
         colors = ButtonDefaults.colors(
             containerColor = if (enabled) NuvioTheme.colors.Secondary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
             contentColor = if (enabled) Color.White else Color.White.copy(alpha = 0.7f),
-            focusedContainerColor = if (enabled) NuvioTheme.colors.Secondary else Color.White,
-            focusedContentColor = if (enabled) NuvioTheme.colors.OnSecondary else Color.Black
+            focusedContainerColor = skinNavFill(true, if (enabled) NuvioTheme.colors.Secondary else Color.White),
+            focusedContentColor = skinNavContent(true, if (enabled) NuvioTheme.colors.OnSecondary else Color.Black)
         ),
         shape = ButtonDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.sm)),
         scale = ButtonDefaults.scale(focusedScale = 1.05f),
@@ -381,7 +419,7 @@ private fun StreamInfoHudButton(
                 shape = RoundedCornerShape(NuvioTheme.radii.sm)
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                border = skinControlRing(NuvioTheme.spacing.xxs),
                 shape = RoundedCornerShape(NuvioTheme.radii.sm)
             )
         )
@@ -399,7 +437,7 @@ private fun StreamInfoHudButton(
                 .clip(CircleShape)
                 .background(
                     if (enabled) {
-                        if (isFocused) NuvioTheme.colors.OnSecondary else NuvioTheme.colors.FocusRing
+                        if (isFocused) skinAccentFocusInk() else NuvioTheme.colors.FocusRing
                     } else {
                         if (isFocused) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.4f)
                     }

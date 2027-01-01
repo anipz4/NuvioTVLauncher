@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.home
 
+import com.nuvio.tv.ui.components.underSideMenu
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,34 +16,31 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import com.nuvio.tv.core.apps.AppBackgroundStore
 import com.nuvio.tv.core.apps.AppsRowBackdropStore
 import com.nuvio.tv.core.apps.InstalledApp
-import com.nuvio.tv.livetv.ui.drawGuideBackdrop
-import androidx.compose.ui.draw.drawWithCache
+import com.nuvio.tv.ui.components.dimGlow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * While an app on the Home Apps row has the highlight, Home's background changes: a soft glow in the theme's
- * colours (the default), the app's own artwork blurred and dimmed, or the user's wallpaper. It fades away again
+ * colours (the default), the app's own artwork blurred and dimmed, the user's wallpaper, or the plain page. It fades away again
  * when the highlight leaves the row.
  * Fork file. The two Apps-row tiles call [reportAppsRowFocus]; HomeScreen makes one call to [AppsRowBackdrop],
  * placed behind the rows.
@@ -75,16 +73,49 @@ object AppsRowFocus {
     }
 }
 
-/** Put on an Apps-row tile's modifier: tells [AppsRowBackdrop] which app has the highlight. */
+/**
+ * Put on an Apps-row tile's modifier: tells [AppsRowBackdrop] which app has the highlight. Going Left into the side
+ * menu keeps the app's background behind the menu (it used to switch to the last poster's); it goes once the menu
+ * closes without the highlight coming back to the tile.
+ */
 @Composable
 fun Modifier.reportAppsRowFocus(app: InstalledApp, loadImage: suspend (InstalledApp) -> Bitmap?): Modifier {
+    val sidebarOpen = rememberUpdatedState(com.nuvio.tv.LocalSidebarExpanded.current)
+    var heldForSidebar by remember(app.packageName) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     DisposableEffect(app.packageName) {
         onDispose { AppsRowFocus.clearIf(app.packageName) }
     }
+    LaunchedEffect(heldForSidebar, sidebarOpen.value) {
+        if (heldForSidebar && !sidebarOpen.value) {
+            // The menu closed: the highlight coming back to this tile takes the background over again; if it went
+            // anywhere else, the background goes.
+            delay(SIDEBAR_RETURN_MS)
+            if (heldForSidebar) {
+                heldForSidebar = false
+                AppsRowFocus.clearIf(app.packageName)
+            }
+        }
+    }
     return this.onFocusChanged { state ->
-        if (state.hasFocus) AppsRowFocus.set(AppsRowFocus.Focus(app, loadImage)) else AppsRowFocus.clearIf(app.packageName)
+        if (state.hasFocus) {
+            heldForSidebar = false
+            AppsRowFocus.set(AppsRowFocus.Focus(app, loadImage))
+        } else if (AppsRowFocus.current.value?.app?.packageName == app.packageName) {
+            scope.launch {
+                // The side menu opens as the highlight leaves for it, so look a moment later.
+                delay(SIDEBAR_OPEN_CHECK_MS)
+                if (sidebarOpen.value) heldForSidebar = true else AppsRowFocus.clearIf(app.packageName)
+            }
+        }
     }
 }
+
+/** How soon after the highlight leaves a tile the side menu shows as open. */
+private const val SIDEBAR_OPEN_CHECK_MS = 120L
+
+/** How long after the side menu closes the highlight has to come back to the tile. */
+private const val SIDEBAR_RETURN_MS = 300L
 
 /** Skips drawing this (Modern Home's hero) while the Apps-row backdrop fully covers it. */
 fun Modifier.hiddenUnderAppsRowBackdrop(): Modifier = drawWithContent { if (!AppsRowFocus.covering) drawContent() }
@@ -99,13 +130,20 @@ private fun ReportCovering(alpha: androidx.compose.runtime.State<Float>) {
 }
 
 /**
- * [coverHero]: also paints an opaque black base (Modern Home, where a hero picture sits behind). Returns whether an
- * app is highlighted. The picture itself is drawn in its own composable: a composable that returns a value has no
- * scope of its own, so every state read in here would recompose the whole Home screen around it (once per frame
- * of the fade, and once per app passed on the row: the lag on reaching the Apps row).
+ * [coverHero]: also paints an opaque black base (Modern Home, where a hero picture sits behind).
+ * [suppressForHero]: when Modern Home keeps the row above's hero visible while an app is highlighted, skip drawing
+ * the backdrop layer and return false so the hero text and picture remain visible.
+ * Returns whether an app is highlighted and covered by this backdrop. The picture itself is drawn in its own
+ * composable: a composable that returns a value has no scope of its own, so every state read in here would recompose
+ * the whole Home screen around it (once per frame of the fade, and once per app passed on the row: the lag on reaching
+ * the Apps row).
  */
 @Composable
-fun AppsRowBackdrop(coverHero: Boolean = false): Boolean {
+fun AppsRowBackdrop(coverHero: Boolean = false, suppressForHero: Boolean = false): Boolean {
+    if (suppressForHero) {
+        if (coverHero) AppsRowFocus.covering = false
+        return false
+    }
     AppsRowBackdropLayer(coverHero)
     return AppsRowFocus.active.collectAsState().value
 }
@@ -144,32 +182,20 @@ private fun AppsRowBackdropLayer(coverHero: Boolean) {
     val ownName = current?.app?.packageName?.let { ownBackgrounds[it] }
     if (ownName == null && !showIcon && wallpaperName == null) {
         // Neither the app's artwork nor a picture: a dim version of the Live TV guide's glow in the theme's colours,
-        // instead of leaving the last show's picture behind the apps. Painted once into a half-size picture (as the
-        // guide does), then only copied: drawn straight from its six full-screen gradients every frame, it took about
-        // 100 ms a frame on the Onn (gfxinfo). Faded per draw so the fade needs no full-screen buffer.
-        // Built here, not with the guide's resolveBackdrop: that turns plain black on black themes.
+        // instead of leaving the last show's picture behind the apps. Faded per draw so the fade needs no
+        // full-screen buffer. Built here, not with the guide's resolveBackdrop: that turns plain black on black themes.
         val colors = com.nuvio.tv.ui.theme.NuvioTheme.colors
-        val style = remember(colors.Secondary, colors.SecondaryVariant) { glowStyle(colors.Secondary, colors.SecondaryVariant) }
-        ReportCovering(alpha) // The glow's base colour is opaque
+        val plain = mode == com.nuvio.tv.core.apps.AppsBackdropMode.NONE
+        if (coverHero) ReportCovering(alpha) // Both are opaque: the last show's picture doesn't stay behind the apps
         Box(
             Modifier
                 .fillMaxSize()
+                .underSideMenu()
                 .graphicsLayer {
                     this.alpha = alpha.value
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
-                .drawWithCache {
-                    val w = size.width.toInt().coerceAtLeast(1)
-                    val h = size.height.toInt().coerceAtLeast(1)
-                    val bw = (w / 2).coerceAtLeast(1)
-                    val bh = (h / 2).coerceAtLeast(1)
-                    val glow = ImageBitmap(bw, bh)
-                    CanvasDrawScope().draw(this, layoutDirection, Canvas(glow), Size(bw.toFloat(), bh.toFloat())) {
-                        drawGuideBackdrop(style, bw.toFloat(), bh.toFloat())
-                        drawRect(Color.Black.copy(alpha = GLOW_DIM))
-                    }
-                    onDrawBehind { drawImage(glow, dstSize = IntSize(w, h)) }
-                }
+                .then(if (plain) Modifier.background(colors.Page) else Modifier.dimGlow(colors.Secondary, colors.SecondaryVariant))
         )
         return
     }
@@ -188,6 +214,7 @@ private fun AppsRowBackdropLayer(coverHero: Boolean) {
     Box(
         Modifier
             .fillMaxSize()
+            .underSideMenu()
             .graphicsLayer {
                 this.alpha = alpha.value
                 compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -213,12 +240,3 @@ private fun AppsRowBackdropLayer(coverHero: Boolean) {
         )
     }
 }
-
-/** The guide's "auto" backdrop key for these theme colours (as in 1.2.5 beta 8). */
-private fun glowStyle(a: Color, b: Color): String {
-    fun key(c: Color) = androidx.compose.ui.graphics.lerp(c, Color.Black, 0.25f).toArgb().toLong() and 0xFFFFFFFFL
-    return "auto:${key(a)}:${key(b)}"
-}
-
-/** How much the glow is darkened toward black: the guide's own glow is brighter than Nuvio's black pages. */
-private const val GLOW_DIM = 0.5f

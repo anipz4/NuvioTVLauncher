@@ -2,19 +2,24 @@ package com.nuvio.tv.core.launcher
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Build
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -29,14 +34,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  * whole screen is marked as having nothing for accessibility, and Compose skips that work (Projectivy's key-only service counts as harmless too). Nothing on screen changes,
  * and focus and key handling don't use this tree. As soon as TalkBack or any other app's service is on, the full tree
  * is back, with all its labels.
+ *
+ * Hiding the tree is not enough by itself: Compose still sorts all of it into reading order after every change
+ * (`SemanticsSort` walks the hidden part too), so its own check for services is answered as well ([ComposeServiceList]).
  */
 fun setLauncherContent(activity: ComponentActivity, content: @Composable () -> Unit) = activity.setContent {
     val hide = rememberOnlyOwnAccessibilityServices()
     // propagateMinConstraints: the content is measured exactly as it was at the root of the window.
     Box(if (hide) Modifier.clearAndSetSemantics {} else Modifier, propagateMinConstraints = true) {
-        content()
+        CompositionLocalProvider(LocalAccessibilityTreeHidden provides hide, content = content)
     }
 }
+
+/** True while nothing can read the screen ([setLauncherContent]): no need to lay out text off screen for a screen reader. */
+internal val LocalAccessibilityTreeHidden = compositionLocalOf { false }
 
 /** True while accessibility is on only for this app's own services, with no screen reader (touch exploration off). */
 @Composable
@@ -44,10 +55,17 @@ private fun rememberOnlyOwnAccessibilityServices(): Boolean {
     val context = LocalContext.current
     val manager = remember { context.getSystemService(AccessibilityManager::class.java) }
     val pkg = context.packageName
+    val view = LocalView.current
     var onlyOwn by remember { mutableStateOf(onlyOwnServices(manager, pkg)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(manager, lifecycleOwner) {
-        val update = { onlyOwn = onlyOwnServices(manager, pkg) }
+        val look = {
+            onlyOwn = onlyOwnServices(manager, pkg)
+            ComposeServiceList.hide(view, onlyOwn)
+        }
+        // Once more after Compose has heard of the same change: it then forgets what it was told.
+        val update = { look(); view.post(look); Unit }
+        look()
         val stateListener = AccessibilityManager.AccessibilityStateChangeListener { update() }
         val touchListener = AccessibilityManager.TouchExplorationStateChangeListener { update() }
         manager?.addAccessibilityStateChangeListener(stateListener)
@@ -69,6 +87,23 @@ private fun rememberOnlyOwnAccessibilityServices(): Boolean {
         }
     }
     return onlyOwn
+}
+
+/**
+ * Compose's own list of running accessibility services, which decides whether it does any accessibility work. Empty
+ * while nothing reads the screen; otherwise Compose asks Android again. A private field (kept by name in
+ * proguard-rules.pro): if a Compose update renames it, the app only loses the speed-up, and AccessibilityTreeGateTest fails.
+ */
+internal object ComposeServiceList {
+    const val FIELD = "_enabledServices"
+
+    fun hide(view: View, hide: Boolean) {
+        runCatching {
+            val delegate = ViewCompat.getAccessibilityDelegate(view) ?: return
+            delegate.javaClass.getDeclaredField(FIELD).apply { isAccessible = true }
+                .set(delegate, if (hide) emptyList<AccessibilityServiceInfo>() else null)
+        }
+    }
 }
 
 private fun onlyOwnServices(manager: AccessibilityManager?, pkg: String): Boolean = runCatching {

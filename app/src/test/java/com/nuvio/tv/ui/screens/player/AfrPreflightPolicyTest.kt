@@ -6,6 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.nuvio.tv.core.player.cacheFrameRate
+import com.nuvio.tv.core.player.clearFrameRateCache
+import com.nuvio.tv.core.player.extractorProbeHeaders
+import com.nuvio.tv.core.player.getCachedFrameRate
+import com.nuvio.tv.core.player.shouldUseFfmpegProbe
+import com.nuvio.tv.core.player.snapToStandardRate
+import com.nuvio.tv.core.player.streamHeadersForAfrProbe
 
 /**
  * Policy-level tests for AFR preflight behaviour that can be verified without
@@ -13,7 +20,7 @@ import org.junit.Test
  *
  * These encode the contracts used by [runAfrPreflightIfEnabled]:
  * - OFF short-circuits
- * - header split for NextLib vs extractor
+ * - header split for Ffmpeg vs extractor
  * - cache lookup key ingredients
  * - timeout constants (documenting the 0.7.10 → current change)
  */
@@ -21,7 +28,7 @@ class AfrPreflightPolicyTest {
 
     private companion object {
         // Documented 0.7.10-beta values for regression comparison only.
-        const val LEGACY_0_7_10_NEXTLIB_TIMEOUT_MS = 30_000L
+        const val LEGACY_0_7_10_FFMPEG_TIMEOUT_MS = 30_000L
         const val LEGACY_0_7_10_FALLBACK_TIMEOUT_MS = 5_500L
     }
 
@@ -29,13 +36,13 @@ class AfrPreflightPolicyTest {
     fun `preflight budgets stay short and prefer OkHttp with remaining-time fallbacks`() {
         // A movie waits for the check, so it gets 6 s in all (see PlayerRuntimeControllerAfrPreflight.kt).
         assertEquals(4_000L, AFR_PREFLIGHT_OKHTTP_TIMEOUT_MS)
-        assertEquals(2_000L, AFR_PREFLIGHT_NEXTLIB_TIMEOUT_MS)
+        assertEquals(2_000L, AFR_PREFLIGHT_FFMPEG_TIMEOUT_MS)
         assertEquals(2_000L, AFR_PREFLIGHT_FALLBACK_TIMEOUT_MS)
         assertEquals(6_000L, AFR_PREFLIGHT_TOTAL_TIMEOUT_MS)
         assertEquals(2_000L, AFR_PREFLIGHT_MIN_STAGE_MS)
         // User-facing await must not grow with cold-CDN retries; warmup is inside OkHttp.
         assertTrue(AFR_PREFLIGHT_TOTAL_TIMEOUT_MS >= AFR_PREFLIGHT_OKHTTP_TIMEOUT_MS)
-        assertTrue(AFR_PREFLIGHT_NEXTLIB_TIMEOUT_MS < LEGACY_0_7_10_NEXTLIB_TIMEOUT_MS)
+        assertTrue(AFR_PREFLIGHT_FFMPEG_TIMEOUT_MS < LEGACY_0_7_10_FFMPEG_TIMEOUT_MS)
         assertTrue(AFR_PREFLIGHT_FALLBACK_TIMEOUT_MS < LEGACY_0_7_10_FALLBACK_TIMEOUT_MS)
         assertEquals(262_144L, FrameRateUtils.AFR_CDN_WARMUP_MAX_BYTES)
     }
@@ -65,7 +72,7 @@ class AfrPreflightPolicyTest {
     }
 
     @Test
-    fun `preflight header pipeline matches NextLib and extractor contracts`() {
+    fun `preflight header pipeline matches Ffmpeg and extractor contracts`() {
         val incoming = mapOf(
             "User-Agent" to "NuvioTV/0.7",
             "Range" to "bytes=0-65535",
@@ -75,14 +82,14 @@ class AfrPreflightPolicyTest {
         val streamHeaders = FrameRateUtils.streamHeadersForAfrProbe(incoming)
         val probeHeaders = FrameRateUtils.extractorProbeHeaders(incoming)
 
-        // NextLib path
+        // Ffmpeg path
         assertFalse(
-            "Range must never reach NextLib bypass decision",
+            "Range must never reach Ffmpeg bypass decision",
             streamHeaders.keys.any { it.equals("Range", ignoreCase = true) }
         )
         assertFalse(
-            "Auth streams must skip NextLib",
-            FrameRateUtils.shouldUseNextLibProbe(
+            "Auth streams must skip Ffmpeg",
+            FrameRateUtils.shouldUseFfmpegProbe(
                 "https://download.real-debrid.com/d/ABC/movie.mkv",
                 streamHeaders
             )
@@ -95,14 +102,14 @@ class AfrPreflightPolicyTest {
     }
 
     @Test
-    fun `public stream preflight still enables NextLib after UA injection`() {
+    fun `public stream preflight still enables Ffmpeg after UA injection`() {
         val incoming = mapOf(
             "User-Agent" to "Mozilla/5.0",
             "Range" to "bytes=0-"
         )
         val streamHeaders = FrameRateUtils.streamHeadersForAfrProbe(incoming)
         assertTrue(
-            FrameRateUtils.shouldUseNextLibProbe(
+            FrameRateUtils.shouldUseFfmpegProbe(
                 "https://public.cdn.example.com/releases/film.mkv",
                 streamHeaders
             )

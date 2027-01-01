@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Log op je telefoon in bij Nuvio. Je tv doet ondertussen de rest.</string>
+    <string name="setup_check_phone">Kijk op je telefoon</string>
+    <string name="setup_waiting_login">Wachten op inloggen bij Nuvio</string>
+</resources>

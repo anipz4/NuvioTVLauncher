@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">曲の一致を修正</string>
+    <string name="music_fix_match_pick">正しい曲を選択</string>
+    <string name="music_fix_match_search">別の曲を検索</string>
+    <string name="music_fix_match_used">使用中</string>
+    <string name="music_fix_match_note">選んだ曲は、この曲があるすべての場所と他のデバイスで使われます。</string>
+</resources>

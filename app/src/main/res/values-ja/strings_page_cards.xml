@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"ほかのページのカード"</string>
+    <string name="page_cards_page">"ページ"</string>
+    <string name="page_cards_same">"ホームと同じ"</string>
+</resources>

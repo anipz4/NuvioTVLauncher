@@ -174,14 +174,23 @@ class RecordingStartTest {
         init {
             val prefs = mockk<LiveTvPreferences>(relaxed = true)
             every { prefs.settings } returns settings
+            every { prefs.activeProfileId } returns MutableStateFlow(1)
+            every { prefs.activeProfileReady } returns MutableStateFlow(true)
             every { prefs.userState } returns MutableStateFlow(LiveUserState())
             every { prefs.pictureShapes } returns MutableStateFlow(emptyMap())
             every { prefs.playlists } returns MutableStateFlow(emptyList())
             coEvery { prefs.currentSettings() } returns LiveTvSettings()
             coEvery { prefs.collapsedPlaylists() } returns emptySet()
             every { repository.status } returns MutableStateFlow(LiveTvStatus())
+            // Notice text: no app resources in unit tests, so the values stand in for the sentence.
+            val text = mockk<android.content.Context> {
+                every { getString(any()) } returns ""
+                every { getString(any(), *anyVararg()) } answers { (args[1] as Array<*>).joinToString(" ") }
+            }
+            every { repository.localeContext() } returns text
             every { repository.channels } returns MutableStateFlow(emptyList())
             every { repository.programs } returns programs
+            every { repository.guideIsPartial } returns MutableStateFlow(false)
             every { repository.epgSources } returns MutableStateFlow(emptyList())
             every { repository.epgListsLoading } returns MutableStateFlow(false)
             every { repository.guideGeneration } returns MutableStateFlow(0)
@@ -195,9 +204,14 @@ class RecordingStartTest {
             every { scheduler.schedules } returns MutableStateFlow(emptyList())
             every { scheduler.series } returns MutableStateFlow(emptyList())
             every { playback.state } returns MutableStateFlow(LivePlaybackState(channelKey = channel.key))
-            every { playback.sleepAtMs } returns MutableStateFlow(null)
             every { playback.playingChannel } returns channel
             every { playback.liveUrlFor(channel) } returns channel.url
+            val recordingContext = mockk<android.content.Context>(relaxed = true)
+            every { recordingContext.getString(any(), *anyVararg()) } answers {
+                // Keep the reported storage error in the result regardless of locale.
+                secondArg<Array<out Any>>().joinToString(" ")
+            }
+            every { recorder.appContext } returns recordingContext
             every { recorder.recordings } returns MutableStateFlow(emptyList())
             every { recorder.activeFor(any()) } returns null
             every { recorder.prepareStorage(any()) } returns storage
@@ -206,11 +220,13 @@ class RecordingStartTest {
             every { recorder.start(channel = any(), url = any(), title = any(), episode = any(), description = any(),
                 programStartMs = any(), programStopMs = any(), stopAtMs = any(), startDelayMs = any(), preparedStorage = any()) } returns recording
             val sports = mockk<SportsRepository> {
+                every { this@mockk.settings } returns MutableStateFlow(com.nuvio.tv.livetv.sports.SportsSettings())
                 every { known } returns MutableStateFlow(emptyList())
                 every { matches } returns MutableStateFlow(emptyMap())
+                every { settings } returns MutableStateFlow(com.nuvio.tv.livetv.sports.SportsSettings())
             }
             viewModel = LiveTvViewModel(repository, prefs, playback, LiveTvSession(repository, prefs), channels, mockk(relaxed = true),
-                mockk(relaxed = true), layout, mockk(relaxed = true), recorder, scheduler, mockk(relaxed = true), sports, mockk(relaxed = true))
+                mockk(relaxed = true), layout, recorder, scheduler, mockk(relaxed = true), sports, mockk(relaxed = true), mockk(relaxed = true))
             store.put("recording", viewModel)
         }
     }

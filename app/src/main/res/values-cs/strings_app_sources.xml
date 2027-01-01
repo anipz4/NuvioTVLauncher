@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Streamovací aplikace na stránkách zdrojů</string>
+    <string name="app_sources_sub">Zobrazí streamovací aplikace v tomto zařízení, které film nebo epizodu mají, třeba Netflix nebo Prime Video, za ostatními zdroji a otevře je tam. JustWatch dostane název titulu a vaši zemi.</string>
+    <string name="app_sources_group">Streamovací aplikace</string>
+    <string name="app_sources_watch_on">Sledovat na %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Zkontrolujte epizodu v aplikaci</string>
+    <string name="app_sources_subscription">Předplatné</string>
+    <string name="app_sources_free">Zdarma</string>
+    <string name="app_sources_free_with_ads">Zdarma s reklamami</string>
+    <string name="app_sources_rent">Půjčení</string>
+    <string name="app_sources_buy">Koupě</string>
+</resources>

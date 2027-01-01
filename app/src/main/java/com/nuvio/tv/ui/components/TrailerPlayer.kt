@@ -42,7 +42,9 @@ import com.nuvio.tv.core.player.LetterboxDetector
 import com.nuvio.tv.core.player.LetterboxSampler
 import com.nuvio.tv.core.player.LetterboxTracker
 import com.nuvio.tv.core.player.LocalTrailerPlayerPool
+import com.nuvio.tv.core.player.PreviewAudioAttributes
 import com.nuvio.tv.core.player.TrailerPlayerPool
+import com.nuvio.tv.core.player.rememberBorrowedSound
 import com.nuvio.tv.data.local.SubtitleStyleSettings
 import com.nuvio.tv.data.trailer.TrailerSubtitleTrack
 import com.nuvio.tv.ui.screens.player.SUBTITLE_BASE_TEXT_SP
@@ -59,6 +61,7 @@ import androidx.media3.ui.SubtitleView
 import android.view.LayoutInflater
 import android.view.TextureView
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.screens.ambient.LocalAmbientIdleController
 import kotlinx.coroutines.delay
 
 private fun buildTrailerMediaItem(videoUrl: String, subtitle: TrailerSubtitleTrack?): MediaItem =
@@ -91,10 +94,10 @@ fun TrailerPlayer(
     onFirstFrameRendered: () -> Unit = {},
     muted: Boolean = false,
     /**
-     * The details page's trailer: with sound it takes the audio, so music playing in the background (Nuvio Music or
-     * another app) stops for it. Elsewhere (Home's trailers) the trailer leaves whatever is playing alone.
+     * With sound on, whatever else is playing pauses for the trailer and carries on after it (rememberBorrowedSound).
+     * Off over a film's own player, whose sound it must not stop.
      */
-    takesSound: Boolean = false,
+    takesSound: Boolean = true,
     seekRequestToken: Int = 0,
     seekDeltaMs: Long = 0L,
     onProgressChanged: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
@@ -103,6 +106,7 @@ fun TrailerPlayer(
     overscanZoom: Float = 1f,
     autoCropLetterbox: Boolean = false,
     detectLetterbox: Boolean = false,
+    showHandoffAtOnce: Boolean = false,
     modifier: Modifier = Modifier,
     enter: EnterTransition = fadeIn(animationSpec = tween(800)),
     exit: ExitTransition = fadeOut(animationSpec = tween(500)),
@@ -125,7 +129,8 @@ fun TrailerPlayer(
     val rootView = LocalView.current
     val incomingHandoff = remember(trailerUrl, resolvedPool) { resolvedPool?.pendingHandoffFor(trailerUrl) }
     val seamlessHandoff = remember(incomingHandoff, rootView) {
-        incomingHandoff?.sourceBounds?.coversView(rootView.width, rootView.height) == true
+        incomingHandoff != null &&
+            (showHandoffAtOnce || incomingHandoff.sourceBounds?.coversView(rootView.width, rootView.height) == true)
     }
     val hasRenderedFirstFrameState = remember(trailerUrl) { mutableStateOf(seamlessHandoff) }
     var hasRenderedFirstFrame by hasRenderedFirstFrameState
@@ -162,15 +167,17 @@ fun TrailerPlayer(
         }
     }
 
+    val borrowedSound = rememberBorrowedSound(
+        active = takesSound && !muted && isPlaying && trailerPlayer != null && hasRenderedFirstFrame,
+        lifecycleOwner = activityLifecycleOwner
+    )
+    val volume by rememberUpdatedState(if (muted || (takesSound && !borrowedSound)) 0f else 1f)
+
     // Configure player settings when acquired
-    LaunchedEffect(trailerPlayer, muted, cropToFill, takesSound) {
+    LaunchedEffect(trailerPlayer, volume, cropToFill) {
         val player = trailerPlayer ?: return@LaunchedEffect
-        player.volume = if (muted) 0f else 1f
-        // The player is shared: every trailer says whether it takes the audio.
-        player.setAudioAttributes(
-            androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-            takesSound && !muted
-        )
+        player.volume = volume
+        player.setAudioAttributes(PreviewAudioAttributes, false)
         player.videoScalingMode = if (cropToFill) {
             C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
         } else {
@@ -180,7 +187,7 @@ fun TrailerPlayer(
 
     LaunchedEffect(isPlaying, trailerUrl, trailerAudioUrl, trailerPlayer) {
         val player = trailerPlayer ?: return@LaunchedEffect
-        player.volume = if (muted) 0f else 1f
+        player.volume = volume
         if (isPlaying && trailerUrl != null) {
             if (resolvedPool?.isLoadedBy(ownerToken, trailerUrl) == true && player.currentMediaItem != null) {
                 player.playWhenReady = true
@@ -209,7 +216,7 @@ fun TrailerPlayer(
             }
             player.prepare()
             resolvedPool?.onMediaLoaded(ownerToken, trailerUrl)
-            lastBounds[0]?.let { resolvedPool?.onOwnerBounds(ownerToken, it) }
+            lastBounds[0]?.let { resolvedPool?.onOwnerBounds(ownerToken, it, zoomScale) }
             player.playWhenReady = true
         } else {
             hasRenderedFirstFrame = false
@@ -236,6 +243,7 @@ fun TrailerPlayer(
     }
 
     val letterboxDetectionEnabled = autoCropLetterbox || detectLetterbox
+    val idleController = LocalAmbientIdleController.current
     LaunchedEffect(letterboxDetectionEnabled, hasRenderedFirstFrame, trailerPlayer) {
         if (letterboxZoomLocked) return@LaunchedEffect
         letterboxZoom = 1f
@@ -248,6 +256,8 @@ fun TrailerPlayer(
                 delay(LetterboxDetector.SAMPLE_INTERVAL_MS)
                 if (LetterboxDetector.isSampleWindowOver(player.currentPosition, player.duration)) break
                 if (!player.isPlaying) continue
+                // Each grab holds up the screen for a moment, so it waits until the remote is left alone.
+                if (idleController?.isIdleFor(LETTERBOX_SAMPLE_IDLE_MS) == false) continue
                 val textureView = playerViewRef.value?.videoSurfaceView as? TextureView ?: continue
                 val bar = sampler.sample(textureView) ?: continue
                 letterboxZoom = tracker.onSample(bar) ?: continue
@@ -407,7 +417,7 @@ fun TrailerPlayer(
                     .onGloballyPositioned { coordinates ->
                         val bounds = coordinates.boundsInWindow()
                         lastBounds[0] = bounds
-                        resolvedPool?.onOwnerBounds(ownerToken, bounds)
+                        resolvedPool?.onOwnerBounds(ownerToken, bounds, zoomScale)
                     }
                     .clipToBounds()
                     .graphicsLayer {
@@ -459,3 +469,5 @@ private fun Rect.coversView(viewWidth: Int, viewHeight: Int): Boolean {
 }
 
 private const val FULL_SCREEN_SOURCE_COVERAGE = 0.95f
+
+private const val LETTERBOX_SAMPLE_IDLE_MS = 700L

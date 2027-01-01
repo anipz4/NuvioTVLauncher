@@ -5,12 +5,10 @@
 
 package com.nuvio.tv.ui.screens.player
 
-import com.nuvio.tv.mobile.mobileTap
+import com.nuvio.tv.ui.components.rowEdgeFade
 import com.nuvio.tv.ui.util.isRtlLayout
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.tv.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,7 +30,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -48,9 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.Key
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -65,6 +60,7 @@ import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.components.SourceStatusFilterChip
 import com.nuvio.tv.ui.components.StreamBadgeChips
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.livetv.ondemand.shownSourceName
 import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.util.toAbsoluteAlignment
 import androidx.compose.ui.res.stringResource
@@ -73,6 +69,8 @@ import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch as coroutineLaunch
 import com.nuvio.tv.ui.components.RefreshFilterChip
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.NuvioPlayerCard
+import androidx.compose.foundation.shape.CircleShape
 
 @Composable
 internal fun StreamItem(
@@ -80,6 +78,7 @@ internal fun StreamItem(
     focusRequester: FocusRequester? = null,
     requestInitialFocus: Boolean = true,
     isCurrentStream: Boolean = false,
+    lastUsed: Boolean = false,
     showFileSizeBadges: Boolean = true,
     showAddonLogo: Boolean = true,
     badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
@@ -109,10 +108,9 @@ internal fun StreamItem(
         }
     }
 
-    Card(
+    NuvioPlayerCard(
         onClick = onClick,
-        modifier = Modifier.mobileTap(onClick = { onClick() }) // A finger tap in the mobile view
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .then(if (focusRequester != null && requestInitialFocus) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 onFocusChanged?.invoke(it.isFocused)
@@ -123,25 +121,9 @@ internal fun StreamItem(
                     onUpKey(); true
                 } else false
             } else Modifier),
-        colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
-        ),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md)),
-        border = CardDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    NuvioTheme.spacing.hairline,
-                    if (isCurrentStream) NuvioTheme.colors.Primary.copy(alpha = 0.65f) else Color.Transparent
-                ),
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
-            ),
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
-            )
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.04f)
+        fill = NuvioTheme.colors.BackgroundElevated,
+        edge = BorderStroke(NuvioTheme.spacing.hairline, if (isCurrentStream) NuvioTheme.colors.Secondary.copy(alpha = 0.65f) else Color.Transparent),
+        lift = 1.04f
     ) {
         Row(
             modifier = Modifier
@@ -171,6 +153,7 @@ internal fun StreamItem(
                     ) {
                         Text(
                             text = streamName,
+                            modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 textDirection = streamName.contentTextDirection()
                             ),
@@ -178,19 +161,9 @@ internal fun StreamItem(
                         )
 
                         if (isCurrentStream) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(NuvioTheme.colors.Primary.copy(alpha = 0.2f))
-                                    .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.sources_playing),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NuvioTheme.colors.Primary
-                                )
-                            }
+                            com.nuvio.tv.ui.screens.stream.StreamBadge(stringResource(R.string.sources_playing))
                         }
+                        if (!isCurrentStream) com.nuvio.tv.ui.screens.stream.StreamHistoryBadge(stream, lastUsed)
                     }
                 }
 
@@ -237,7 +210,7 @@ internal fun StreamItem(
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
 
                     Text(
-                        text = stream.addonName,
+                        text = shownSourceName(stream.addonName),
                         style = MaterialTheme.typography.labelSmall.copy(
                             textDirection = stream.addonName.contentTextDirection()
                         ),
@@ -276,6 +249,8 @@ internal fun AddonFilterChips(
     externalFocusRequesters: List<FocusRequester>? = null,
     externalOrderedNames: List<String>? = null,
     onUpKey: (() -> Unit)? = null,
+    /** The arrow towards the row's start, on its first chip. */
+    onStartEdge: (() -> Unit)? = null,
     onFocusIndexChanged: (Int) -> Unit = {},
     chipListState: LazyListState = rememberLazyListState(),
     debugTag: String = "AddonFilterChips"
@@ -385,7 +360,7 @@ internal fun AddonFilterChips(
         state = chipListState,
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),
-        modifier = Modifier
+        modifier = Modifier.rowEdgeFade(chipListState)
             .onFocusChanged { focusState ->
                 val hasFocus = focusState.hasFocus
                 if (hasFocus && !chipRowHasFocus && isRtl) {
@@ -418,12 +393,12 @@ internal fun AddonFilterChips(
                         if (isRtl) {
                             if (currentIdx < lastIndex) { moveFocusTo(currentIdx + 1); true } else true
                         } else {
-                            if (currentIdx > 0) { moveFocusTo(currentIdx - 1); true } else true
+                            if (currentIdx > 0) { moveFocusTo(currentIdx - 1); true } else { onStartEdge?.invoke(); true }
                         }
                     }
                     androidx.compose.ui.input.key.Key.DirectionRight -> {
                         if (isRtl) {
-                            if (currentIdx > 0) { moveFocusTo(currentIdx - 1); true } else true
+                            if (currentIdx > 0) { moveFocusTo(currentIdx - 1); true } else { onStartEdge?.invoke(); true }
                         } else {
                             if (currentIdx < lastIndex) { moveFocusTo(currentIdx + 1); true } else true
                         }
@@ -478,7 +453,7 @@ internal fun AddonFilterChips(
             val isSelectable = addon in addons && chipStatus == SourceChipStatus.SUCCESS
             val requesterIdx = if (hasRefresh) i + 2 else i + 1
             SourceStatusFilterChip(
-                name = addon,
+                name = shownSourceName(addon),
                 isSelected = selectedAddon == addon,
                 status = chipStatus,
                 isSelectable = isSelectable,

@@ -8,6 +8,7 @@ import com.nuvio.tv.livetv.sync.CloudPreferencePatch
 import com.nuvio.tv.livetv.sync.DeviceSettingsBackup
 import com.nuvio.tv.livetv.sync.PlaybackSettingsBackup
 import com.nuvio.tv.livetv.sync.SyncParts
+import com.nuvio.tv.settings.sharing.SharingPolicy
 import com.nuvio.vpn.android.VpnBackup
 import io.mockk.Runs
 import io.mockk.every
@@ -30,10 +31,13 @@ class RecordingOptimizationPreferencesTest {
     private lateinit var preferences: LiveTvPreferences
 
     @Before fun setup() {
+        // As the app does at start: sharing choices saved in memory for the test.
+        com.nuvio.tv.settings.sharing.SharingPolicy.install(null) { true }
         directory = Files.createTempDirectory("recording-optimization-prefs").toFile()
         val context = mockk<Context>(relaxed = true) {
             every { applicationContext } returns this
             every { filesDir } returns directory
+            every { getExternalFilesDir(any()) } returns null
         }
         val profileManager = mockk<ProfileManager> {
             every { activeProfileId } returns MutableStateFlow(1)
@@ -47,10 +51,12 @@ class RecordingOptimizationPreferencesTest {
         mockkStatic(VpnBackup::class)
         every { VpnBackup.prepareExport(any<Context>(), null) } returns "{\"version\":1,\"profiles\":[]}"
         every { VpnBackup.restoreSetup(any<Context>(), any<String>()) } just Runs
+        SharingPolicy.install(null) { true }
     }
 
     @After fun cleanup() {
         unmockkStatic(VpnBackup::class)
+        kotlinx.coroutines.runBlocking { preferences.close() } // Stop its stores and jobs before the folder goes
         directory.deleteRecursively()
     }
 
@@ -151,6 +157,7 @@ class RecordingOptimizationPreferencesTest {
 
     @Test fun `selective sync cannot put compression in Behavior Look or settings only uploads`() {
         fun parts(behavior: Boolean, look: Boolean): SyncParts = SyncParts(mockk<SharedPreferences> {
+            every { contains(any()) } returns false
             every { getBoolean(any(), any()) } answers {
                 when (firstArg<String>()) {
                     "sync_part_BEHAVIOR" -> behavior
@@ -168,6 +175,7 @@ class RecordingOptimizationPreferencesTest {
             names.forEach { key ->
                 assertNull(SyncParts.partOf(key))
                 assertFalse(parts.strip(saved).has(key))
+                // Since 1.2.0 the old compression choices are left out on both sides.
                 assertFalse(parts.keep(saved, local).has(key))
                 assertFalse(parts.freshen(local, saved).has(key))
             }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED काला</string>
+    <string name="look_fine_tune">"बारीक़ समायोजन"</string>
+    <string name="look_one_theme">हर जगह एक ही थीम इस्तेमाल करें</string>
+    <string name="look_same_as_theme">मुख्य थीम जैसा ही</string>
+    <string name="look_posters">पोस्टर और कार्ड</string>
+    <string name="look_title_pages">टाइटल पेज</string>
+    <string name="look_live">लाइव टीवी और खेल</string>
+    <string name="look_player">प्लेयर और सबटाइटल</string>
+    <string name="look_text">टेक्स्ट और आकार</string>
+    <string name="look_modern">आधुनिक</string>
+    <string name="look_hide_until_opened">साइडबार छिपाएँ</string>
+    <string name="look_hide_until_opened_sub">खोलने के लिए बायाँ दबाएँ</string>
+    <string name="look_divider_lines">विभाजक रेखाएँ</string>
+    <string name="look_divider_lines_sub">पेजों के समूहों के बीच पतली रेखाएँ</string>
+    <string name="look_reset">%1$s रीसेट करें</string>
+    <string name="look_reset_sub">इन सेटिंग्स को शुरुआती स्थिति में लौटाता है</string>
+    <string name="look_darkness_sub">गाइड और प्ले बार कितने गहरे हैं</string>
+    <string name="look_phone_tablet">फ़ोन और टैबलेट</string>
+    <string name="look_same_as_tv">टीवी जैसा ही</string>
+    <string name="look_same_as_tv_sub">फ़ोन और टैबलेट को अपनी थीम देने के लिए इसे बंद करें</string>
+    <string name="look_black_about">AMOLED और OLED स्क्रीन के लिए पूरा काला</string>
+    <string name="look_theme">थीम</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">साइडबार: थीम</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">मेनू बार: थीम</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">क्विक सेटिंग्स: थीम</string>
+    <string name="look_about_classic">ठोस, गहरे पैनल</string>
+    <string name="look_about_glass">हल्के धुंधलेपन वाले पारदर्शी पैनल</string>
+    <string name="look_about_material">हल्के पेस्टल रंग और ज़्यादा गोल आकार</string>
+</resources>

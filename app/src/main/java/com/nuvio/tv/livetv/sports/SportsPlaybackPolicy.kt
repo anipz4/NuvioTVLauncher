@@ -2,8 +2,19 @@ package com.nuvio.tv.livetv.sports
 
 import java.util.concurrent.CancellationException
 
-/** Work a movie can defer, without turning off requested sports notifications or scoreboards. */
+/** Sports updates and score overlays during playback. */
 internal object SportsPlaybackPolicy {
+    /** A Sports selection only applies to the station that was actually tuned. */
+    fun watchedEventId(
+        channelKey: String?,
+        liveGameId: String?,
+        selected: SportsWatchLaunch.SingleSelection?,
+        lastGameOnThisTune: String? = null,
+    ): String? {
+        if (channelKey == null) return null
+        return liveGameId ?: lastGameOnThisTune ?: selected?.takeIf { it.channelKey == channelKey }?.eventId
+    }
+
     fun requiredLeagues(
         settings: SportsSettings,
         follows: SportsFollows,
@@ -25,7 +36,7 @@ internal object SportsPlaybackPolicy {
         // Per-game alerts are independent of the global followed-team alert setting.
         out += follows.alertGames.filter { it.startMs > now - 12 * 60 * 60_000L }.map { it.leagueId }
         val eventIds = follows.reminders.mapTo(HashSet()) { it.eventId }
-        if (settings.showInSidebar && settings.pinnedScores && !settings.hideScores) eventIds += pinnedGames
+        if (settings.inUse && settings.pinnedScores && !settings.hideScores) eventIds += pinnedGames
         out += events.filter { it.id in eventIds }.map { it.leagueId }
         return out
     }

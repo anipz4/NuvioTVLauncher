@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">תיקון התאמת השיר</string>
+    <string name="music_fix_match_pick">בחירת השיר הנכון</string>
+    <string name="music_fix_match_search">חיפוש שיר אחר</string>
+    <string name="music_fix_match_used">בשימוש</string>
+    <string name="music_fix_match_note">הבחירה שלך תקפה בכל מקום שבו השיר נמצא, וגם במכשירים האחרים שלך.</string>
+</resources>

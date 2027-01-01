@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_phone_title">Lägg till i Nuvio + IPTV</string>
+    <string name="iptv_phone_title">Lägg till i Nuvio Launcher</string>
     <string name="iptv_phone_connected_to">Ansluten till %1$s</string>
     <string name="iptv_phone_heading">Lägg till på din TV</string>
     <string name="iptv_phone_instructions">Fyll i det här och tryck på Skicka till TV. Det visas på din TV direkt.</string>
@@ -16,8 +16,6 @@
     <string name="iptv_phone_server_label">Server</string>
     <string name="iptv_phone_username_label">Användarnamn</string>
     <string name="iptv_phone_password_label">Lösenord</string>
-    <string name="iptv_phone_include_live">Inkludera TV-kanaler</string>
-    <string name="iptv_phone_include_vod">Inkludera filmer &amp; serier (On Demand)</string>
     <string name="iptv_phone_epg_label">EPG-länk</string>
     <string name="iptv_phone_send">Skicka till TV</string>
     <string name="iptv_phone_network_note">Fungerar bara på samma Wi‑Fi som din TV. Sidan slutar fungera när du stänger skärmen på din TV.</string>
@@ -37,4 +35,12 @@
     <string name="iptv_phone_inclusion_missing">Aktivera TV-kanaler eller filmer &amp; serier.</string>
     <string name="iptv_phone_epg_missing">Klistra in EPG-länken.</string>
     <string name="iptv_phone_kind_missing">Välj vad som ska läggas till.</string>
+    <string name="iptv_phone_sent">Skickat. Titta på din TV.</string>
+    <string name="iptv_phone_mode_add">Lägg till ny</string>
+    <string name="iptv_phone_mode_edit">Redigera befintlig</string>
+    <string name="iptv_phone_edit_pick">Tryck på den du vill ändra.</string>
+    <string name="iptv_phone_edit_locked">Inloggningarna för spellistor är låsta. Öppna en spellista för redigering på din TV, ange PIN-koden och skanna sedan koden igen.</string>
+    <string name="iptv_phone_edit_gone">Den finns inte längre på din TV.</string>
+    <string name="iptv_phone_keep_saved">Lämna tomt för att behålla det sparade</string>
+    <string name="iptv_phone_edit_saved">%1$s har sparats. Din TV uppdaterar nu.</string>
 </resources>

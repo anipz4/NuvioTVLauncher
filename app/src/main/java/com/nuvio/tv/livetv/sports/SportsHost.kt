@@ -1,5 +1,7 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.ui.theme.NuvioColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,10 +37,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.nuvio.tv.R
+import com.nuvio.tv.livetv.mui.rememberSpread
 import com.nuvio.tv.livetv.ui.LiveText
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -47,7 +52,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.delay
-import com.nuvio.tv.R
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -59,6 +63,7 @@ interface SportsEntryPoint {
 
 /** Opens Live TV full screen on whatever it's now playing (or about to replay). */
 fun openLiveTvFullscreen(navController: NavController) {
+    if (com.nuvio.tv.mobile.PlayOnTv.hasChannel) return
     // The shared video view starts full screen on its first frame. Going through the player
     // alias as well would open this destination twice and briefly expose the guide.
     com.nuvio.tv.livetv.ui.LiveTvFullscreen.request()
@@ -97,33 +102,50 @@ fun SportsHost(navController: NavController) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     val settings by repo.settings.collectAsState()
-    if (!settings.showInSidebar) return
+    if (!settings.inUse) return
 
     // ---- reminders
     var due by remember { mutableStateOf<Pair<SportsEvent, String>?>(null) }
-    // Switch automatically: the game and channel to switch to, and the countdown showing.
-    var armed by remember { mutableStateOf<Pair<SportsEvent, ChannelMatch>?>(null) }
+    // Switch automatically: the games and channels to switch to, and the countdown showing.
+    var armed by remember { mutableStateOf<List<Pair<SportsEvent, ChannelMatch>>>(emptyList()) }
     var countdown by remember { mutableStateOf<Pair<SportsEvent, ChannelMatch>?>(null) }
+    fun disarm(eventId: String) { armed = armed.filterNot { it.first.id == eventId } }
     fun switchNow(ev: SportsEvent, m: ChannelMatch) {
-        armed = null; countdown = null; due = null
+        countdown?.let { disarm(it.first.id) }
+        disarm(ev.id); countdown = null; due = null
         repo.dropReminder(ev.id)
         entry.sportsPlayback().play(m.channel)
         openLiveTvFullscreen(navController)
     }
     // A minute before the start: ten seconds' warning (Cancel stops it), then the switch.
-    LaunchedEffect(armed) {
-        val (ev, m) = armed ?: return@LaunchedEffect
+    val upNext = armed.minByOrNull { it.first.startMs }
+    LaunchedEffect(upNext) {
+        val (ev, m) = upNext ?: return@LaunchedEffect
         val at = maxOf(ev.startMs - 60_000L, System.currentTimeMillis() + 10_000L)
         delay((at - 10_000L - System.currentTimeMillis()).coerceAtLeast(0L))
-        if (armed?.first?.id != ev.id) return@LaunchedEffect
+        if (armed.none { it.first.id == ev.id }) return@LaunchedEffect
+        // Postponed or finished since it was set.
+        val current = repo.events.value.firstOrNull { it.id == ev.id } ?: ev
+        if (!SportsSwitches.stillOn(current, System.currentTimeMillis())) { disarm(ev.id); return@LaunchedEffect }
         due = null
         countdown = ev to m
     }
     val shown = remember { HashSet<String>() }
+    // When the reminder showing came due (see ReminderAge).
+    val dueAt = remember { longArrayOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(15_000)
-            if (due != null) continue
+            val waiting = due
+            if (waiting != null) {
+                // It came due while the app was in the background and was never seen: dropped,
+                // as its own two minutes would have, rather than shown on the way back.
+                if (com.nuvio.tv.livetv.reminders.ReminderAge.expired(dueAt[0], System.currentTimeMillis())) {
+                    due = null
+                    if (armed.none { it.first.id == waiting.first.id }) repo.dropReminder(waiting.first.id)
+                }
+                continue
+            }
             val s = repo.settings.value
             val f = repo.follows.value
             val now = System.currentTimeMillis()
@@ -136,7 +158,7 @@ fun SportsHost(navController: NavController) {
                         (ev.leagueId in f.pins && SportsCatalog.league(ev.leagueId)?.kind == LeagueKind.EVENT))
             } else emptyList()
             val next = (manual + auto).distinctBy { it.id }.firstOrNull { ev ->
-                ev.id !in shown && ev.hasTime && now >= ev.startMs - lead - 30_000 && now < ev.startMs + 10 * 60_000L
+                ev.id !in shown && ev.hasTime && now >= ev.startMs - lead - 30_000 && SportsSwitches.stillOn(ev, now)
             } ?: run {
                 // A reminder whose game isn't in today's feed any more: still remind at its time.
                 f.reminders.firstOrNull { r -> r.eventId !in shown && events.none { it.id == r.eventId } && now >= r.startMs - lead && now < r.startMs + 10 * 60_000L }
@@ -148,8 +170,9 @@ fun SportsHost(navController: NavController) {
                 shown += next.id
                 // Switches by itself (this game's choice, or the setting) to a channel we're sure of.
                 val best = repo.bestChannel(next.id, requireSure = true)
-                if (best != null && repo.switchesFor(next)) armed = next to best
+                if (best != null && repo.switchesFor(next)) armed = SportsSwitches.add(armed, next to best)
                 val mins = ((next.startMs - now) / 60_000L).toInt()
+                dueAt[0] = now
                 due = next to when {
                     mins <= 0 -> sportsText(R.string.sportsui_starting_now)
                     mins == 1 -> sportsText(R.string.sportsui_starting_in_minute)
@@ -164,25 +187,28 @@ fun SportsHost(navController: NavController) {
         }
     }
     countdown?.let { (ev, m) ->
-        SwitchCountdown(
+        // It can come due while the app is in the background, and would only show on the way back.
+        val late = remember(ev.id) { !SportsSwitches.stillOn(ev, System.currentTimeMillis()) }
+        if (late) LaunchedEffect(ev.id) { disarm(ev.id); countdown = null }
+        else SwitchCountdown(
             ev = ev, match = m,
             onSwitch = { switchNow(ev, m) },
-            onCancel = { armed = null; countdown = null; repo.dropReminder(ev.id) }
+            onCancel = { disarm(ev.id); countdown = null; repo.dropReminder(ev.id) }
         )
     }
     due?.let { (ev, heading) ->
-        val switching = armed?.takeIf { it.first.id == ev.id }
+        val switching = armed.firstOrNull { it.first.id == ev.id }
         ReminderDialog(
             ev = ev,
             heading = heading,
             best = repo.bestChannel(ev.id),
             switchingTo = switching?.second,
             switchAt = switching?.let { maxOf(ev.startMs - 60_000L, System.currentTimeMillis() + 10_000L) },
-            onDontSwitch = { armed = null },
+            onDontSwitch = { disarm(ev.id) },
             onWatch = { m -> switchNow(ev, m) },
             onOpen = {
                 due = null
-                armed = null
+                disarm(ev.id)
                 repo.dropReminder(ev.id)
                 // Back on the game: the page you were on when the reminder came up.
                 val from = when (navController.currentDestination?.route) {
@@ -201,7 +227,7 @@ fun SportsHost(navController: NavController) {
             onDismiss = {
                 due = null
                 // Still switching (closing the message doesn't cancel that): keep the reminder until then.
-                if (armed?.first?.id != ev.id) repo.dropReminder(ev.id)
+                if (armed.none { it.first.id == ev.id }) repo.dropReminder(ev.id)
             }
         )
     }
@@ -238,21 +264,21 @@ private fun ReminderDialog(
 ) {
     val first = remember(ev.id) { FocusRequester() }
     LaunchedEffect(ev.id) { delay(120_000); onDismiss() }
-    val use24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    val use24h = com.nuvio.tv.livetv.ui.LiveClock.use24h
     SportsDialog(onDismiss = onDismiss, width = 480.dp, header = { GameHeaderBands(ev, hideScores = true) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SportsBadge(heading.uppercase(), NuvioTheme.colors.Secondary, NuvioTheme.colors.OnSecondary)
             Spacer(Modifier.width(8.dp))
             LiveText(
                 listOfNotNull(SportsCatalog.league(ev.leagueId)?.name, best?.channel?.name ?: ev.broadcasts.firstOrNull()).joinToString(" · "),
-                color = SportsLook.Dim, size = 12.sp
+                color = SportsLook.Dim, size = SportsType.Small
             )
         }
         if (switchingTo != null && switchAt != null) {
             Spacer(Modifier.height(6.dp))
             LiveText(
                 sportsText(R.string.sportsui_switches_by_itself, switchingTo.channel.name, com.nuvio.tv.livetv.ui.formatClock(switchAt, use24h)),
-                color = Color.White, size = 13.sp
+                color = NuvioColors.TextPrimary, size = SportsType.Body
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -279,7 +305,7 @@ private fun SwitchCountdown(ev: SportsEvent, match: ChannelMatch, onSwitch: () -
         Row(verticalAlignment = Alignment.CenterVertically) {
             SportsBadge(sportsText(R.string.sportsui_switching_in, left), NuvioTheme.colors.Secondary, NuvioTheme.colors.OnSecondary)
             Spacer(Modifier.width(8.dp))
-            LiveText(match.channel.name, color = SportsLook.Dim, size = 12.sp)
+            LiveText(match.channel.name, color = SportsLook.Dim, size = SportsType.Small)
         }
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -293,25 +319,27 @@ private fun SwitchCountdown(ev: SportsEvent, match: ChannelMatch, onSwitch: () -
 /** "Bears score!" (or "Full time"): the game's two bands with the score, in the corner for a few seconds. */
 @Composable
 private fun ScoringAlertCard(a: SportsAlert) {
+    val context = LocalContext.current
     val ev = a.event
     val sides = ev.ordered(a.league.sport)
     Column(
         Modifier
             .padding(top = 28.dp, end = 32.dp)
             .width(300.dp)
+            .background(SportsLook.Ink, RoundedCornerShape(NuvioTheme.radii.lg)) // Solid: it lies over any page, and the card itself may be see-through
             .sportsFrame(focused = false, playing = true, accent = SportsLook.Flash)
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (a.final) SportsBadge(if (a.league.sport == Sport.FOOTBALL || a.league.sport == Sport.HANDBALL) sportsText(R.string.sportsui_full_time_caps) else sportsText(R.string.sportsui_final_caps), Color.White, SportsLook.Ink)
+            if (a.final) SportsBadge(if (a.league.sport == Sport.FOOTBALL || a.league.sport == Sport.HANDBALL) sportsText(R.string.sportsui_full_time_caps) else sportsText(R.string.sportsui_final_caps), NuvioColors.TextPrimary, SportsLook.Ink)
             else SportsBadge(sportsText(R.string.sportsui_flash_score, a.team.name.uppercase()), SportsLook.Flash, SportsLook.Ink)
             Spacer(Modifier.weight(1f))
-            if (!a.final) ev.status?.let { LiveText(it, color = Color.White, size = 11.sp, weight = FontWeight.Black) }
+            if (!a.final) displayStatus(context, ev)?.let { LiveText(it, color = Color.White, size = 11.sp, weight = FontWeight.Black) }
         }
         if (sides.size == 2) {
             val lead = sides.maxByOrNull { it.score?.toDoubleOrNull() ?: 0.0 }
             val tied = sides[0].score == sides[1].score
             sides.forEach { s ->
-                TeamBand(ev.id, s, showScore = true, dim = !tied && s != lead, followed = false, modifier = Modifier.height(40.dp), logo = 28.dp, name = 13.sp, score = 20.sp)
+                TeamBand(ev.id, s, showScore = true, dim = !tied && s != lead, followed = false, modifier = Modifier.height(40.dp), logo = 28.dp, name = SportsType.Body, score = SportsType.Large)
             }
         }
     }
@@ -319,7 +347,7 @@ private fun ScoringAlertCard(a: SportsAlert) {
 
 /**
  * The score on Live TV's info bar, when the channel is showing a game we're sure about:
- * "CHI 24 – 17 DET · 3rd · 4:12". Nothing when Sports is off or scores are hidden.
+ * "CHI 24 – 17 DET · 3rd · 4:12", with the point spread when that is on. Nothing when Sports is off or scores are hidden.
  */
 @Composable
 fun SportsScoreTag(channelKey: String?) {
@@ -330,14 +358,14 @@ fun SportsScoreTag(channelKey: String?) {
     } ?: return
     val settings by repo.settings.collectAsState()
     val scores by SportsLive.byChannel.collectAsState()
-    if (!settings.showInSidebar || !settings.scoreOnInfoBar || settings.hideScores) return
+    if (!settings.inUse || !settings.scoreOnInfoBar || settings.hideScores) return
     val ev = scores[channelKey] ?: return
     val league = SportsCatalog.league(ev.leagueId) ?: return
     val sides = ev.ordered(league.sport)
     if (sides.size != 2) return
     Spacer(Modifier.width(6.dp))
     Row(
-        Modifier.clip(RoundedCornerShape(6.dp)).background(SportsLook.Card).border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp)),
+        Modifier.clip(RoundedCornerShape(6.dp)).background(SportsLook.Card).border(1.dp, NuvioColors.TextPrimary.copy(alpha = 0.14f), RoundedCornerShape(6.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         sides.forEachIndexed { i, s ->
@@ -345,13 +373,18 @@ fun SportsScoreTag(channelKey: String?) {
                 Modifier.background(bandColor(teamColor(s.team))).padding(horizontal = 6.dp, vertical = 1.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LiveText(s.team.abbr.ifBlank { s.team.name }, color = Color.White, size = 10.sp, weight = FontWeight.Black)
+                LiveText(s.team.abbr.ifBlank { s.team.name }, color = NuvioColors.TextPrimary, size = SportsType.Tiny, weight = FontWeight.Black)
                 Spacer(Modifier.width(4.dp))
-                ScoreLabel(ev.id, s.score.orEmpty(), dim = false, size = 11.sp, teamId = s.team.id)
+                ScoreLabel(ev.id, s.score.orEmpty(), dim = false, size = SportsType.Small, teamId = s.team.id)
             }
             if (i == 0) Box(Modifier.width(1.dp).height(14.dp).background(SportsLook.Divider))
         }
-        ev.status?.let { LiveText(it, color = Color.White, size = 10.sp, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp)) }
+        displayStatus(context, ev)?.let { LiveText(it, color = Color.White, size = 10.sp, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp)) }
+        // Point Spread: the line, and whether the favourite is covering it right now.
+        rememberSpread(ev, settings.hideScores)?.let {
+            Box(Modifier.width(1.dp).height(14.dp).background(SportsLook.Divider))
+            LiveText(it.short, color = it.color, size = 10.sp, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))  // theme-check: ok: the size of the bar
+        }
     }
 }
 
@@ -370,7 +403,7 @@ fun SportsCornerCard(channelKey: String?, use24h: Boolean, modifier: Modifier = 
     } ?: return
     val settings by repo.settings.collectAsState()
     val cards by SportsLive.cardByChannel.collectAsState()
-    if (!settings.showInSidebar || !settings.scoreOnInfoBar || !settings.cornerCard) return
+    if (!settings.inUse || !settings.scoreOnInfoBar || !settings.cornerCard) return
     val ev = cards[channelKey] ?: return
     val league = SportsCatalog.league(ev.leagueId) ?: return
     val sides = ev.ordered(league.sport)
@@ -387,13 +420,13 @@ fun SportsCornerCard(channelKey: String?, use24h: Boolean, modifier: Modifier = 
                 val lead = if (showScore) sides.maxByOrNull { it.score?.toDoubleOrNull() ?: 0.0 } else null
                 val tied = showScore && sides[0].score == sides[1].score
                 sides.forEach { s ->
-                    TeamBand(ev.id, s, showScore, showScore && !tied && s != lead, followed = false, modifier = Modifier.weight(1f), logo = 26.dp, name = 12.sp, score = 19.sp)
+                    TeamBand(ev.id, s, showScore, showScore && !tied && s != lead, followed = false, modifier = Modifier.weight(1f), logo = 26.dp, name = SportsType.Small, score = SportsType.Large)
                 }
             } else {
                 EventBand(ev, league, league.sport, Modifier.fillMaxSize())
             }
         }
-        StatusColumn(ev, playing = false, now = now, use24h = use24h, hideScores = settings.hideScores, modifier = Modifier.width(112.dp))
+        StatusColumn(ev, playing = false, now = now, use24h = use24h, hideScores = settings.hideScores, modifier = Modifier.width(112.dp), spread = rememberSpread(ev, settings.hideScores))
     }
 }
 
@@ -410,7 +443,7 @@ fun rememberLiveGameOn(channelKey: String?): SportsEvent? {
     } ?: return null
     val settings by repo.settings.collectAsState()
     val cards by SportsLive.cardByChannel.collectAsState()
-    if (!settings.showInSidebar) return null
+    if (!settings.inUse) return null
     val ev = cards[channelKey] ?: return null
     return ev.takeIf { it.away != null && it.home != null }
 }
@@ -460,25 +493,25 @@ fun SportsPosterCard(ev: SportsEvent, modifier: Modifier = Modifier) {
                     // A long score (112 – 124) steps down instead of running off the poster.
                     val size = (h.value * (if (a.length + b.length >= 6) 0.10f else 0.12f)).sp
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LiveText(a, color = Color.White.copy(alpha = if (dimA) 0.6f else 1f), size = size, weight = FontWeight.Black, shadow = true)
-                        LiveText(" – ", color = Color.White, size = size, weight = FontWeight.Black, shadow = true)
-                        LiveText(b, color = Color.White.copy(alpha = if (dimB) 0.6f else 1f), size = size, weight = FontWeight.Black, shadow = true)
+                        LiveText(a, color = NuvioColors.TextPrimary.copy(alpha = if (dimA) 0.6f else 1f), size = size, weight = FontWeight.Black, shadow = true)
+                        LiveText(" – ", color = NuvioColors.TextPrimary, size = size, weight = FontWeight.Black, shadow = true)
+                        LiveText(b, color = NuvioColors.TextPrimary.copy(alpha = if (dimB) 0.6f else 1f), size = size, weight = FontWeight.Black, shadow = true)
                     }
                 } else {
-                    LiveText("vs", color = Color.White, size = (h.value * 0.10f).sp, weight = FontWeight.Black, maxLines = 1, shadow = true)
+                    LiveText(sportsText(R.string.iptv_calendar_vs), color = NuvioColors.TextPrimary, size = (h.value * 0.10f).sp, weight = FontWeight.Black, maxLines = 1, shadow = true)
                 }
                 if (!tiny) {
-                    val status = ev.status?.takeIf { it.isNotBlank() }
+                    val status = displayStatus(context, ev, hideScores)?.takeIf { it.isNotBlank() }
                     val live = ev.state == GameState.LIVE
                     if (live || status != null) {
                         Spacer(Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (live) {
-                                com.nuvio.tv.livetv.ui.LiveTag("● " + sportsText(R.string.sportsui_live), SportsLook.Live, Color.White)
+                                com.nuvio.tv.livetv.ui.LiveTag("● " + sportsText(R.string.sportsui_live), SportsLook.Live, NuvioColors.TextPrimary)
                                 if (status != null) Spacer(Modifier.width(6.dp))
                             }
                             status?.let {
-                                LiveText(it, color = Color.White, size = (h.value * 0.055f).coerceAtLeast(9f).sp, weight = FontWeight.Bold, maxLines = 1, shadow = true)
+                                LiveText(it, color = NuvioColors.TextPrimary, size = (h.value * 0.055f).coerceAtLeast(9f).sp, weight = FontWeight.Bold, maxLines = 1, shadow = true)
                             }
                         }
                     }

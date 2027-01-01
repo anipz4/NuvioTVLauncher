@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">ソースページの配信アプリ</string>
+    <string name="app_sources_sub">このデバイスの配信アプリ（Netflix や Prime Video など）のうち、その映画やエピソードがあるものを他のソースの後に表示し、アプリで開きます。JustWatch に作品名と国が送られます。</string>
+    <string name="app_sources_group">配信アプリ</string>
+    <string name="app_sources_watch_on">%1$s で見る</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · アプリでエピソードを確認してください</string>
+    <string name="app_sources_subscription">サブスクリプション</string>
+    <string name="app_sources_free">無料</string>
+    <string name="app_sources_free_with_ads">無料（広告あり）</string>
+    <string name="app_sources_rent">レンタル</string>
+    <string name="app_sources_buy">購入</string>
+</resources>

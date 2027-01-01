@@ -30,6 +30,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import javax.inject.Inject
+import com.nuvio.tv.data.local.setAllowLargeTargetBuffer
+import com.nuvio.tv.data.local.setBufferBudgetManaged
+import com.nuvio.tv.data.local.setDv7HandlingMode
+import com.nuvio.tv.data.local.setForceOpticalPassthrough
+import com.nuvio.tv.data.local.setFrameRateMatchingMode
+import com.nuvio.tv.data.local.setStripHdr10PlusSei
 
 /** Settings > Playback > "Set up for this TV". */
 @Composable
@@ -38,7 +44,6 @@ internal fun PlaybackTvSetupSection(viewModel: TvSetupViewModel = hiltViewModel(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.check() }
     var applied by remember { mutableStateOf<Int?>(null) }
-
     SettingsNote(stringResource(R.string.tv_setup_intro))
     val facts = state.facts
     if (facts == null) {
@@ -133,7 +138,12 @@ class TvSetupViewModel @Inject constructor(
     val state: StateFlow<State> = _state.asStateFlow()
     private val store by lazy { context.getSharedPreferences("tv_setup", Context.MODE_PRIVATE) }
 
-    fun check() {
+    /** The first-run setup: what fits this TV, without asking. Undo stays in Settings. */
+    fun applyInSetup() {
+        viewModelScope.launch { check().join(); applyAll {} }
+    }
+
+    fun check() =
         viewModelScope.launch {
             val facts = withContext(Dispatchers.Default) { TvSetup.readFacts(context) }
             val player = playerSettings.playerSettings.first()
@@ -144,7 +154,6 @@ class TvSetupViewModel @Inject constructor(
                 canUndo = store.contains(UNDO)
             )
         }
-    }
 
     /** Applies every suggestion based on a fact; what was there before is saved for Undo. */
     fun applyAll(done: (Int) -> Unit) {

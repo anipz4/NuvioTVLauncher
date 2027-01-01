@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Đen AMOLED</string>
+    <string name="look_fine_tune">Tinh chỉnh</string>
+    <string name="look_one_theme">Dùng một chủ đề ở mọi nơi</string>
+    <string name="look_same_as_theme">Giống chủ đề chính</string>
+    <string name="look_posters">Áp phích &amp; Thẻ</string>
+    <string name="look_title_pages">Trang phim</string>
+    <string name="look_live">TV trực tiếp &amp; Thể thao</string>
+    <string name="look_player">Trình phát &amp; Phụ đề</string>
+    <string name="look_text">Chữ &amp; Kích thước</string>
+    <string name="look_modern">Hiện đại</string>
+    <string name="look_hide_until_opened">Ẩn thanh bên</string>
+    <string name="look_hide_until_opened_sub">Nhấn Trái để mở</string>
+    <string name="look_divider_lines">Đường phân cách</string>
+    <string name="look_divider_lines_sub">Các đường mảnh giữa các nhóm trang</string>
+    <string name="look_reset">Đặt lại %1$s</string>
+    <string name="look_reset_sub">Đưa các cài đặt này về như ban đầu</string>
+    <string name="look_darkness_sub">Độ tối của lịch phát sóng và thanh phát</string>
+    <string name="look_phone_tablet">Điện thoại &amp; Máy tính bảng</string>
+    <string name="look_same_as_tv">Giống TV</string>
+    <string name="look_same_as_tv_sub">Tắt để điện thoại và máy tính bảng có chủ đề riêng</string>
+    <string name="look_black_about">Đen tuyền cho màn hình AMOLED và OLED</string>
+    <string name="look_theme">Chủ đề</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Thanh bên: Chủ đề</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Thanh menu: Chủ đề</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Cài đặt nhanh: Chủ đề</string>
+    <string name="look_about_classic">Bảng tối, đặc</string>
+    <string name="look_about_glass">Bảng trong suốt với hiệu ứng mờ nhẹ</string>
+    <string name="look_about_material">Màu pastel dịu và hình dạng tròn hơn</string>
+</resources>

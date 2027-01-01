@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">時間制限</string>
+    <string name="time_limits_description">1日の上限とロック時間（%1$sのPINで開きます）</string>
+    <string name="time_limits_off">オフ</string>
+    <string name="time_limits_on">オン</string>
+    <string name="time_limits_pin_support">このプロフィールの時間制限を変更するには、メインプロフィールのPINを入力してください。</string>
+    <string name="time_limits_watched">今日の視聴: %1$s</string>
+    <string name="time_limits_watched_left">今日の視聴: %1$s · 残り: %2$s</string>
+    <string name="time_limits_nothing">まだなし</string>
+    <string name="time_limits_none_left">なし</string>
+    <string name="time_limits_locked_now">%1$sまでロック中</string>
+    <string name="time_limits_daily">1日の上限</string>
+    <string name="time_limits_daily_subtitle">映画、番組、Live TV、nuTubeの視聴を、すべてのデバイスで合計します。音楽は含みません。</string>
+    <string name="time_limits_locked_hours">ロック時間</string>
+    <string name="time_limits_locked_hours_subtitle">この時間帯は、%1$sのPINがないとプロフィールを開けません。</string>
+    <string name="time_limits_starts">開始</string>
+    <string name="time_limits_ends">終了</string>
+    <string name="time_limits_next_day">翌日%1$s</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">この時間を適用する日</string>
+    <string name="time_limits_every_day">毎日</string>
+    <string name="time_limits_weekdays">月曜日から金曜日</string>
+    <string name="time_limits_weekend">土曜日と日曜日</string>
+    <string name="time_limits_add">時間を追加</string>
+    <string name="time_limits_add_subtitle">%1$sの視聴時間をどれだけ追加しますか？</string>
+    <string name="time_limits_rest_of_day">今日の残り全部</string>
+    <string name="time_limits_added">%1$sの時間を追加しました。</string>
+    <string name="time_limits_up_title">今日はここまで</string>
+    <string name="time_limits_up_text">%1$sは今日の%2$sを使い切りました。続きはまた明日。</string>
+    <string name="time_limits_locked_title">%1$sまでロック中</string>
+    <string name="time_limits_locked_text">%1$sのプロフィールは今は使えません。</string>
+    <string name="time_limits_up_hint">%1$sがここでPINを入力するか、別のデバイスから時間を追加できます。</string>
+    <string name="time_limits_up_pin_support">時間を追加するには、メインプロフィールのPINを入力してください。</string>
+    <string name="time_limits_switch">プロフィール切替</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="other">残り%1$d分</item>
+    </plurals>
+</resources>

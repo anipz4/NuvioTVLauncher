@@ -1,11 +1,13 @@
 package com.nuvio.tv.core.server
 
+import com.nuvio.tv.core.util.localizedContext
 import android.content.Context
 import android.content.res.Configuration
 import com.nuvio.tv.R
 import com.nuvio.tv.core.usenet.DEFAULT_API_PATH
 import com.nuvio.tv.core.usenet.DEFAULT_USENET_ADDON_NAME_FORMAT
 import com.nuvio.tv.core.usenet.LEGACY_USENET_INDEXER_NAME_TOKEN
+import com.nuvio.tv.core.usenet.UsenetIndexer
 import com.nuvio.tv.core.usenet.UsenetIndexerVariable
 import com.nuvio.tv.core.usenet.UsenetSourceConfiguration
 import com.nuvio.tv.core.usenet.formatUsenetAddonName
@@ -19,7 +21,7 @@ object UsenetSourcesWebPage {
         if (tag.isNullOrEmpty()) return base
         val config = Configuration(base.resources.configuration)
         config.setLocale(Locale.forLanguageTag(tag))
-        return base.createConfigurationContext(config)
+        return base.localizedContext(config)
     }
 
     fun html(context: Context): String {
@@ -47,6 +49,11 @@ object UsenetSourcesWebPage {
             val example = formatUsenetAddonName(variable.token, exampleCustomName, exampleMetadata).html()
             """<option value="${variable.token}" data-example="$example">${variable.token} · ${s(variable.descriptionRes)}</option>"""
         }
+        val timeouts = (listOf(-1) + UsenetIndexer.TIMEOUT_CHOICES).joinToString("") { seconds ->
+            val label = if (seconds == -1) context.getString(R.string.usenet_indexer_timeout_default, UsenetIndexer.DEFAULT_TIMEOUT_SECONDS)
+                else context.getString(R.string.usenet_seconds, seconds)
+            """<option value="$seconds">${label.html()}</option>"""
+        }
         return """
 <!DOCTYPE html>
 <html ${WebPageDirection.htmlAttributes(context)}>
@@ -60,7 +67,7 @@ object UsenetSourcesWebPage {
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #000; color: #fff; line-height: 1.5; }
   .page { max-width: 600px; margin: 0 auto; padding: 0 1.25rem 5rem; }
   .header { text-align: center; padding: 2.5rem 0 2rem; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 2rem; }
-  .header img { height: 36px; margin-bottom: 0.5rem; filter: brightness(0) invert(1); opacity: 0.9; }
+  .header img { height: 36px; margin-bottom: 0.5rem; }
   .header p { font-size: 0.875rem; font-weight: 300; color: rgba(255,255,255,0.4); }
   .intro { color: rgba(255,255,255,0.5); font-size: 0.875rem; font-weight: 300; margin-bottom: 2rem; }
   .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 1.5rem; }
@@ -177,6 +184,23 @@ ${UsenetRankingWebPage.style}
         <div class="hint" id="iRejectHint">${s(R.string.usenet_reject_conflicting_ids_hint)}</div>
         <label class="check"><input type="checkbox" id="iStrictTitle" aria-describedby="iStrictHint"> ${s(R.string.usenet_strict_title_matching)}</label>
         <div class="hint" id="iStrictHint">${s(R.string.usenet_strict_title_matching_hint)}</div>
+        <label for="iMovieCats">${s(R.string.usenet_indexer_movie_categories)}</label>
+        <input id="iMovieCats" autocapitalize="none" spellcheck="false" placeholder="${UsenetIndexer.DEFAULT_MOVIE_CATEGORIES}">
+        <label for="iTvCats">${s(R.string.usenet_indexer_tv_categories)}</label>
+        <input id="iTvCats" autocapitalize="none" spellcheck="false" placeholder="${UsenetIndexer.DEFAULT_TV_CATEGORIES}">
+        <div class="hint">${context.getString(R.string.usenet_indexer_categories_hint, UsenetIndexer.DEFAULT_MOVIE_CATEGORIES,
+            UsenetIndexer.DEFAULT_TV_CATEGORIES).html()}</div>
+        <label for="iTimeout">${s(R.string.usenet_indexer_timeout)}</label>
+        <select id="iTimeout">$timeouts</select>
+        <div class="hint">${s(R.string.usenet_indexer_timeout_description)}</div>
+        <label for="iSearchUa">${s(R.string.usenet_search_user_agent)}</label>
+        <input id="iSearchUa" autocapitalize="none" spellcheck="false" maxlength="256"
+          placeholder="${s(R.string.usenet_user_agent_use_global)}">
+        <div class="hint">${s(R.string.usenet_indexer_search_user_agent_description)}</div>
+        <label for="iDownloadUa">${s(R.string.usenet_download_user_agent)}</label>
+        <input id="iDownloadUa" autocapitalize="none" spellcheck="false" maxlength="256"
+          placeholder="${s(R.string.usenet_user_agent_use_global)}">
+        <div class="hint">${s(R.string.usenet_indexer_download_user_agent_description)}</div>
       </details>
       <div class="actions">
         <button class="btn" type="button" data-cancel>${s(R.string.action_cancel)}</button>
@@ -317,6 +341,11 @@ function openIndexer(x) {
   $('iAdvanced').open = false;
   $('iRejectConflicts').checked = x?.rejectConflictingIds ?? true;
   $('iStrictTitle').checked = x?.strictTitleMatching ?? false;
+  $('iMovieCats').value = x ? (x.movieCategories || '') : '';
+  $('iTvCats').value = x ? (x.tvCategories || '') : '';
+  $('iTimeout').value = x ? (x.timeoutSeconds ?? -1) : -1;
+  $('iSearchUa').value = x ? (x.searchUserAgent || '') : '';
+  $('iDownloadUa').value = x ? (x.downloadUserAgent || '') : '';
   $('indexerForm').classList.add('open');
   setStatus('');
   $('iName').focus();
@@ -329,7 +358,9 @@ function providerValue() {
 function indexerValue() {
   return { id: editing.indexer, name: $('iName').value, apiUrl: $('iUrl').value, apiPath: $('iPath').value, apiKey: $('iKey').value,
     priority: parseInt($('iPriority').value, 10), searchMode: $('iSearchMode').value, strictTitleMatching: $('iStrictTitle').checked,
-    rejectConflictingIds: $('iRejectConflicts').checked, fetchResultsLimit: parseInt($('iFetchLimit').value, 10) };
+    rejectConflictingIds: $('iRejectConflicts').checked, fetchResultsLimit: parseInt($('iFetchLimit').value, 10),
+    movieCategories: $('iMovieCats').value, tvCategories: $('iTvCats').value, timeoutSeconds: parseInt($('iTimeout').value, 10),
+    searchUserAgent: $('iSearchUa').value, downloadUserAgent: $('iDownloadUa').value };
 }
 async function run(button, pending, action) {
   button.disabled = true;

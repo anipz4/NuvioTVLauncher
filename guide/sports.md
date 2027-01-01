@@ -38,6 +38,7 @@ Sports in the side menu shows scores and schedules, and works out **which of you
 - **Your region first:** each region gets its own leagues by default (NFL and NBA show by default in the US and Canada). Follow any league to add it.
 - **US sports:** NFL, NBA, NHL, MLB, WNBA, MLS, college football, basketball, hockey and baseball, plus CFL, UFL and G League.
 - **More hockey and baseball:** AHL, ECHL, PWHL, OHL, WHL, QMJHL, USHL and Minor League Baseball, with scores, tables and game pages. Also the World Baseball Classic, the Little League World Series and Caribbean winter baseball.
+- **From Europe:** the EuroLeague, EuroCup and Polish Basketball League, and the Swedish Hockey League.
 - **College:** lacrosse, soccer, softball, volleyball and field hockey too.
 - **Football (soccer):**
   - **The UK:** Premier League down to the National League, the FA Cup, Carabao Cup, Scottish leagues and cups, and the WSL.

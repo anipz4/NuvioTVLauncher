@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Μαύρο AMOLED</string>
+    <string name="look_fine_tune">Λεπτομερής ρύθμιση</string>
+    <string name="look_one_theme">Ένα θέμα παντού</string>
+    <string name="look_same_as_theme">Ίδιο με το κύριο θέμα</string>
+    <string name="look_posters">Αφίσες και κάρτες</string>
+    <string name="look_title_pages">Σελίδες τίτλων</string>
+    <string name="look_live">Ζωντανή TV και αθλητικά</string>
+    <string name="look_player">Πρόγραμμα αναπαραγωγής και υπότιτλοι</string>
+    <string name="look_text">Κείμενο και μέγεθος</string>
+    <string name="look_modern">Μοντέρνο</string>
+    <string name="look_hide_until_opened">Απόκρυψη πλαϊνής γραμμής</string>
+    <string name="look_hide_until_opened_sub">Πατήστε Αριστερά για να ανοίξει</string>
+    <string name="look_divider_lines">Διαχωριστικές γραμμές</string>
+    <string name="look_divider_lines_sub">Λεπτές γραμμές ανάμεσα στις ομάδες σελίδων</string>
+    <string name="look_reset">Επαναφορά: %1$s</string>
+    <string name="look_reset_sub">Επαναφέρει αυτές τις ρυθμίσεις στην αρχική τους κατάσταση</string>
+    <string name="look_darkness_sub">Πόσο σκοτεινά είναι ο οδηγός και η γραμμή αναπαραγωγής</string>
+    <string name="look_phone_tablet">Τηλέφωνο και tablet</string>
+    <string name="look_same_as_tv">Ίδιο με την TV</string>
+    <string name="look_same_as_tv_sub">Απενεργοποιήστε το για να έχουν τα τηλέφωνα και τα tablet δικό τους θέμα</string>
+    <string name="look_black_about">Απόλυτο μαύρο για οθόνες AMOLED και OLED</string>
+    <string name="look_theme">Θέμα</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Πλευρική μπάρα: Θέμα</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Γραμμή μενού: Θέμα</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Γρήγορες ρυθμίσεις: Θέμα</string>
+    <string name="look_about_classic">Συμπαγή, σκούρα πλαίσια</string>
+    <string name="look_about_glass">Διάφανα πλαίσια με απαλό θόλωμα</string>
+    <string name="look_about_material">Απαλά παστέλ χρώματα και πιο στρογγυλά σχήματα</string>
+</resources>

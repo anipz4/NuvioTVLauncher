@@ -34,6 +34,51 @@ internal val SubtitleSettingsOutlineColors = listOf(
     Color.White
 )
 
+/** Themes & Look > Player & Subtitles: how subtitles look. */
+@Composable
+internal fun PlaybackSubtitleLookSection(settings: PlayerSettings, onUpdate: PlaybackSettingsUpdate, onOpenDialog: (PlaybackDialog) -> Unit) {
+    val style = settings.subtitleStyle
+    val enabled = settings.playerPreference != PlayerPreference.EXTERNAL
+    SettingsActionRow(
+        title = stringResource(R.string.sub_appearance),
+        subtitle = stringResource(R.string.sub_appearance_desc),
+        onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_APPEARANCE) },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.sub_hdr_style),
+        subtitle = stringResource(R.string.sub_hdr_style_sub),
+        checked = style.hdrStyleEnabled,
+        onToggle = { onUpdate { setSubtitleHdrStyleEnabled(!style.hdrStyleEnabled) } },
+        enabled = enabled
+    )
+    if (style.hdrStyleEnabled) {
+        ColorSettingsItem(
+            title = stringResource(R.string.sub_hdr_text_color),
+            currentColor = Color(style.hdrTextColor),
+            onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_HDR_TEXT_COLOR) },
+            enabled = enabled
+        )
+        SliderSettingsItem(
+            title = stringResource(R.string.sub_hdr_brightness),
+            value = style.hdrBrightness,
+            valueText = "${style.hdrBrightness}%",
+            minValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MIN,
+            maxValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MAX,
+            step = 5,
+            onValueChange = { brightness -> onUpdate { setSubtitleHdrBrightness(brightness) } },
+            enabled = enabled
+        )
+        SettingsToggleRow(
+            title = stringResource(R.string.sub_hdr_dim_player_controls),
+            subtitle = stringResource(R.string.sub_hdr_dim_player_controls_sub),
+            checked = style.hdrDimPlayerControls,
+            onToggle = { onUpdate { setSubtitleHdrDimPlayerControls(!style.hdrDimPlayerControls) } },
+            enabled = enabled
+        )
+    }
+}
+
 @Composable
 internal fun PlaybackSubtitlesSection(
     settings: PlayerSettings,
@@ -92,45 +137,7 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
 
-    SettingsSectionLabel(text = stringResource(R.string.sub_style_label))
-    SettingsActionRow(
-        title = stringResource(R.string.sub_appearance),
-        subtitle = stringResource(R.string.sub_appearance_desc),
-        onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_APPEARANCE) },
-        enabled = enabled
-    )
-    SettingsToggleRow(
-        title = stringResource(R.string.sub_hdr_style),
-        subtitle = stringResource(R.string.sub_hdr_style_sub),
-        checked = style.hdrStyleEnabled,
-        onToggle = { onUpdate { setSubtitleHdrStyleEnabled(!style.hdrStyleEnabled) } },
-        enabled = enabled
-    )
-    if (style.hdrStyleEnabled) {
-        ColorSettingsItem(
-            title = stringResource(R.string.sub_hdr_text_color),
-            currentColor = Color(style.hdrTextColor),
-            onClick = { onOpenDialog(PlaybackDialog.SUBTITLE_HDR_TEXT_COLOR) },
-            enabled = enabled
-        )
-        SliderSettingsItem(
-            title = stringResource(R.string.sub_hdr_brightness),
-            value = style.hdrBrightness,
-            valueText = "${style.hdrBrightness}%",
-            minValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MIN,
-            maxValue = SubtitleStyleSettings.HDR_BRIGHTNESS_MAX,
-            step = 5,
-            onValueChange = { brightness -> onUpdate { setSubtitleHdrBrightness(brightness) } },
-            enabled = enabled
-        )
-        SettingsToggleRow(
-            title = stringResource(R.string.sub_hdr_dim_player_controls),
-            subtitle = stringResource(R.string.sub_hdr_dim_player_controls_sub),
-            checked = style.hdrDimPlayerControls,
-            onToggle = { onUpdate { setSubtitleHdrDimPlayerControls(!style.hdrDimPlayerControls) } },
-            enabled = enabled
-        )
-    }
+    SecondSubtitleSettingsItems(settings, enabled, onUpdate) // Dual subtitles (Nuvio One)
 
     SettingsSectionLabel(text = stringResource(R.string.sub_advanced_section))
     SettingsToggleRow(

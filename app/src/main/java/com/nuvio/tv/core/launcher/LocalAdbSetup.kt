@@ -2,8 +2,12 @@ package com.nuvio.tv.core.launcher
 
 /** The steps of the automatic setup, in order, as the phone page ticks them off. */
 internal enum class SetupStep(val id: String) {
+    /** Fire TV: the phone says what the TV will ask, while the setup waits for Nuvio to be on the TV's screen. */
+    PROMPTS_AHEAD("ahead"),
     /** Connecting to the TV's own debugging service. */
     CONNECT("connect"),
+    /** Fire TV: Android's "Connection request" for the setup tunnel waits for Down, then OK on the remote. */
+    TUNNEL("tunnel"),
     /** Network debugging: the TV is showing "Allow debugging?" and waits for the remote. */
     ALLOW_ON_TV("allow"),
     HOME("home"),
@@ -41,4 +45,11 @@ internal interface LocalAdbSetup {
      * [setUp]); returns a short message for the page.
      */
     suspend fun run(action: DeviceAction, connectPort: Int?): Result<String>
+
+    /**
+     * Force-stops another installed app (`am force-stop <packageName>`) over the TV's loopback ADB connection.
+     * Needs the TV to be paired already (or network debugging allowed).
+     */
+    suspend fun forceStop(packageName: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Not supported"))
 }

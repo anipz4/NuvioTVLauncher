@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Song-Zuordnung korrigieren</string>
+    <string name="music_fix_match_pick">Richtigen Song auswählen</string>
+    <string name="music_fix_match_search">Anderen suchen</string>
+    <string name="music_fix_match_used">Aktuell</string>
+    <string name="music_fix_match_note">Deine Auswahl gilt überall, wo dieser Song vorkommt, auch auf deinen anderen Geräten.</string>
+</resources>

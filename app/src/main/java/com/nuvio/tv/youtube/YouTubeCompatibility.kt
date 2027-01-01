@@ -1,5 +1,6 @@
 package com.nuvio.tv.youtube
 
+import com.nuvio.tv.R
 import android.app.ActivityManager
 import android.content.Context
 import android.media.MediaCodecInfo
@@ -50,15 +51,17 @@ internal data class YouTubeDeviceProfile(
             else -> 1080
         }
 
-    /** A short explanation for the settings screen and diagnostics. */
-    val reason: String
-        get() = when {
-            !hasHardwareAvc -> "Limited hardware decoding"
-            !hasHardwareVp9 -> "No hardware VP9 decoder"
-            maxVp9Height != null && maxVp9Height < 1080 -> "VP9 limited to ${maxVp9Height}p"
-            lowRamDevice || totalRamBytes in 1L..ONE_AND_HALF_GB -> "Low memory"
-            else -> "Full hardware decoding"
+    /** A short explanation for the settings screen, shown in brackets inside a sentence. */
+    fun reason(context: Context): String = context.getString(
+        when {
+            !hasHardwareAvc -> R.string.nutube_compat_why_decoding
+            !hasHardwareVp9 -> R.string.nutube_compat_why_no_vp9
+            maxVp9Height != null && maxVp9Height < 1080 ->
+                return context.getString(R.string.nutube_compat_why_vp9_limited, maxVp9Height)
+            lowRamDevice || totalRamBytes in 1L..ONE_AND_HALF_GB -> R.string.nutube_compat_why_memory
+            else -> R.string.nutube_compat_why_full
         }
+    )
 }
 
 internal object YouTubeCompatibility {
@@ -76,8 +79,8 @@ internal object YouTubeCompatibility {
             val vp9 = hardwareSupport(MimeTypes.VIDEO_VP9)
             val av1 = hardwareSupport(MimeTypes.VIDEO_AV1)
             val profile = YouTubeDeviceProfile(
-                lowRamDevice = activityManager?.isLowRamDevice == true ||
-                    com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier,
+                // Not by the memory Android allows one app: a 3 GB box with a small allowance plays 4K VP9 well.
+                lowRamDevice = activityManager?.isLowRamDevice == true,
                 totalRamBytes = memory.totalMem,
                 hasHardwareAvc = avc.available,
                 hasHardwareVp9 = vp9.available,

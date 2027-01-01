@@ -6,9 +6,21 @@ import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.resolveContentLanguage
 import java.net.URLEncoder
 
+data class DetailEntryEpisodeFocus(val videoId: String, val season: Int, val episode: Int) {
+    companion object {
+        internal fun fromRouteArgs(videoId: String?, season: String?, episode: String?): DetailEntryEpisodeFocus? {
+            return DetailEntryEpisodeFocus(
+                videoId.orEmpty(),
+                season?.toIntOrNull() ?: return null,
+                episode?.toIntOrNull() ?: return null
+            )
+        }
+    }
+}
+
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
-    data object Detail : Screen("detail/{itemId}/{itemType}?addonBaseUrl={addonBaseUrl}&returnFocusSeason={returnFocusSeason}&returnFocusEpisode={returnFocusEpisode}&returnFocusAllowSeasonAdvance={returnFocusAllowSeasonAdvance}&returnToHomeOnBack={returnToHomeOnBack}&heroBackdropUrl={heroBackdropUrl}&playOnLoad={playOnLoad}&manualSelection={manualSelection}&chooseDownloadEpisode={chooseDownloadEpisode}") {
+    data object Detail : Screen("detail/{itemId}/{itemType}?addonBaseUrl={addonBaseUrl}&returnFocusSeason={returnFocusSeason}&returnFocusEpisode={returnFocusEpisode}&returnFocusAllowSeasonAdvance={returnFocusAllowSeasonAdvance}&returnToHomeOnBack={returnToHomeOnBack}&heroBackdropUrl={heroBackdropUrl}&playOnLoad={playOnLoad}&manualSelection={manualSelection}&chooseDownloadEpisode={chooseDownloadEpisode}&entryVideoId={entryVideoId}&entrySeason={entrySeason}&entryEpisode={entryEpisode}") {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
@@ -23,16 +35,20 @@ sealed class Screen(val route: String) {
             heroBackdropUrl: String? = null,
             playOnLoad: Boolean = false,
             manualSelection: Boolean = false,
-            chooseDownloadEpisode: Boolean = false
+            chooseDownloadEpisode: Boolean = false,
+            entryEpisodeFocus: DetailEntryEpisodeFocus? = null
         ): String {
             val encodedItemId = encode(itemId)
             val encodedItemType = encode(itemType)
             val encodedAddon = addonBaseUrl?.let { encode(it) } ?: ""
             val encodedHeroBackdrop = heroBackdropUrl?.let { encode(it) } ?: ""
-            return "detail/$encodedItemId/$encodedItemType?addonBaseUrl=$encodedAddon&returnFocusSeason=${returnFocusSeason ?: ""}&returnFocusEpisode=${returnFocusEpisode ?: ""}&returnFocusAllowSeasonAdvance=$returnFocusAllowSeasonAdvance&returnToHomeOnBack=$returnToHomeOnBack&heroBackdropUrl=$encodedHeroBackdrop&playOnLoad=$playOnLoad&manualSelection=$manualSelection&chooseDownloadEpisode=$chooseDownloadEpisode"
+            return "detail/$encodedItemId/$encodedItemType?addonBaseUrl=$encodedAddon&returnFocusSeason=${returnFocusSeason ?: ""}&returnFocusEpisode=${returnFocusEpisode ?: ""}&returnFocusAllowSeasonAdvance=$returnFocusAllowSeasonAdvance&returnToHomeOnBack=$returnToHomeOnBack&heroBackdropUrl=$encodedHeroBackdrop&playOnLoad=$playOnLoad&manualSelection=$manualSelection&chooseDownloadEpisode=$chooseDownloadEpisode" +
+                (entryEpisodeFocus?.let {
+                    "&entryVideoId=${encode(it.videoId)}&entrySeason=${it.season}&entryEpisode=${it.episode}"
+                } ?: "")
         }
     }
-    data object Stream : Screen("stream/{videoId}/{contentType}/{title}?poster={poster}&backdrop={backdrop}&logo={logo}&season={season}&episode={episode}&episodeName={episodeName}&genres={genres}&year={year}&contentId={contentId}&contentName={contentName}&runtime={runtime}&manualSelection={manualSelection}&returnToDetailOnBack={returnToDetailOnBack}&returnToHomeOnBack={returnToHomeOnBack}&startFromBeginning={startFromBeginning}&contentLanguage={contentLanguage}&profileId={profileId}&downloadMode={downloadMode}") {
+    data object Stream : Screen("stream/{videoId}/{contentType}/{title}?poster={poster}&backdrop={backdrop}&logo={logo}&season={season}&episode={episode}&episodeName={episodeName}&genres={genres}&year={year}&contentId={contentId}&contentName={contentName}&runtime={runtime}&manualSelection={manualSelection}&returnToDetailOnBack={returnToDetailOnBack}&returnToHomeOnBack={returnToHomeOnBack}&startFromBeginning={startFromBeginning}&contentLanguage={contentLanguage}&profileId={profileId}&downloadMode={downloadMode}&pickForMe={pickForMe}") {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
@@ -57,7 +73,8 @@ sealed class Screen(val route: String) {
             startFromBeginning: Boolean = false,
             contentLanguage: String? = null,
             profileId: Int? = null,
-            downloadMode: Boolean = false
+            downloadMode: Boolean = false,
+            pickForMe: Boolean = false
         ): String {
             val encodedVideoId = encode(videoId)
             val encodedContentTypePath = encode(contentType)
@@ -71,7 +88,7 @@ sealed class Screen(val route: String) {
             val encodedContentId = contentId?.let { encode(it) } ?: ""
             val encodedContentName = contentName?.let { encode(it) } ?: ""
             val encodedContentLanguage = contentLanguage?.let { encode(it) } ?: ""
-            return "stream/$encodedVideoId/$encodedContentTypePath/$encodedTitle?poster=$encodedPoster&backdrop=$encodedBackdrop&logo=$encodedLogo&season=${season ?: ""}&episode=${episode ?: ""}&episodeName=$encodedEpisodeName&genres=$encodedGenres&year=$encodedYear&contentId=$encodedContentId&contentName=$encodedContentName&runtime=${runtime ?: ""}&manualSelection=$manualSelection&returnToDetailOnBack=$returnToDetailOnBack&returnToHomeOnBack=$returnToHomeOnBack&startFromBeginning=$startFromBeginning&contentLanguage=$encodedContentLanguage&profileId=${profileId ?: ""}&downloadMode=$downloadMode"
+            return "stream/$encodedVideoId/$encodedContentTypePath/$encodedTitle?poster=$encodedPoster&backdrop=$encodedBackdrop&logo=$encodedLogo&season=${season ?: ""}&episode=${episode ?: ""}&episodeName=$encodedEpisodeName&genres=$encodedGenres&year=$encodedYear&contentId=$encodedContentId&contentName=$encodedContentName&runtime=${runtime ?: ""}&manualSelection=$manualSelection&returnToDetailOnBack=$returnToDetailOnBack&returnToHomeOnBack=$returnToHomeOnBack&startFromBeginning=$startFromBeginning&contentLanguage=$encodedContentLanguage&profileId=${profileId ?: ""}&downloadMode=$downloadMode&pickForMe=$pickForMe"
         }
     }
     data object Player : Screen("player/{streamUrl}/{title}?streamName={streamName}&year={year}&headers={headers}&contentId={contentId}&contentType={contentType}&contentName={contentName}&poster={poster}&backdrop={backdrop}&logo={logo}&videoId={videoId}&season={season}&episode={episode}&episodeTitle={episodeTitle}&bingeGroup={bingeGroup}&autoPlayNav={autoPlayNav}&returnToDetailOnBack={returnToDetailOnBack}&returnToHomeOnBack={returnToHomeOnBack}&filename={filename}&videoHash={videoHash}&videoSize={videoSize}&startFromBeginning={startFromBeginning}&addonName={addonName}&addonLogo={addonLogo}&streamDescription={streamDescription}&infoHash={infoHash}&fileIdx={fileIdx}&sources={sources}&contentLanguage={contentLanguage}&cloudSessionToken={cloudSessionToken}&launchStartedAtMs={launchStartedAtMs}&profileId={profileId}&audioDelayMs={audioDelayMs}&audioDelayLanguage={audioDelayLanguage}&youtubeLive={youtubeLive}&fromLinkCache={fromLinkCache}&streamType={streamType}&clearKeys={clearKeys}") {
@@ -114,7 +131,7 @@ sealed class Screen(val route: String) {
             profileId: Int? = null,
             audioDelayMs: Int? = null,
             audioDelayLanguage: String? = null,
-            youtubeLive: Boolean = false, // OneTube: a live stream
+            youtubeLive: Boolean = false, // nuTube: a live stream
             fromLinkCache: Boolean = false,
             streamType: String? = null,
             clearKeys: String? = null
@@ -169,7 +186,6 @@ sealed class Screen(val route: String) {
     data object LiveTvPlayer : Screen("live_tv_player")
     data object LiveTvMultiview : Screen("live_tv_multiview")
     data object SportsMultiview : Screen("sports_multiview")
-    data object LiveTvSettings : Screen("live_tv_settings")
     data object OnDemand : Screen("on_demand")
     /** Recorded shows. */
     data object Recordings : Screen("recordings")
@@ -187,6 +203,13 @@ sealed class Screen(val route: String) {
     }
     data object TmdbSettings : Screen("tmdb_settings")
     data object ThemeSettings : Screen("theme_settings")
+    /** A piece of Themes & Look, opened on its setting of that title when a search found one. */
+    data object LookPiece : Screen("look_piece/{piece}?title={title}") {
+        fun createRoute(piece: String, title: String = ""): String {
+            val setting = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+            return "look_piece/$piece?title=$setting"
+        }
+    }
     data object PlaybackSettings : Screen("playback_settings")
     data object About : Screen("about")
     data object SupportersContributors : Screen("supporters_contributors")
@@ -234,6 +257,26 @@ sealed class Screen(val route: String) {
         fun createRoute(collectionId: String, folderId: String): String {
             return "folder_detail/${encode(collectionId)}/${encode(folderId)}"
         }
+    }
+
+    data object DiscoverAsk : Screen("discover_ask")
+    data object DiscoverAskQuestion : Screen("discover_ask_question/{q}") {
+        fun createRoute(question: String): String =
+            "discover_ask_question/" + URLEncoder.encode(question, "UTF-8").replace("+", "%20")
+    }
+    data object DiscoverCatalogs : Screen("discover_catalogs")
+    data object DiscoverPicker : Screen("discover_picker")
+    data object DiscoverTaste : Screen("discover_taste")
+    data object DiscoverQuickStart : Screen("discover_quick_start")
+    data object DiscoverWords : Screen("discover_words")
+    data object DiscoverMix : Screen("discover_mix/{mixId}?play={play}") {
+        fun createRoute(mixId: String, play: Boolean = false): String =
+            "discover_mix/${URLEncoder.encode(mixId, "UTF-8")}" + if (play) "?play=1" else ""
+    }
+    data object DiscoverMixes : Screen("discover_mixes")
+    data object DiscoverMixOwn : Screen("discover_mix_own?recipe={recipe}") {
+        fun createRoute(recipe: String?): String =
+            "discover_mix_own" + (recipe?.let { "?recipe=" + URLEncoder.encode(it, "UTF-8") } ?: "")
     }
 
     data object ProfileSelection : Screen("profile_selection")

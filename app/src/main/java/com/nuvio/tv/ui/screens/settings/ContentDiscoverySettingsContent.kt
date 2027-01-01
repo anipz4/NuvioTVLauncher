@@ -4,14 +4,16 @@ package com.nuvio.tv.ui.screens.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Power
-import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,21 +25,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.nuvio.tv.R
-import com.nuvio.tv.ui.theme.NuvioTheme
 
 @Composable
 internal fun ContentDiscoverySettingsContent(
     onNavigateToAddons: () -> Unit,
     onNavigateToPlugins: () -> Unit,
-    onNavigateToHomeRows: () -> Unit,
     showPlugins: Boolean,
-    showHomeRows: Boolean,
     initialFocusRequester: FocusRequester?
 ) {
     var serverPage by rememberSaveable { mutableStateOf<String?>(null) }
-    var returnFocus by rememberSaveable { mutableStateOf(FOCUS_TOP) }
+    var returnFocusRow by rememberSaveable { mutableStateOf(ADDONS_ROW) }
     val hubServersRequester = remember { FocusRequester() }
     val serversRequester = remember { FocusRequester() }
     val serverRequester = remember { FocusRequester() }
@@ -61,25 +61,17 @@ internal fun ContentDiscoverySettingsContent(
     when (val page = serverPage) {
         null -> ContentDiscoveryHub(
             onNavigateToAddons = {
-                returnFocus = FOCUS_ADDONS
+                returnFocusRow = ADDONS_ROW
                 onNavigateToAddons()
             },
             onNavigateToPlugins = {
-                returnFocus = FOCUS_PLUGINS
+                returnFocusRow = PLUGINS_ROW
                 onNavigateToPlugins()
-            },
-            onNavigateToHomeRows = {
-                returnFocus = FOCUS_TOP
-                onNavigateToHomeRows()
             },
             onNavigateToServers = { serverPage = SERVERS_PAGE },
             showPlugins = showPlugins,
-            showHomeRows = showHomeRows,
             initialFocusRequester = initialFocusRequester,
-            returnFocus = when {
-                returnFocus == FOCUS_PLUGINS && !showPlugins -> FOCUS_TOP
-                else -> returnFocus
-            },
+            returnFocusRow = if (returnFocusRow == PLUGINS_ROW && showPlugins) PLUGINS_ROW else ADDONS_ROW,
             serversFocusRequester = hubServersRequester
         )
         SERVERS_PAGE -> MediaServersSettingsContent(
@@ -99,65 +91,64 @@ internal fun ContentDiscoverySettingsContent(
 private fun ContentDiscoveryHub(
     onNavigateToAddons: () -> Unit,
     onNavigateToPlugins: () -> Unit,
-    onNavigateToHomeRows: () -> Unit,
     onNavigateToServers: () -> Unit,
     showPlugins: Boolean,
-    showHomeRows: Boolean,
     initialFocusRequester: FocusRequester?,
-    returnFocus: String,
+    returnFocusRow: String,
     serversFocusRequester: FocusRequester
 ) {
-    // The first row takes focus on entry unless we're coming back from another row's screen.
-    val focusAddons = returnFocus == FOCUS_ADDONS || (returnFocus == FOCUS_TOP && !showHomeRows)
-    fun focusModifier(target: Boolean): Modifier =
-        if (initialFocusRequester != null && target) Modifier.focusRequester(initialFocusRequester) else Modifier
+    fun rowModifier(row: String): Modifier =
+        if (initialFocusRequester != null && returnFocusRow == row) {
+            Modifier.focusRequester(initialFocusRequester)
+        } else {
+            Modifier
+        }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
-    ) {
-        SettingsDetailHeader(
-            title = stringResource(R.string.settings_content_discovery),
-            subtitle = stringResource(R.string.settings_content_discovery_subtitle)
-        )
-        SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
-            if (showHomeRows) {
-                SettingsActionRow(
-                    title = stringResource(R.string.settings_home_screen_rows),
-                    subtitle = stringResource(R.string.settings_home_screen_rows_subtitle),
-                    onClick = onNavigateToHomeRows,
-                    leadingIcon = Icons.Default.Reorder,
-                    modifier = focusModifier(returnFocus == FOCUS_TOP)
-                )
-            }
-            SettingsActionRow(
-                title = stringResource(R.string.addon_title),
-                subtitle = stringResource(R.string.settings_content_discovery_addons_subtitle),
-                onClick = onNavigateToAddons,
-                leadingIcon = Icons.Default.Extension,
-                modifier = focusModifier(focusAddons)
+    val hubScrollState = rememberScrollState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .settingsArrowRoom(hubScrollState).verticalScroll(hubScrollState),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            SettingsDetailHeader(
+                title = stringResource(R.string.settings_content_discovery),
+                subtitle = stringResource(R.string.settings_content_discovery_subtitle)
             )
-            SettingsActionRow(
-                title = stringResource(R.string.settings_media_servers),
-                subtitle = stringResource(R.string.settings_media_servers_subtitle),
-                onClick = onNavigateToServers,
-                leadingIcon = Icons.Default.Dns,
-                modifier = Modifier.focusRequester(serversFocusRequester)
-            )
-            if (showPlugins) {
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.settings_content_discovery_section_sources)
+            ) {
                 SettingsActionRow(
-                    title = stringResource(R.string.plugin_title),
-                    subtitle = stringResource(R.string.settings_content_discovery_plugins_subtitle),
-                    onClick = onNavigateToPlugins,
-                    leadingIcon = Icons.Default.Power,
-                    modifier = focusModifier(returnFocus == FOCUS_PLUGINS)
+                    title = stringResource(R.string.addon_title),
+                    subtitle = stringResource(R.string.settings_content_discovery_addons_list_subtitle),
+                    onClick = onNavigateToAddons,
+                    leadingIcon = Icons.Default.Extension,
+                    modifier = rowModifier(ADDONS_ROW)
                 )
+                SettingsActionRow(
+                    title = stringResource(R.string.settings_media_servers),
+                    subtitle = stringResource(R.string.settings_media_servers_subtitle),
+                    onClick = onNavigateToServers,
+                    leadingIcon = Icons.Default.Dns,
+                    modifier = Modifier.focusRequester(serversFocusRequester)
+                )
+                if (showPlugins) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.plugin_title),
+                        subtitle = stringResource(R.string.settings_content_discovery_plugins_subtitle),
+                        onClick = onNavigateToPlugins,
+                        leadingIcon = Icons.Default.Power,
+                        modifier = rowModifier(PLUGINS_ROW)
+                    )
+                }
             }
         }
+        SettingsVerticalScrollIndicators(state = hubScrollState)
     }
 }
 
 private const val SERVERS_PAGE = "servers"
-private const val FOCUS_TOP = "top"
-private const val FOCUS_ADDONS = "addons"
-private const val FOCUS_PLUGINS = "plugins"
+private const val ADDONS_ROW = "addons"
+private const val PLUGINS_ROW = "plugins"

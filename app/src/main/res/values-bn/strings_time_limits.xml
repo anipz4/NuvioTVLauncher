@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">সময়সীমা</string>
+    <string name="time_limits_description">দৈনিক সীমা ও লক করা সময়, %1$s-এর PIN দিয়ে খোলে</string>
+    <string name="time_limits_off">বন্ধ</string>
+    <string name="time_limits_on">চালু</string>
+    <string name="time_limits_pin_support">এই প্রোফাইলের সময়সীমা বদলাতে প্রধান প্রোফাইলের PIN দিন।</string>
+    <string name="time_limits_watched">আজ দেখা হয়েছে: %1$s</string>
+    <string name="time_limits_watched_left">আজ দেখা হয়েছে: %1$s · বাকি: %2$s</string>
+    <string name="time_limits_nothing">এখনও কিছু না</string>
+    <string name="time_limits_none_left">কিছু না</string>
+    <string name="time_limits_locked_now">%1$s পর্যন্ত লক করা</string>
+    <string name="time_limits_daily">দৈনিক সীমা</string>
+    <string name="time_limits_daily_subtitle">আপনার সব ডিভাইস মিলিয়ে সিনেমা, সিরিজ, Live TV ও nuTube গোনা হয়। মিউজিক গোনা হয় না।</string>
+    <string name="time_limits_locked_hours">লক করা সময়</string>
+    <string name="time_limits_locked_hours_subtitle">এই সময়ে প্রোফাইলটি শুধু %1$s-এর PIN দিয়ে খোলে।</string>
+    <string name="time_limits_starts">শুরু</string>
+    <string name="time_limits_ends">শেষ</string>
+    <string name="time_limits_next_day">পরের দিন %1$s</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">এই সময় ব্যবহার করুন</string>
+    <string name="time_limits_every_day">প্রতিদিন</string>
+    <string name="time_limits_weekdays">সোমবার থেকে শুক্রবার</string>
+    <string name="time_limits_weekend">শনিবার ও রবিবার</string>
+    <string name="time_limits_add">সময় যোগ করুন</string>
+    <string name="time_limits_add_subtitle">%1$s আর কতক্ষণ দেখতে পারবে?</string>
+    <string name="time_limits_rest_of_day">আজকের বাকি সময়</string>
+    <string name="time_limits_added">%1$s আরও সময় পেয়েছে।</string>
+    <string name="time_limits_up_title">আজকের মতো শেষ</string>
+    <string name="time_limits_up_text">%1$s-এর আজকের %2$s শেষ হয়েছে। আগামীকাল আবার দেখা যাবে।</string>
+    <string name="time_limits_locked_title">%1$s পর্যন্ত লক করা</string>
+    <string name="time_limits_locked_text">%1$s-এর প্রোফাইল আপাতত বন্ধ।</string>
+    <string name="time_limits_up_hint">%1$s এখানে PIN দিয়ে বা অন্য ডিভাইস থেকে সময় যোগ করতে পারেন।</string>
+    <string name="time_limits_up_pin_support">সময় যোগ করতে প্রধান প্রোফাইলের PIN দিন।</string>
+    <string name="time_limits_switch">প্রোফাইল বদলান</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">%1$d মিনিট বাকি</item>
+        <item quantity="other">%1$d মিনিট বাকি</item>
+    </plurals>
+</resources>

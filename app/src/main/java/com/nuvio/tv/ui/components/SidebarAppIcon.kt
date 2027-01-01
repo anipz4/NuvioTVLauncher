@@ -15,21 +15,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * An app's logo in the side menu (a pinned app, or the app playing). A one-colour [glyph] is tinted exactly
- * like the menu's own icons. Any other logo is shown grey, shaded with the same [tint], focused or not, so it matches
- * the pages around it.
+ * An app's logo in the side menu (a pinned app, or the app playing). [bitmap] is one colour
+ * (MenuIcons.oneColour) and tinted exactly like the menu's own icons.
  */
 @Composable
 fun SidebarAppIcon(
     bitmap: ImageBitmap?,
-    glyph: Boolean,
     tint: Color,
     modifier: Modifier = Modifier
 ) {
@@ -38,16 +35,7 @@ fun SidebarAppIcon(
         Box(modifier.background(tint.copy(alpha = 0.35f), CircleShape))
         return
     }
-    val filter = remember(tint, glyph) {
-        if (glyph) ColorFilter.tint(tint)
-        else ColorFilter.colorMatrix(
-            ColorMatrix().apply {
-                setToSaturation(0f)
-                timesAssign(ColorMatrix().apply { setToScale(tint.red, tint.green, tint.blue, tint.alpha) })
-            }
-        )
-    }
-    Image(bitmap = bitmap, contentDescription = null, colorFilter = filter, modifier = modifier)
+    Image(bitmap = bitmap, contentDescription = null, colorFilter = ColorFilter.tint(tint), modifier = modifier)
 }
 
 /** How long the side menu's playing dot and playing app take to fade in or out. */

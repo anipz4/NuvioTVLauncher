@@ -17,26 +17,28 @@ import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.domain.model.DetailImdbRatingsVisibility
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 
+/** Themes & Look > Title Pages. */
 @Composable
-internal fun LayoutDetailPageSection(
+internal fun LayoutDetailLookSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit
 ) {
-    var showOverlayStyleDialog by rememberSaveable { mutableStateOf(false) }
     var showRatingsDialog by rememberSaveable { mutableStateOf(false) }
 
-    SettingsSectionLabel(text = stringResource(R.string.layout_detail_group_episodes))
+    if (!com.nuvio.tv.mobile.rememberIsMobileView()) LookSection { // Upright the picture is a block of its own
+        BackgroundModeRow(mode = uiState.detailBackgroundMode, onModeSelected = { onEvent(LayoutSettingsEvent.SetDetailBackgroundMode(it)) })
+    }
+
+    LookSection(stringResource(R.string.layout_detail_group_episodes)) {
     SettingsActionRow(
         title = stringResource(R.string.layout_episode_options_overlay),
         subtitle = stringResource(R.string.layout_episode_options_overlay_sub),
         value = episodeOptionsOverlayStyleLabel(uiState.episodeOptionsOverlayStyle),
-        onClick = { showOverlayStyleDialog = true }
-    )
-    SettingsToggleRow(
-        title = stringResource(R.string.random_episode_title),
-        subtitle = stringResource(R.string.layout_random_episode_sub),
-        checked = uiState.randomEpisodeEnabled,
-        onToggle = { onEvent(LayoutSettingsEvent.SetRandomEpisodeEnabled(!uiState.randomEpisodeEnabled)) }
+        values = EpisodeOptionsOverlayStyle.entries.map { episodeOptionsOverlayStyleLabel(it) },
+        onClick = { // On to the next, so the preview beside or above it shows each
+            val styles = EpisodeOptionsOverlayStyle.entries
+            onEvent(LayoutSettingsEvent.SetEpisodeOptionsOverlayStyle(styles[(uiState.episodeOptionsOverlayStyle.ordinal + 1) % styles.size]))
+        }
     )
     SettingsToggleRow(
         title = stringResource(R.string.layout_season_posters),
@@ -56,7 +58,23 @@ internal fun LayoutDetailPageSection(
         value = episodeRatingsVisibilityLabel(uiState.detailImdbRatingsVisibility),
         onClick = { showRatingsDialog = true }
     )
+    }
 
+    if (showRatingsDialog) {
+        EpisodeRatingsDialog(
+            currentVisibility = uiState.detailImdbRatingsVisibility,
+            onVisibilitySelected = { visibility ->
+                onEvent(LayoutSettingsEvent.SetDetailImdbRatingsVisibility(visibility))
+                showRatingsDialog = false
+            },
+            onDismiss = { showRatingsDialog = false }
+        )
+    }
+}
+
+/** Home Content > Title Pages: what they play and where their details come from. */
+@Composable
+internal fun LayoutDetailPageSection(uiState: LayoutSettingsUiState, onEvent: (LayoutSettingsEvent) -> Unit) {
     SettingsSectionLabel(text = stringResource(R.string.layout_detail_group_trailers))
     if (AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
         SettingsToggleRow(
@@ -140,27 +158,6 @@ internal fun LayoutDetailPageSection(
         checked = uiState.showFullReleaseDate,
         onToggle = { onEvent(LayoutSettingsEvent.SetShowFullReleaseDate(!uiState.showFullReleaseDate)) }
     )
-
-    if (showOverlayStyleDialog) {
-        EpisodeOptionsOverlayStyleDialog(
-            currentStyle = uiState.episodeOptionsOverlayStyle,
-            onStyleSelected = { style ->
-                onEvent(LayoutSettingsEvent.SetEpisodeOptionsOverlayStyle(style))
-                showOverlayStyleDialog = false
-            },
-            onDismiss = { showOverlayStyleDialog = false }
-        )
-    }
-    if (showRatingsDialog) {
-        EpisodeRatingsDialog(
-            currentVisibility = uiState.detailImdbRatingsVisibility,
-            onVisibilitySelected = { visibility ->
-                onEvent(LayoutSettingsEvent.SetDetailImdbRatingsVisibility(visibility))
-                showRatingsDialog = false
-            },
-            onDismiss = { showRatingsDialog = false }
-        )
-    }
 }
 
 @Composable
@@ -177,7 +174,7 @@ internal fun LayoutStreamsSection(
     var showPositionDialog by rememberSaveable { mutableStateOf(false) }
     var showPlayerBadgesDialog by rememberSaveable { mutableStateOf(false) }
 
-    SettingsSectionLabel(text = stringResource(R.string.settings_stream_badges_section))
+    LookSection(stringResource(R.string.settings_stream_badges_section)) {
     SettingsToggleRow(
         title = stringResource(R.string.settings_stream_size_badges_title),
         subtitle = stringResource(R.string.settings_stream_size_badges_description),
@@ -211,13 +208,15 @@ internal fun LayoutStreamsSection(
         )
     }
 
-    SettingsSectionLabel(text = stringResource(R.string.settings_stream_display_section))
+    }
+    LookSection(stringResource(R.string.settings_stream_display_section)) {
     SettingsToggleRow(
         title = stringResource(R.string.settings_stream_addon_logo_title),
         subtitle = stringResource(R.string.settings_stream_addon_logo_description),
         checked = streamBadgeUiState.showAddonLogo,
         onToggle = { onShowAddonLogoChange(!streamBadgeUiState.showAddonLogo) }
     )
+    }
 
     if (showPlayerBadgesDialog) {
         PlayerBadgesDialog(
@@ -267,7 +266,7 @@ private fun streamBadgePlacementLabel(placement: StreamBadgePlacement): String =
     }
 
 @Composable
-private fun playerBadgesLabel(uiState: StreamBadgeSettingsUiState): String =
+internal fun playerBadgesLabel(uiState: StreamBadgeSettingsUiState): String =
     uiState.rules.imports.firstOrNull { it.sourceUrl.equals(uiState.playerBadgeSource, ignoreCase = true) }?.sourceUrl
         ?: stringResource(R.string.settings_stream_player_badges_same)
 
@@ -335,7 +334,6 @@ private fun StreamBadgePositionDialog(
         selectedValue = currentPlacement,
         onOptionSelected = onPlacementSelected,
         onDismiss = onDismiss,
-        width = 420.dp,
         maxHeight = 260.dp
     )
 }
@@ -368,43 +366,6 @@ private fun EpisodeRatingsDialog(
         selectedValue = currentVisibility,
         onOptionSelected = onVisibilitySelected,
         onDismiss = onDismiss,
-        width = 420.dp,
         maxHeight = 340.dp
-    )
-}
-
-@Composable
-private fun EpisodeOptionsOverlayStyleDialog(
-    currentStyle: EpisodeOptionsOverlayStyle,
-    onStyleSelected: (EpisodeOptionsOverlayStyle) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val options = listOf(
-        SettingsPickerOption(
-            EpisodeOptionsOverlayStyle.BLUR,
-            stringResource(R.string.layout_episode_options_overlay_blur),
-            stringResource(R.string.layout_episode_options_overlay_blur_desc)
-        ),
-        SettingsPickerOption(
-            EpisodeOptionsOverlayStyle.ARTWORK,
-            stringResource(R.string.layout_episode_options_overlay_artwork),
-            stringResource(R.string.layout_episode_options_overlay_artwork_desc)
-        ),
-        SettingsPickerOption(
-            EpisodeOptionsOverlayStyle.NONE,
-            stringResource(R.string.layout_episode_options_overlay_none),
-            stringResource(R.string.layout_episode_options_overlay_none_desc)
-        )
-    )
-
-    SettingsSingleChoiceDialog(
-        title = stringResource(R.string.layout_episode_options_overlay),
-        subtitle = stringResource(R.string.layout_episode_options_overlay_sub),
-        options = options,
-        selectedValue = currentStyle,
-        onOptionSelected = onStyleSelected,
-        onDismiss = onDismiss,
-        width = 460.dp,
-        maxHeight = 380.dp
     )
 }

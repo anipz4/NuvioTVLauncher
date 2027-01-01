@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED 纯黑</string>
+    <string name="look_fine_tune">微调</string>
+    <string name="look_one_theme">全部使用同一主题</string>
+    <string name="look_same_as_theme">与主要主题相同</string>
+    <string name="look_posters">海报与卡片</string>
+    <string name="look_title_pages">影片页面</string>
+    <string name="look_live">电视直播与体育</string>
+    <string name="look_player">播放器与字幕</string>
+    <string name="look_text">文字与大小</string>
+    <string name="look_modern">现代</string>
+    <string name="look_hide_until_opened">隐藏侧边栏</string>
+    <string name="look_hide_until_opened_sub">按左键打开</string>
+    <string name="look_divider_lines">分隔线</string>
+    <string name="look_divider_lines_sub">各组页面之间的细线</string>
+    <string name="look_reset">重置%1$s</string>
+    <string name="look_reset_sub">将这些设置恢复到初始状态</string>
+    <string name="look_darkness_sub">节目指南和播放栏的深浅</string>
+    <string name="look_phone_tablet">手机和平板</string>
+    <string name="look_same_as_tv">与电视相同</string>
+    <string name="look_same_as_tv_sub">关闭后，手机和平板可使用自己的主题</string>
+    <string name="look_black_about">适合 AMOLED 和 OLED 屏幕的纯黑色</string>
+    <string name="look_theme">主题</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">侧边栏: 主题</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">菜单栏: 主题</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">快捷设置: 主题</string>
+    <string name="look_about_classic">不透明的深色面板</string>
+    <string name="look_about_glass">带柔和模糊的透明面板</string>
+    <string name="look_about_material">柔和的粉彩色和更圆润的形状</string>
+</resources>

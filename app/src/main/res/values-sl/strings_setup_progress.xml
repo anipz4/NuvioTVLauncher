@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Prijavite se v Nuvio na telefonu. Televizor medtem poskrbi za ostalo.</string>
+    <string name="setup_check_phone">Poglejte na telefon</string>
+    <string name="setup_waiting_login">Čakanje na prijavo v Nuvio</string>
+</resources>

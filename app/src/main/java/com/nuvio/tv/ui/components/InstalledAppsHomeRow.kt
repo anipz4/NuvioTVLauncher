@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import com.nuvio.tv.ui.util.tryRequestFocus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.core.apps.InstalledAppsViewModel
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.spokenHeading
 
 /**
  * The Apps row on Home (Classic and Grid layouts; the Modern layout draws its own tiles): the installed apps,
@@ -73,7 +75,7 @@ fun InstalledAppsHomeRow(
             }
         }
         repeat(6) {
-            if (runCatching { requesters.getOrPut(pkg) { androidx.compose.ui.focus.FocusRequester() }.requestFocus() }.isSuccess) {
+            if ((requesters.getOrPut(pkg) { androidx.compose.ui.focus.FocusRequester() }).tryRequestFocus()) {
                 return@LaunchedEffect
             }
             kotlinx.coroutines.delay(40)
@@ -88,7 +90,23 @@ fun InstalledAppsHomeRow(
         listState.scrollToItem(0)
         repeat(30) {
             androidx.compose.runtime.withFrameNanos { }
-            if (runCatching { requesters.getOrPut(pkg) { androidx.compose.ui.focus.FocusRequester() }.requestFocus() }.isSuccess) {
+            if ((requesters.getOrPut(pkg) { androidx.compose.ui.focus.FocusRequester() }).tryRequestFocus()) {
+                return@LaunchedEffect
+            }
+        }
+    }
+    // An app hidden from the row: once it's gone, the app that slid into its place (or the new last one) takes the
+    // focus. Left alone, the focus went to the app after that one.
+    var hiddenFrom by remember { androidx.compose.runtime.mutableStateOf<Pair<String, Int>?>(null) }
+    val shownPackages = apps.map { it.packageName }
+    androidx.compose.runtime.LaunchedEffect(hiddenFrom, shownPackages) {
+        val (gone, at) = hiddenFrom ?: return@LaunchedEffect
+        if (gone in shownPackages) return@LaunchedEffect
+        hiddenFrom = null
+        val pkg = shownPackages.getOrNull(at.coerceAtMost(shownPackages.lastIndex)) ?: return@LaunchedEffect
+        repeat(30) {
+            androidx.compose.runtime.withFrameNanos { }
+            if ((requesters.getOrPut(pkg) { androidx.compose.ui.focus.FocusRequester() }).tryRequestFocus()) {
                 return@LaunchedEffect
             }
         }
@@ -100,7 +118,7 @@ fun InstalledAppsHomeRow(
             text = stringResource(R.string.apps_title),
             style = titleStyle ?: MaterialTheme.typography.headlineMedium,
             color = NuvioTheme.colors.TextPrimary,
-            modifier = Modifier.padding(start = startPadding, bottom = 10.dp)
+            modifier = Modifier.spokenHeading().padding(start = startPadding, bottom = 10.dp)
         )
         // The row eases into its end instead of stopping hard (rememberRowEndEase).
         androidx.compose.runtime.CompositionLocalProvider(
@@ -111,7 +129,7 @@ fun InstalledAppsHomeRow(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = startPadding, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.appMoveKeys(move) { delta ->
+                modifier = Modifier.rowEdgeFade(listState, startPadding).appMoveKeys(move) { delta ->
                     val carried = apps.firstOrNull { it.packageName == move.carrying } ?: return@appMoveKeys
                     val step = clampedStep(apps.indexOf(carried), delta, apps.lastIndex)
                     if (step != 0) viewModel.move(carried, step)
@@ -121,7 +139,7 @@ fun InstalledAppsHomeRow(
                     InstalledAppCard(
                         app = app,
                         loadImage = viewModel::image,
-                        onClick = { viewModel.launch(app) },
+                        onClick = { if (!move.placeAt(app.packageName, apps.map { it.packageName })) viewModel.launch(app) },
                         onLongClick = { actionsFor = app },
                         modifier = Modifier.focusRequester(requesters.getOrPut(app.packageName) { androidx.compose.ui.focus.FocusRequester() })
                             .reportAppsRowFocus(app) { viewModel.image(it) },
@@ -139,17 +157,20 @@ fun InstalledAppsHomeRow(
         if (index < 0) actionsFor = null else InstalledAppActionsDialog(
             app = app,
             canMove = apps.size > 1,
-            onOpen = { viewModel.launch(app) },
             onMove = {
                 move.pickUp(app.packageName)
-                Toast.makeText(context, R.string.app_move_hint, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.nuvio.tv.mobile.touchHint(R.string.app_move_hint, R.string.mobile_move_hint_touch), Toast.LENGTH_SHORT).show()
             },
             onAppInfo = { viewModel.openAppInfo(app) },
             onRename = { viewModel.rename(app, it) },
             iconChooser = viewModel.iconChooser(app),
-            onSetHidden = { viewModel.setHidden(app, it) },
+            onSetHidden = {
+                if (it) hiddenFrom = app.packageName to index
+                viewModel.setHidden(app, it)
+            },
             onSetHiddenOnPage = null, // on Home, Hide means from Home
             onSetPinned = { viewModel.setPinned(app, it) },
+            canChangeBackground = true,
             onDismiss = { actionsFor = null }
         )
     }

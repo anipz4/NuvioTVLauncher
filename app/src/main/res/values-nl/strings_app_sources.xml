@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Streamingapps op bronpagina\'s</string>
+    <string name="app_sources_sub">Toont de streamingapps op dit apparaat die de film of aflevering hebben, zoals Netflix of Prime Video, na je andere bronnen en opent die daar. JustWatch krijgt de naam van de titel en je land.</string>
+    <string name="app_sources_group">Streamingapps</string>
+    <string name="app_sources_watch_on">Kijk op %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Controleer de aflevering in de app</string>
+    <string name="app_sources_subscription">Abonnement</string>
+    <string name="app_sources_free">Gratis</string>
+    <string name="app_sources_free_with_ads">Gratis met reclame</string>
+    <string name="app_sources_rent">Huren</string>
+    <string name="app_sources_buy">Kopen</string>
+</resources>

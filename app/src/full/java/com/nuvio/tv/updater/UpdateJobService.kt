@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.util.Log
 import com.nuvio.tv.BuildConfig
-import com.nuvio.tv.core.util.hasPendingJob
 import com.nuvio.tv.core.util.scheduleSafely
 import com.nuvio.tv.livetv.data.BackgroundWork
 import dagger.hilt.EntryPoint
@@ -31,7 +30,8 @@ private const val TAG = "UpdateJobs"
 private const val JOB_ID_CHECK = 10_020
 private const val JOB_ID_INSTALL = 10_021
 private const val JOB_ID_CHECK_NOW = 10_022
-private const val CHECK_INTERVAL_MS = 12 * 60 * 60_000L
+private const val JOB_ID_STANDBY_INSTALL = 10_023 // fork: UpdateOnWake
+private const val CHECK_INTERVAL_MS = 24 * 60 * 60_000L
 private const val EXTRA_MANUAL_CHECK = "manual_check"
 
 /**
@@ -69,6 +69,11 @@ class UpdateJobService : JobService() {
                 when (params.jobId) {
                     JOB_ID_CHECK, JOB_ID_CHECK_NOW -> checkAndDownload(entryPoint, playbackPolicy)
                     JOB_ID_INSTALL -> {
+                        playbackPolicy.checkpoint()
+                        installDownloaded(entryPoint, playbackPolicy)
+                    }
+                    // Only while the TV is still off; woken meanwhile, the idle install is still waiting.
+                    JOB_ID_STANDBY_INSTALL -> if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) {
                         playbackPolicy.checkpoint()
                         installDownloaded(entryPoint, playbackPolicy)
                     }
@@ -110,8 +115,8 @@ class UpdateJobService : JobService() {
         val update = entryPoint.updateRepository().getLatestUpdate(channel).getOrThrow()
         playbackPolicy.checkpoint()
         preferences.setLastCheckAtMs(System.currentTimeMillis())
-        if (!VersionUtils.isRemoteNewer(update.tag, BuildConfig.VERSION_NAME)) return
-        if (update.tag == preferences.ignoredTag.first()) return
+        if (!downloadStore.isNewer(update.tag)) return
+        if (update.tag == preferences.ignoredTag.first() || preferences.updateChannel.first() != channel) return
 
         playbackPolicy.checkpoint()
         val downloadContext = currentCoroutineContext()
@@ -134,6 +139,10 @@ class UpdateJobService : JobService() {
         val (tag, apkFile) = entryPoint.updateDownloadStore().pendingInstall() ?: return
         if (tag == preferences.ignoredTag.first()) return
         playbackPolicy.checkpoint()
+        // A background download may have completed after the user left Beta.
+        if (BuildConfig.NUVIO_CHANNEL != "test" && preferences.updateChannel.first() == UpdateChannel.STABLE &&
+            VersionUtils.isPrerelease(tag)
+        ) return
         Log.d(TAG, "Installing $tag while the device is idle")
         preferences.setAutoInstalledTag(tag)
         ApkInstaller.install(applicationContext, apkFile, background = true)
@@ -146,7 +155,8 @@ class UpdateJobService : JobService() {
 
         fun schedulePeriodicCheck(context: Context) {
             val scheduler = context.jobScheduler()
-            if (scheduler.hasPendingJob(JOB_ID_CHECK)) return
+            // Android keeps the job across updates: one from a version with another interval is replaced.
+            if (runCatching { scheduler.getPendingJob(JOB_ID_CHECK)?.intervalMillis }.getOrNull() == CHECK_INTERVAL_MS) return
             val job = JobInfo.Builder(JOB_ID_CHECK, ComponentName(context, UpdateJobService::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPeriodic(CHECK_INTERVAL_MS)
@@ -173,6 +183,16 @@ class UpdateJobService : JobService() {
             val job = JobInfo.Builder(JOB_ID_INSTALL, ComponentName(context, UpdateJobService::class.java))
                 .setRequiresDeviceIdle(true)
                 .setPersisted(true)
+                .build()
+            context.jobScheduler().scheduleSafely(job)
+        }
+
+        /** UpdateOnWake: the downloaded update, about a minute into standby. */
+        fun scheduleStandbyInstall(context: Context) {
+            if (!canInstallSilently(context)) return
+            val job = JobInfo.Builder(JOB_ID_STANDBY_INSTALL, ComponentName(context, UpdateJobService::class.java))
+                .setMinimumLatency(60_000L)
+                .setOverrideDeadline(3 * 60_000L)
                 .build()
             context.jobScheduler().scheduleSafely(job)
         }

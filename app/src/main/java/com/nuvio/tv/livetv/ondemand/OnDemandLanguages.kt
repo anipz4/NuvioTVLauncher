@@ -2,6 +2,8 @@ package com.nuvio.tv.livetv.ondemand
 
 import android.util.Log
 import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.runtime.BackgroundJobs
+import com.nuvio.tv.core.runtime.JobNeed
 import com.nuvio.tv.data.remote.api.TmdbApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -36,6 +39,7 @@ class OnDemandLanguages @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gate = Semaphore(AT_ONCE)
+    private val sweepGate = Semaphore(SWEEP_AT_ONCE)
     @Volatile private var sweepJob: Job? = null
 
     private fun retryBefore() = System.currentTimeMillis() - RETRY_MS
@@ -63,7 +67,9 @@ class OnDemandLanguages @Inject constructor(
     }
 
     /**
-     * Works through every title not checked yet, a batch at a time, while nothing is playing.
+     * Works through every title not checked yet, [SAVE_EVERY] at a time, each in its turn among the background jobs and
+     * with a rest in between: a big catalog has tens of thousands, and asking for them flat out kept a box busy for
+     * the better part of an hour. Titles on screen don't wait for this ([check]).
      * [onMarked] is called once at the end when any title was set aside, so lists can reload.
      */
     fun startSweep(enabled: () -> Boolean, onMarked: () -> Unit) {
@@ -78,17 +84,21 @@ class OnDemandLanguages @Inject constructor(
                     if (batch.isEmpty()) break
                     for (part in batch.chunked(SAVE_EVERY)) {
                         if (!enabled()) break
-                        com.nuvio.tv.livetv.data.BackgroundWork.awaitIdle()
-                        val found = coroutineScope {
-                            part.map { item -> async { lookup(item)?.let { OnDemandDatabase.languageKey(item) to it } } }.awaitAll()
-                        }.filterNotNull().toMap()
+                        val found = BackgroundJobs.run("On Demand languages", JobNeed.LATER) {
+                            coroutineScope {
+                                part.map { item ->
+                                    async { sweepGate.withPermit { lookup(item) }?.let { OnDemandDatabase.languageKey(item) to it } }
+                                }.awaitAll()
+                            }.filterNotNull().toMap()
+                        }
                         // Titles TMDB couldn't answer for at all (no connection) are left for next time;
                         // a title it doesn't know is saved as "" and asked again in a month.
                         if (found.isEmpty()) return@launch
                         marked += runCatching { db.saveLanguages(found) }.getOrDefault(0)
+                        delay(REST_MS)
                     }
                     // The first batch holds the titles set aside on a guess: lists reload right
-                    // away, so an English one among them is back in about a minute.
+                    // away, so an English one among them is back in a few minutes.
                     if (firstBatch && marked > 0) { onMarked(); marked = 0 }
                     firstBatch = false
                 }
@@ -131,6 +141,35 @@ class OnDemandLanguages @Inject constructor(
         if (f.lang.isNotEmpty() || f.tmdbId == null) withContext(Dispatchers.IO) { runCatching { db.saveLanguages(mapOf(key to f.lang)) } }
         return f
     }
+
+    /** Every name TMDB has for a title, and its year. */
+    data class Names(val names: List<String>, val year: Int?)
+
+    private val namesCache = com.nuvio.tv.livetv.data.boundedCache<String, Names>(200)
+
+    /** The title's original, translated and other names, in one short request (null when TMDB didn't answer). */
+    suspend fun names(kind: VodKind, tmdbId: Int): Names? {
+        val key = "${kind.key}$tmdbId"
+        namesCache[key]?.let { return it }
+        val found = withTimeoutOrNull(NAMES_WAIT_MS) {
+            runCatching {
+                if (kind == VodKind.SERIES) tmdbApi.getTvNames(tmdbId, KEY).body()?.let { r ->
+                    names(listOf(r.name, r.originalName), r.alternativeTitles?.tvTitles, r.translations?.translations?.map { it.data?.name }, r.firstAirDate)
+                } else tmdbApi.getMovieNames(tmdbId, KEY).body()?.let { r ->
+                    names(listOf(r.title, r.originalTitle), r.alternativeTitles?.movieTitles, r.translations?.translations?.map { it.data?.title }, r.releaseDate)
+                }
+            }.rethrowCancel().getOrNull()
+        } ?: return null
+        namesCache[key] = found
+        return found
+    }
+
+    private fun names(own: List<String?>, other: List<com.nuvio.tv.data.remote.api.TmdbAlternativeTitle>?, translated: List<String?>?, date: String?) = Names(
+        // Two-letter nicknames would match far too much.
+        (own + (translated.orEmpty() + other.orEmpty().map { it.title }).filter { (it?.trim()?.length ?: 0) >= 3 })
+            .mapNotNull { it?.trim()?.takeIf { n -> n.isNotEmpty() } }.distinct(),
+        date?.take(4)?.toIntOrNull()
+    )
 
     /** The title's original language ("en", "fr"…), "" when TMDB doesn't know it, null when TMDB couldn't be reached. */
     private suspend fun lookup(item: VodItem): String? {
@@ -208,6 +247,11 @@ class OnDemandLanguages @Inject constructor(
         private const val TAG = "OnDemandLang"
         private val KEY = BuildConfig.TMDB_API_KEY
         private const val AT_ONCE = 6
+        /** The background check asks for fewer, so it never fills the line to TMDB. */
+        internal const val SWEEP_AT_ONCE = 2
+        private const val REST_MS = 3_000L
+        /** How long a stream list waits for a title's other names. */
+        private const val NAMES_WAIT_MS = 5_000L
         private const val BATCH = 600
         private const val SAVE_EVERY = 30
         /** A title TMDB didn't know is asked about again after a month. */

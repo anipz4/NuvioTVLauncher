@@ -1,5 +1,9 @@
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Spacer
+import com.nuvio.tv.mobile.rememberIsMobileView
+import com.nuvio.tv.mobile.mobileScrub
 import com.nuvio.tv.mobile.mobileTap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -18,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,11 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
@@ -50,7 +50,9 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.formatHexColor
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.spokenSlider
 import kotlin.math.roundToInt
+import com.nuvio.tv.ui.components.skinShape
 
 private val colorSwatches = listOf(
     0xFF6B6B, 0xFFB37A, 0xFFD45C, 0x22D37C, 0x4DE3FF,
@@ -82,34 +84,21 @@ internal fun ThemeColorPicker(
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
+        val swatch = @Composable { index: Int ->
+            ColorSwatch(colorSwatches[index], color == colorSwatches[index], onColorChanged, if (index == 0) Modifier.focusRequester(firstSwatchFocusRequester) else Modifier)
+        }
+        if (rememberIsMobileView()) Column { // Two lines there: in one they would touch and run out of the page
+            val half = (colorSwatches.size + 1) / 2
+            listOf(0 until half, half until colorSwatches.size).forEach { line ->
+                Row(Modifier.fillMaxWidth()) {
+                    line.forEach { Box(Modifier.weight(1f).height(48.dp), Alignment.Center) { swatch(it) } }
+                    repeat(half - line.count()) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        } else Row(
             modifier = Modifier.fillMaxWidth().settingsOptionRow(firstSwatchFocusRequester),
             horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            colorSwatches.forEachIndexed { index, swatch ->
-                val swatchDescription = stringResource(R.string.cd_color_swatch, formatHexColor(swatch))
-                Card(
-                    onClick = { onColorChanged(swatch) },
-                    modifier = Modifier.mobileTap(onClick = { onColorChanged(swatch) }) // A finger tap in the mobile view
-                        .size(30.dp)
-                        .then(if (index == 0) Modifier.focusRequester(firstSwatchFocusRequester) else Modifier)
-                        .semantics {
-                            role = Role.RadioButton
-                            this.selected = color == swatch
-                            contentDescription = swatchDescription
-                        },
-                    shape = CardDefaults.shape(CircleShape),
-                    colors = CardDefaults.colors(
-                        containerColor = Color(swatch or 0xFF000000.toInt()),
-                        focusedContainerColor = Color(swatch or 0xFF000000.toInt())
-                    ),
-                    border = CardDefaults.border(
-                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape)
-                    ),
-                    scale = CardDefaults.scale(focusedScale = 1.15f, pressedScale = 1f)
-                ) { Box(Modifier.fillMaxSize()) }
-            }
-        }
+        ) { colorSwatches.indices.forEach { swatch(it) } }
 
         ColorChannelSlider(
             title = stringResource(R.string.custom_theme_hue),
@@ -142,6 +131,32 @@ internal fun ThemeColorPicker(
 }
 
 @Composable
+private fun ColorSwatch(swatch: Int, chosen: Boolean, onPick: (Int) -> Unit, modifier: Modifier) {
+    val name = stringResource(R.string.cd_color_swatch, formatHexColor(swatch))
+    val phone = rememberIsMobileView()
+    Card( // theme-check: ok: white ring: the colour being made is no highlight
+        onClick = { onPick(swatch) },
+        modifier = Modifier.mobileTap(onClick = { onPick(swatch) }) // A finger tap in the mobile view
+            .size(if (phone) 40.dp else 30.dp)
+            .then(modifier)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = chosen
+                contentDescription = name
+            },
+        shape = CardDefaults.shape(CircleShape),
+        colors = CardDefaults.colors(
+            containerColor = Color(swatch or 0xFF000000.toInt()),
+            focusedContainerColor = Color(swatch or 0xFF000000.toInt())
+        ),
+        border = CardDefaults.border(
+            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape)
+        ),
+        scale = CardDefaults.scale(focusedScale = 1.15f, pressedScale = 1f)
+    ) { Box(Modifier.fillMaxSize()) }
+}
+
+@Composable
 private fun ColorChannelSlider(
     title: String,
     value: Int,
@@ -151,8 +166,8 @@ private fun ColorChannelSlider(
     onValueChange: (Int) -> Unit,
     step: Int = 1
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    Card(
+    val shape = skinShape(NuvioTheme.skin.parts.overlayCorner)
+    Card( // theme-check: ok: white ring: the colour being made is no highlight
         onClick = {},
         modifier = Modifier.mobileTap(onClick = {}) // A finger tap in the mobile view
             .fillMaxWidth()
@@ -169,17 +184,13 @@ private fun ColorChannelSlider(
                 }
                 true
             }
-            .semantics {
-                contentDescription = title
-                progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), 0f..maximum.toFloat())
-                setProgress { target ->
-                    onValueChange(target.roundToInt().coerceIn(0, maximum))
-                    true
-                }
+            .semantics { contentDescription = title }
+            .spokenSlider(value.toFloat(), 0f..maximum.toFloat(), step.toFloat(), valueLabel) {
+                onValueChange(it.roundToInt().coerceIn(0, maximum))
             },
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.Background,
-            focusedContainerColor = NuvioTheme.colors.Background
+            containerColor = NuvioTheme.colors.Inset,
+            focusedContainerColor = NuvioTheme.colors.Inset
         ),
         shape = CardDefaults.shape(shape),
         border = CardDefaults.border(
@@ -198,6 +209,7 @@ private fun ColorChannelSlider(
             Box(
                 Modifier
                     .fillMaxWidth()
+                    .mobileScrub(thin = true) { x -> onValueChange((x * maximum).roundToInt()) } // Phone: tap or slide along the bar
                     .height(8.dp)
                     .drawWithContent {
                         drawContent()

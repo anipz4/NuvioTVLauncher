@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.components.OpenLinkButton
+import com.nuvio.tv.ui.components.skinFocusFill
 import com.nuvio.tv.mobile.mobileTap
 import android.content.Intent
 import android.net.Uri
@@ -68,6 +70,7 @@ import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.rememberRawSvgPainter
+import com.nuvio.tv.ui.util.spokenHeading
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 
@@ -331,24 +334,8 @@ internal fun TrackingDeviceAuthContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
-            val phoneLink = com.nuvio.tv.mobile.rememberIsPhoneDevice() // On a phone, a link to tap instead of a QR code to scan
-            val linkContext = androidx.compose.ui.platform.LocalContext.current
-            if (phoneLink) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    SettingsDialogActionButton(
-                        text = "Open ${displayUrl?.takeIf { it.isNotBlank() } ?: providerName}",
-                        onClick = {
-                            runCatching {
-                                linkContext.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(qrUrl))
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                        },
-                        primary = true
-                    )
-                }
-            } else if (qrBitmap != null) {
+            // A phone can't scan its own screen: only the button there.
+            if (!com.nuvio.tv.mobile.rememberIsPhoneDevice() && qrBitmap != null) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
@@ -360,6 +347,9 @@ internal fun TrackingDeviceAuthContent(
                         contentScale = ContentScale.Fit
                     )
                 }
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                OpenLinkButton(qrUrl, page = displayUrl?.takeIf { it.isNotBlank() } ?: providerName, copy = userCode)
             }
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -615,7 +605,8 @@ private fun SimklSyncInfoContent(
         text = stringResource(R.string.simkl_sync_info_title),
         style = MaterialTheme.typography.titleLarge,
         color = Color.White,
-        fontWeight = FontWeight.SemiBold
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.spokenHeading()
     )
     Text(
         text = stringResource(
@@ -674,10 +665,10 @@ private fun TrackingConnectedWordmark(
     logo: Painter,
     contentDescription: String
 ) {
-    if (brand == TrackingDialogBrand.MDBLIST) {
+    if (brand == TrackingDialogBrand.MDBLIST || brand == TrackingDialogBrand.WETRAKR) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(painter = logo, contentDescription = null, modifier = Modifier.size(40.dp))
-            Text(stringResource(R.string.mdblist_name), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text(contentDescription, color = Color.White, style = MaterialTheme.typography.headlineSmall)
         }
         return
     }
@@ -691,7 +682,7 @@ private fun TrackingConnectedWordmark(
             TrackingDialogBrand.SIMKL -> Modifier
                 .width(124.dp)
                 .height(30.dp)
-            TrackingDialogBrand.MDBLIST -> Modifier.size(40.dp)
+            TrackingDialogBrand.MDBLIST, TrackingDialogBrand.WETRAKR -> Modifier.size(40.dp)
         },
         contentScale = ContentScale.Fit,
         alignment = Alignment.CenterStart
@@ -705,7 +696,7 @@ private fun TrackingBrandPrimaryButton(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Button(
+    Button( // theme-check: ok: the service's own look
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.mobileTap(onClick = { if (enabled) onClick() }) // A finger tap in the mobile view
@@ -758,13 +749,13 @@ private fun TrackingBrandFooterButton(
     enabled: Boolean = true,
     fillContentWidth: Boolean = false
 ) {
-    Button(
+    Button( // theme-check: ok: the service's own look
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.mobileTap(onClick = { if (enabled) onClick() }),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
-            focusedContainerColor = Color.White.copy(alpha = 0.18f),
+            focusedContainerColor = skinFocusFill(Color.White.copy(alpha = 0.18f)), // theme-check: ok: as above
             contentColor = Color.White.copy(alpha = 0.84f),
             focusedContentColor = Color.White,
             disabledContainerColor = Color.Transparent,
@@ -795,7 +786,7 @@ private fun TrackingBrandMessage(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(NuvioTheme.radii.sm))
             .background(
                 if (isError) {
                     TrackingBrandError.copy(alpha = 0.14f)
@@ -847,7 +838,8 @@ private fun TrackingProviderWordmark(
 internal enum class TrackingDialogBrand {
     TRAKT,
     SIMKL,
-    MDBLIST
+    MDBLIST,
+    WETRAKR
 }
 
 private fun TrackingDialogBrand.cardBrush(): Brush = when (this) {
@@ -859,6 +851,9 @@ private fun TrackingDialogBrand.cardBrush(): Brush = when (this) {
     )
     TrackingDialogBrand.MDBLIST -> Brush.linearGradient(
         colors = listOf(Color(0xFF173D69), Color(0xFF225C97), Color(0xFF16385D))
+    )
+    TrackingDialogBrand.WETRAKR -> Brush.linearGradient(
+        colors = listOf(Color(0xFF2A1B5C), Color(0xFF5B34B8), Color(0xFF24174F)) // theme-check: ok: the service's own look
     )
 }
 
@@ -887,7 +882,7 @@ private fun TraktConnectedStatsStrip(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(NuvioTheme.radii.sm))
             .background(Color.White.copy(alpha = 0.08f))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
@@ -1001,7 +996,7 @@ internal fun SimklRewatchUpgradeDialog(onDismiss: () -> Unit) {
 }
 
 private const val SIMKL_VIP_URL = "https://simkl.com/vip/"
-private const val TRAKT_ACTIVATION_URL = "https://trakt.tv/activate"
+private const val TRAKT_ACTIVATION_URL = "https://auth.trakt.tv/activate"
 private const val SIMKL_WEBSITE_URL = "https://simkl.com"
 private const val SIMKL_SYNC_GUIDE_URL = "https://api.simkl.org/guides/sync"
 private val TrackingBrandButtonContent = Color(0xFF171717)

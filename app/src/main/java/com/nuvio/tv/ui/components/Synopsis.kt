@@ -7,10 +7,6 @@ package com.nuvio.tv.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,26 +44,35 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.mobile.MobileSynopsisPage
+import com.nuvio.tv.mobile.MobileTouchDialog as Dialog
+import com.nuvio.tv.mobile.rememberIsMobileView
+import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.contentTextDirection
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import com.nuvio.tv.ui.util.spokenHeading
 import kotlin.math.abs
 import kotlin.math.exp
-import com.nuvio.tv.ui.screens.ambient.AmbientDialogEffect
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable
 fun SynopsisDescription(
@@ -75,6 +80,7 @@ fun SynopsisDescription(
     onShowFullDescription: () -> Unit,
     modifier: Modifier = Modifier,
     maxLines: Int = 8,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
@@ -85,7 +91,7 @@ fun SynopsisDescription(
     val interactionSource = remember { MutableInteractionSource() }
     val highlightInset = 12.dp
     val readMoreLabel = stringResource(R.string.hero_synopsis_read_more)
-    val textStyle = MaterialTheme.typography.bodyMedium.copy(
+    val textStyle = style.copy(
         textDirection = description.contentTextDirection()
     )
     val textMeasurer = rememberTextMeasurer()
@@ -182,12 +188,15 @@ fun SynopsisDescription(
     }
 }
 
+/** The whole of a description, over the page. [picture] is shown at its top on an upright phone, which has a page of its own for it. */
 @Composable
 fun SynopsisOverlay(
     title: String,
     description: String,
+    picture: String? = null,
     onDismiss: () -> Unit
 ) {
+    if (rememberIsMobileView()) return MobileSynopsisPage(title, description, picture, onDismiss)
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     val contentFocusRequester = remember { FocusRequester() }
@@ -257,7 +266,8 @@ fun SynopsisOverlay(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color.White,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.spokenHeading()
                 )
 
                 Box(
@@ -278,7 +288,7 @@ fun SynopsisOverlay(
                                     .coerceAtMost(trackHeight)
                                 val thumbTop = trackInset + (trackHeight - thumbHeight) *
                                     (scrollState.value.toFloat() / maxScroll)
-                                val scrollbarX = size.width - 6.dp.toPx()
+                                val scrollbarX = if (layoutDirection == LayoutDirection.Rtl) 6.dp.toPx() else size.width - 6.dp.toPx()
 
                                 drawLine(
                                     color = Color.White.copy(alpha = 0.07f),
@@ -335,7 +345,7 @@ fun SynopsisOverlay(
                 Text(
                     text = stringResource(R.string.hero_synopsis_dismiss_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.4f)
+                    color = Color.White.copy(alpha = 0.62f)
                 )
             }
         }

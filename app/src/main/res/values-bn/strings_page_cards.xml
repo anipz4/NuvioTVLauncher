@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"অন্য পাতার কার্ড"</string>
+    <string name="page_cards_page">"পৃষ্ঠা"</string>
+    <string name="page_cards_same">"হোমের মতো"</string>
+</resources>

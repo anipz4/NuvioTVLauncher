@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">गाने का मिलान ठीक करें</string>
+    <string name="music_fix_match_pick">सही गाना चुनें</string>
+    <string name="music_fix_match_search">दूसरा गाना खोजें</string>
+    <string name="music_fix_match_used">अभी इस्तेमाल में</string>
+    <string name="music_fix_match_note">आपकी पसंद हर उस जगह लागू होगी जहाँ यह गाना है, और आपके दूसरे डिवाइस पर भी।</string>
+</resources>

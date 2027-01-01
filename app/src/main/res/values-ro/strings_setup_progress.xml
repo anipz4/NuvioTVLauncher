@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Conectează-te la Nuvio pe telefon. Între timp, televizorul se ocupă de restul.</string>
+    <string name="setup_check_phone">Verifică telefonul</string>
+    <string name="setup_waiting_login">Se așteaptă conectarea la Nuvio</string>
+</resources>

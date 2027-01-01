@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED Siyahı</string>
+    <string name="look_fine_tune">İnce ayar</string>
+    <string name="look_one_theme">Her Yerde Tek Tema Kullan</string>
+    <string name="look_same_as_theme">Ana Temayla Aynı</string>
+    <string name="look_posters">Afişler ve Kartlar</string>
+    <string name="look_title_pages">Yapım Sayfaları</string>
+    <string name="look_live">Canlı TV ve Spor</string>
+    <string name="look_player">Oynatıcı ve Altyazılar</string>
+    <string name="look_text">Metin ve Boyut</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Kenar Çubuğunu Gizle</string>
+    <string name="look_hide_until_opened_sub">Açmak için Sol tuşuna basın</string>
+    <string name="look_divider_lines">Ayırıcı Çizgiler</string>
+    <string name="look_divider_lines_sub">Sayfa grupları arasındaki ince çizgiler</string>
+    <string name="look_reset">Sıfırla: %1$s</string>
+    <string name="look_reset_sub">Bu ayarları ilk hâline döndürür</string>
+    <string name="look_darkness_sub">Rehberin ve oynatma çubuğunun ne kadar koyu olduğu</string>
+    <string name="look_phone_tablet">Telefon ve Tablet</string>
+    <string name="look_same_as_tv">TV ile Aynı</string>
+    <string name="look_same_as_tv_sub">Telefon ve tabletlere kendi temalarını vermek için kapatın</string>
+    <string name="look_black_about">AMOLED ve OLED ekranlar için tam siyah</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Kenar Çubuğu: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menü Çubuğu: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Hızlı Ayarlar: Tema</string>
+    <string name="look_about_classic">Düz, koyu paneller</string>
+    <string name="look_about_glass">Hafif bulanık, saydam paneller</string>
+    <string name="look_about_material">Yumuşak pastel renkler ve daha yuvarlak şekiller</string>
+</resources>

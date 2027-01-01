@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rec_hevc_kept_shared">আসলটি রাখা হয়েছে: শেয়ার করা ফোল্ডারের রেকর্ডিং এই টিভিতে রূপান্তর করা হয় না</string>
+    <string name="iptv_rec_hevc_couldnt_queue">HEVC রূপান্তর সারিতে রাখা যায়নি: %1$s</string>
+    <string name="iptv_rec_hevc_storage_unavailable">স্টোরেজ নেই</string>
+    <string name="iptv_rec_hevc_cancelled">রূপান্তর বাতিল; আসলটি রাখা হয়েছে</string>
+    <string name="iptv_rec_hevc_paused">বিরতি: রেকর্ডিং অপটিমাইজেশন বন্ধ আছে</string>
+    <string name="iptv_rec_hevc_waiting">প্লেব্যাক ও রেকর্ডিং থামা পর্যন্ত অপেক্ষা করা হচ্ছে</string>
+    <string name="iptv_rec_hevc_kept_original">আসলটি রাখা হয়েছে: %1$s</string>
+    <string name="iptv_rec_hevc_preparing">HEVC রূপান্তরের প্রস্তুতি চলছে</string>
+    <string name="iptv_rec_hevc_converting">HEVC-তে রূপান্তর করা হচ্ছে</string>
+    <string name="iptv_rec_hevc_saved">HEVC দিয়ে %1$s সেভ হয়েছে</string>
+    <string name="iptv_rec_hevc_couldnt_finish">HEVC রূপান্তর শেষ করা যায়নি: %1$s</string>
+    <string name="iptv_rec_hevc_temp_files">অস্থায়ী রূপান্তর ফাইল সরানো যায়নি; আসলটি রাখা হয়েছে</string>
+    <string name="iptv_rec_notif_channel">রেকর্ডিং</string>
+    <string name="iptv_rec_notif_channel_desc">Live TV রেকর্ড হওয়ার সময় দেখা যায়</string>
+    <string name="iptv_rec_notif_recording">Live TV রেকর্ড হচ্ছে</string>
+    <string name="iptv_rec_hevc_conversion_failed">রূপান্তর ব্যর্থ হয়েছে</string>
+</resources>

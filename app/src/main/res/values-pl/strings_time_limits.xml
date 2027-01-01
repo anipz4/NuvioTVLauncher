@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Limity czasu</string>
+    <string name="time_limits_description">Dzienny limit i godziny blokady, z kodem PIN profilu %1$s</string>
+    <string name="time_limits_off">Wyłączone</string>
+    <string name="time_limits_on">Wł.</string>
+    <string name="time_limits_pin_support">Wpisz PIN głównego profilu, aby zmienić limity czasu tego profilu.</string>
+    <string name="time_limits_watched">Obejrzano dziś: %1$s</string>
+    <string name="time_limits_watched_left">Obejrzano dziś: %1$s · Zostało: %2$s</string>
+    <string name="time_limits_nothing">jeszcze nic</string>
+    <string name="time_limits_none_left">nic</string>
+    <string name="time_limits_locked_now">Zablokowane do %1$s</string>
+    <string name="time_limits_daily">Dzienny limit</string>
+    <string name="time_limits_daily_subtitle">Liczą się filmy, seriale, Live TV i nuTube, łącznie na wszystkich urządzeniach. Muzyka się nie liczy.</string>
+    <string name="time_limits_locked_hours">Godziny blokady</string>
+    <string name="time_limits_locked_hours_subtitle">W tych godzinach profil otwiera się tylko kodem PIN profilu %1$s.</string>
+    <string name="time_limits_starts">Start</string>
+    <string name="time_limits_ends">Koniec</string>
+    <string name="time_limits_next_day">%1$s następnego dnia</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Użyj tych godzin dla</string>
+    <string name="time_limits_every_day">Codziennie</string>
+    <string name="time_limits_weekdays">Od poniedziałku do piątku</string>
+    <string name="time_limits_weekend">Sobota i niedziela</string>
+    <string name="time_limits_add">Dodaj czas</string>
+    <string name="time_limits_add_subtitle">Ile jeszcze może oglądać %1$s?</string>
+    <string name="time_limits_rest_of_day">Reszta dnia</string>
+    <string name="time_limits_added">%1$s ma więcej czasu.</string>
+    <string name="time_limits_up_title">To wszystko na dziś</string>
+    <string name="time_limits_up_text">Dzisiejszy czas profilu %1$s się skończył (%2$s). Jutro będzie nowy.</string>
+    <string name="time_limits_locked_title">Zablokowane do %1$s</string>
+    <string name="time_limits_locked_text">Profil %1$s jest na razie zamknięty.</string>
+    <string name="time_limits_up_hint">%1$s może dodać czas tutaj kodem PIN lub z innego urządzenia.</string>
+    <string name="time_limits_up_pin_support">Wpisz PIN głównego profilu, aby dodać czas.</string>
+    <string name="time_limits_switch">Zmień profil</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Została %1$d minuta</item>
+        <item quantity="few">Zostały %1$d minuty</item>
+        <item quantity="many">Zostało %1$d minut</item>
+        <item quantity="other">Zostało %1$d minuty</item>
+    </plurals>
+</resources>

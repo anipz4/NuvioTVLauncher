@@ -17,6 +17,7 @@ import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val TAG = "UpdateInstall"
+private const val NOTES_TRIES = 4
+private const val NOTES_RETRY_MS = 4_000L
 
 data class UpdateUiState(
     val isChecking: Boolean = false,
@@ -65,6 +68,7 @@ class UpdateViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
     private var updateCheckJob: Job? = null
+    private var downloadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -89,6 +93,8 @@ class UpdateViewModel @Inject constructor(
                 checkForUpdates(force = false, showNoUpdateFeedback = false)
             }
         }
+        // Fork: again on waking from standby, and an install at standby (UpdateOnWake).
+        viewModelScope.launch { UpdateOnWake.watch(context, updatePreferences, downloadStore) { checkForUpdates(force = false, showNoUpdateFeedback = false) } }
     }
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {
@@ -101,7 +107,8 @@ class UpdateViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isChecking = true,
-                    showBanner = false,
+                    // The "updated" banner stays up through the check at launch.
+                    showBanner = it.installedUpdate != null && it.update == null && it.showBanner,
                     showUnknownSourcesDialog = false,
                     errorMessage = null,
                     feedbackMessage = null
@@ -109,19 +116,20 @@ class UpdateViewModel @Inject constructor(
             }
 
             val dismissedTag = updatePreferences.ignoredTag.first()
-            val result = updateRepository.getLatestUpdate(channel)
+            val result = updateRepository.getLatestUpdate(channel, manual = force)
             currentCoroutineContext().ensureActive()
             updatePreferences.setLastCheckAtMs(System.currentTimeMillis())
 
             result
                 .onSuccess { update ->
-                    val remoteNewer = VersionUtils.isRemoteNewer(update.tag, BuildConfig.VERSION_NAME)
+                    val remoteNewer = downloadStore.isNewer(update.tag) ||
+                        (force && channel == UpdateChannel.STABLE && update.returnsToStable)
                     val downloadedFile = if (remoteNewer) downloadStore.downloadedFileFor(update) else null
                     // The release just installed carries the notes the "updated" banner can show.
                     val installedUpdate = _uiState.value.installedUpdate?.let { installed ->
-                        if (installed.tag == update.tag) update else installed
+                        if (installed.tag == update.tag && update.notes.isNotBlank()) update else installed
                     }
-                    if (remoteNewer && downloadedFile == null && update.tag != dismissedTag && !BuildConfig.IS_DEBUG_BUILD) {
+                    if (remoteNewer && !update.returnsToStable && downloadedFile == null && update.tag != dismissedTag && !BuildConfig.IS_DEBUG_BUILD) {
                         UpdateJobService.scheduleCheckNow(context, manual = force)
                     }
                     val shouldShow = UpdateBannerPolicy.shouldShow(
@@ -236,10 +244,12 @@ class UpdateViewModel @Inject constructor(
         if (state.updateChannel == channel) return
 
         updateCheckJob?.cancel()
+        downloadJob?.cancel()
         UpdateJobService.cancelIdleInstall(context)
         _uiState.update {
             it.copy(
                 updateChannel = channel,
+                showOptimizedInstallNotice = false,
                 isChecking = false,
                 update = null,
                 isUpdateAvailable = false,
@@ -253,8 +263,9 @@ class UpdateViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            downloadStore.clear()
             updatePreferences.setUpdateChannel(channel)
+            downloadStore.clear()
+            if (_uiState.value.updateChannel != channel) return@launch
             if (!BuildConfig.IS_DEBUG_BUILD) {
                 checkForUpdates(force = true, showNoUpdateFeedback = false)
             }
@@ -264,7 +275,8 @@ class UpdateViewModel @Inject constructor(
     fun downloadUpdate() {
         val update = _uiState.value.update ?: return
 
-        viewModelScope.launch {
+        downloadJob?.cancel()
+        downloadJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isDownloading = true,
@@ -284,6 +296,8 @@ class UpdateViewModel @Inject constructor(
                 }
             }
 
+            currentCoroutineContext().ensureActive()
+            if (_uiState.value.update != update) return@launch
             result
                 .onSuccess { file ->
                     _uiState.update {
@@ -329,12 +343,16 @@ class UpdateViewModel @Inject constructor(
         }
 
         _uiState.update { it.copy(showUnknownSourcesDialog = false) }
-        // Without dex metadata a session install gains nothing over the system installer, whose screen stays up
-        // while the app is closed for the install and offers to open it again.
-        val useSystemInstaller = !ApkInstaller.supportsDexMetadata || !_uiState.value.optimizeDuringInstall
+        // Fork: see updateInstallRoute. Before Android 13, without dex metadata a session install gains nothing over
+        // the system installer, whose screen stays up while the app is closed and offers to open it again.
+        val route = updateInstallRoute(Build.VERSION.SDK_INT, _uiState.value.optimizeDuringInstall)
         viewModelScope.launch(Dispatchers.IO) {
-            if (useSystemInstaller) {
+            if (route == UpdateInstallRoute.SYSTEM_INSTALLER) {
                 launchSystemInstaller(apkFile)
+                return@launch
+            }
+            if (route == UpdateInstallRoute.SESSION) {
+                installWithoutProfile(apkFile)
                 return@launch
             }
             if (!updatePreferences.optimizedInstallNoticeShown.first()) {
@@ -361,7 +379,19 @@ class UpdateViewModel @Inject constructor(
     fun installWithSystemInstaller() {
         _uiState.update { it.copy(showOptimizedInstallNotice = false) }
         val apkFile = _uiState.value.downloadedApkPath?.let(::File) ?: return
-        viewModelScope.launch(Dispatchers.IO) { launchSystemInstaller(apkFile) }
+        viewModelScope.launch(Dispatchers.IO) {
+            // Fork: from Android 13 the system installer would switch the Home button override off (updateInstallRoute).
+            if (updateInstallRoute(Build.VERSION.SDK_INT, optimize = false) == UpdateInstallRoute.SESSION) installWithoutProfile(apkFile)
+            else launchSystemInstaller(apkFile)
+        }
+    }
+
+    private fun installWithoutProfile(apkFile: File) {
+        runCatching { ApkInstaller.install(context, apkFile, background = false, withDexMetadata = false) }
+            .onFailure {
+                Log.w(TAG, "Session install failed, falling back to the system installer", it)
+                launchSystemInstaller(apkFile)
+            }
     }
 
     fun dismissOptimizedInstallNotice() {
@@ -391,6 +421,20 @@ class UpdateViewModel @Inject constructor(
             assetSizeBytes = null
         )
         _uiState.update { it.copy(installedUpdate = installed, showBanner = true) }
+        loadInstalledNotes(tag)
+    }
+
+    // The check for a newer release only knows the newest one's notes, and may be off. Tried again a few times, as the
+    // network can still be coming back when the app opens.
+    private fun loadInstalledNotes(tag: String) = viewModelScope.launch {
+        repeat(NOTES_TRIES) { attempt ->
+            if (attempt > 0) delay(NOTES_RETRY_MS)
+            if (_uiState.value.installedUpdate?.notes?.isBlank() != true) return@launch
+            val notes = updateRepository.releaseNotes(tag) ?: return@repeat
+            _uiState.update { state ->
+                state.copy(installedUpdate = state.installedUpdate?.let { if (it.notes.isBlank()) it.copy(notes = notes) else it })
+            }
+        }
     }
 
     fun setAutoInstallNoticeEnabled(enabled: Boolean) {

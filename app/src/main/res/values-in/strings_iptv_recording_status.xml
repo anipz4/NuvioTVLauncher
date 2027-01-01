@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rec_hevc_kept_shared">Aslinya dipertahankan: rekaman folder bersama tidak dikonversi di TV ini</string>
+    <string name="iptv_rec_hevc_couldnt_queue">Gagal mengantrekan konversi HEVC: %1$s</string>
+    <string name="iptv_rec_hevc_storage_unavailable">penyimpanan tidak tersedia</string>
+    <string name="iptv_rec_hevc_cancelled">Konversi dibatalkan; aslinya dipertahankan</string>
+    <string name="iptv_rec_hevc_paused">Dijeda: optimasi rekaman Mati</string>
+    <string name="iptv_rec_hevc_waiting">Menunggu pemutaran dan rekaman berhenti</string>
+    <string name="iptv_rec_hevc_kept_original">Aslinya dipertahankan: %1$s</string>
+    <string name="iptv_rec_hevc_preparing">Menyiapkan konversi HEVC</string>
+    <string name="iptv_rec_hevc_converting">Mengonversi ke HEVC</string>
+    <string name="iptv_rec_hevc_saved">Menghemat %1$s dengan HEVC</string>
+    <string name="iptv_rec_hevc_couldnt_finish">Gagal menyelesaikan konversi HEVC: %1$s</string>
+    <string name="iptv_rec_hevc_temp_files">File konversi sementara gagal dihapus; aslinya dipertahankan</string>
+    <string name="iptv_rec_notif_channel">"Rekaman"</string>
+    <string name="iptv_rec_notif_channel_desc">Ditampilkan saat Live TV merekam</string>
+    <string name="iptv_rec_notif_recording">Merekam Live TV</string>
+    <string name="iptv_rec_hevc_conversion_failed">konversi gagal</string>
+</resources>

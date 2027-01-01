@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -219,6 +220,16 @@ internal class HardwareFirstVideoRenderer(
         startupGate.onCodecInitialized()
     }
 
+    override fun shouldDiscardDecoderInputBuffer(buffer: DecoderInputBuffer): Boolean {
+        if (super.shouldDiscardDecoderInputBuffer(buffer)) return true
+        val dv = codec as? OmxDvPrimingAdapter ?: return false
+        if (dv.shouldDiscard(buffer, codecInputFormat, lastResetPositionUs > streamOffsetUs, configuration.tunneling)) {
+            buffer.clear()
+            return true
+        }
+        return false
+    }
+
     override fun onReset() {
         try {
             super.onReset()
@@ -250,8 +261,13 @@ internal class HardwareFirstVideoRenderer(
         )
     }
 
-    /** Same `c2.mtk.*` real-surface rule for API 35+ detached-surface codecs. */
+    /**
+     * Same `c2.mtk.*` real-surface rule for API 35+ detached-surface codecs. Never on a phone, which loses its surface
+     * each time Nuvio is left: many phones say they can go on without one but can't (Media3 lists more makers with every
+     * release), and the video could stay black. They use the placeholder surface, as on older Androids.
+     */
     override fun shouldUseDetachedSurface(codecInfo: MediaCodecInfo): Boolean {
+        if (com.nuvio.tv.mobile.MobileMode.phoneDevice) return false
         if (!requiresRealSurfaceForInitialCodec(codecInfo.name)) {
             return super.shouldUseDetachedSurface(codecInfo)
         }

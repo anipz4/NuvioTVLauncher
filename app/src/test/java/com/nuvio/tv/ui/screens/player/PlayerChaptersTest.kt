@@ -142,4 +142,22 @@ class PlayerChaptersTest {
             )
         )
     }
+
+    @Test
+    fun `a file's numbers and times are not names`() {
+        for (title in listOf(null, " ", "Chapter 2", "chapter 02", "Chapter02", "Kapitel 3", "Capítulo 4", "7", "00:05:12.345", "05:12"))
+            assertFalse("$title", PlayerChapters.fromFile(1_000L, title).named)
+        for (title in listOf("Opening", "Part A", "Chapter 2: The Heist", "ED"))
+            assertTrue(title, PlayerChapters.fromFile(1_000L, title).named)
+    }
+
+    @Test
+    fun `a file's own title is kept for the list and webhooks`() {
+        assertEquals("Chapter 2", PlayerChapters.fromFile(1_000L, "Chapter 2").title)
+    }
+
+    @Test
+    fun `a YouTube chapter counts as named whatever it is called`() {
+        assertTrue(PlayerChapter(1_000L, "Chapter 2").named)
+    }
 }

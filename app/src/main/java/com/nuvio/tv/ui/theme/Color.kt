@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 @Immutable
@@ -100,12 +101,17 @@ data class NuvioContrastPair(
 )
 
 class NuvioColorScheme(
-    palette: ThemeColorPalette,
+    colorTheme: ThemeColorPalette,
     amoledMode: Boolean = false,
-    amoledSurfacesMode: Boolean = false
+    amoledSurfacesMode: Boolean = false,
+    val skin: NuvioSkin = NuvioSkins.classic(colorTheme)
 ) {
+    private val palette = skin.palette
     private val pureBlack = NuvioPrimitives.black
     private val pureBlackSurfaces = amoledMode && amoledSurfacesMode
+
+    /** Pure Black Surfaces is on: panels stay black in every theme. */
+    val blackSurfaces: Boolean get() = pureBlackSurfaces
 
     val Background = if (amoledMode) pureBlack else palette.background
     val BackgroundElevated = if (pureBlackSurfaces) pureBlack else palette.backgroundElevated
@@ -129,8 +135,8 @@ class NuvioColorScheme(
     val OnSecondaryVariant = palette.onSecondaryVariant
 
     val TextPrimary = NuvioPrimitives.white
-    val TextSecondary = NuvioPrimitives.neutral400
-    val TextTertiary = NuvioPrimitives.neutral600
+    val TextSecondary = skin.textSecondary
+    val TextTertiary = skin.textTertiary
     val TextDisabled = NuvioPrimitives.neutral700
     val TextInverse = NuvioPrimitives.neutral925
 
@@ -141,6 +147,12 @@ class NuvioColorScheme(
 
     val Rating = NuvioPrimitives.rating
     val Error = NuvioPrimitives.error
+    /** Behind a warning (Home's "you were signed out"). */
+    val ErrorContainer = NuvioPrimitives.errorContainer
+    /** A button that deletes, at rest. */
+    val DangerContainer = NuvioPrimitives.dangerContainer
+    /** An error's text in a dialog. */
+    val ErrorSoft = NuvioPrimitives.errorSoft
     val Warning = NuvioPrimitives.warning
     val Success = NuvioPrimitives.success
     val Info = NuvioPrimitives.info
@@ -150,18 +162,23 @@ class NuvioColorScheme(
     val Torrent = NuvioPrimitives.torrent
     val Premium = NuvioPrimitives.premium
 
-    val Border = NuvioPrimitives.neutral750
+    val Border = skin.border
+    /** Rows and tiles set into a card. */
+    val Inset = if (pureBlackSurfaces) pureBlack else skin.inset ?: Background
     val BorderFocused = FocusRing
-    val BorderMuted = NuvioPrimitives.neutral750.copy(alpha = 0.58f)
+    val BorderMuted = Border.faded(Border.alpha * 0.58f)
+
+    /** What a whole page is painted with: `Modifier.pageBackground(NuvioTheme.colors.Page)`. */
+    val Page: Brush = skin.page(Background)
 
     val Scrim = NuvioPrimitives.black.copy(alpha = 0.62f)
     val ImageScrim = NuvioPrimitives.black.copy(alpha = 0.58f)
     val VideoControlsScrim = NuvioPrimitives.black.copy(alpha = 0.72f)
     val PosterFallback = BackgroundCard
 
-    val DisabledContainer = SurfaceVariant.copy(alpha = 0.42f)
+    val DisabledContainer = SurfaceVariant.faded(0.42f)
     val DisabledContent = TextDisabled
-    val DisabledBorder = Border.copy(alpha = 0.48f)
+    val DisabledBorder = Border.faded(0.48f)
     val DisabledOverlay = NuvioPrimitives.black.copy(alpha = 0.42f)
 
     val surfaces = NuvioSurfaceColors(
@@ -285,14 +302,23 @@ object NuvioColors {
     val OnPrimary = NuvioPrimitives.white
     val TextPrimary = NuvioPrimitives.white
     val TextSecondary = NuvioPrimitives.neutral400
-    val TextTertiary = NuvioPrimitives.neutral600
+    val TextTertiary = NuvioPrimitives.neutral550
     val TextDisabled = NuvioPrimitives.neutral700
     val Rating = NuvioPrimitives.rating
     val Error = NuvioPrimitives.error
+    /** Behind a warning (Home's "you were signed out"). */
+    val ErrorContainer = NuvioPrimitives.errorContainer
+    /** A button that deletes, at rest. */
+    val DangerContainer = NuvioPrimitives.dangerContainer
+    /** An error's text in a dialog. */
+    val ErrorSoft = NuvioPrimitives.errorSoft
     val Success = NuvioPrimitives.success
     val Warning = NuvioPrimitives.warning
     val Info = NuvioPrimitives.info
-    val Border = NuvioPrimitives.neutral750
+    val Border: Color
+        @Composable
+        @ReadOnlyComposable
+        get() = NuvioTheme.colors.Border
 
     val Secondary: Color
         @Composable

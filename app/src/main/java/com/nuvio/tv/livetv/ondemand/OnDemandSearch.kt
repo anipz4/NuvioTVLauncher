@@ -1,6 +1,8 @@
 package com.nuvio.tv.livetv.ondemand
 
 import androidx.compose.foundation.lazy.itemsIndexed
+import com.nuvio.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +64,7 @@ fun OnDemandSearchRow(
     val scope = rememberCoroutineScope()
     var providerItem by remember { mutableStateOf<VodItem?>(null) }
     var opening by remember { mutableStateOf(false) }
-    com.nuvio.tv.livetv.ui.SearchResultsRow(title = "On Demand", modifier = modifier) {
+    com.nuvio.tv.livetv.ui.SearchResultsRow(title = stringResource(R.string.iptv_on_demand_search_row), modifier = modifier) {
         itemsIndexed(results.items, key = { _, it -> it.uid }) { index, item ->
             OnDemandSearchCard(
                 item = item,
@@ -124,7 +126,7 @@ private fun OnDemandSearchCard(
     com.nuvio.tv.livetv.ui.SearchResultCard(
         title = OnDemandDatabase.displayTitle(item.name),
         lines = listOf(
-            listOfNotNull(if (item.kind == VodKind.SERIES) "Series" else "Movie", item.year?.toString()).joinToString(" · ")
+            listOfNotNull(stringResource(if (item.kind == VodKind.SERIES) R.string.iptv_od_series else R.string.iptv_od_movie), item.year?.toString()).joinToString(" · ")
         ),
         poster = poster,
         logo = null,

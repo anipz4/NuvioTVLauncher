@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">Nuvio</string>
     <string name="tv_channel_continue_watching">המשך צפייה</string>
     <string name="type_movie">סרט</string>
     <string name="type_movies">סרטים</string>
@@ -107,8 +106,8 @@
     <string name="error_state_possible_fix">פתרון אפשרי: %1$s</string>
     <string name="error_state_fix_retry_soon">אפשר לנסות שוב בעוד רגע.</string>
     <string name="error_state_issue_no_metadata_any_addon">לא ניתן לטעון פרטים עבור פריט זה כי אף אחד מהתוספים המותקנים לא סיפק עליו מידע.</string>
-    <string name="error_state_fix_no_metadata_any_addon">אפשר לנסות תוסף אחר, לבטל את \"העדפת מטא-דאטה מתוסף חיצוני\" בהגדרות התצוגה, או לבדוק שתוסף מותקן תומך במזהה זה.</string>
-    <string name="error_state_prefix_no_supported_metadata">אין תוסף מותקן שתומך במטא-דאטה עבור </string>
+    <string name="error_state_fix_no_metadata_any_addon">אפשר לנסות תוסף אחר, לבטל את \"העדפת מטא-דאטה מתוסף חיצוני\" בהגדרות התוכן הבית, או לבדוק שתוסף מותקן תומך במזהה זה.</string>
+    <string name="error_state_prefix_no_supported_metadata">"אין תוסף מותקן שתומך במטא-דאטה עבור "</string>
     <string name="error_state_prefix_no_addon_for_id">אף תוסף מותקן לא הצליח לספק מטא-דאטה עבור מזהה:</string>
     <string name="error_state_fix_no_supported_metadata">יש להתקין או לעדכן תוסף שתומך בסוג תוכן זה, ואז לנסות שוב.</string>
     <string name="error_state_prefix_tried_meta_addons">תוספי מטא-דאטה שנוסו:</string>
@@ -333,8 +332,8 @@
     <string name="appearance_font_subtitle">בחירת הגופן המועדף</string>
     <string name="appearance_font_dialog_title">בחירת גופן</string>
 
-    <string name="appearance_title">מראה</string>
-    <string name="appearance_subtitle">בחירת ערכת הצבעים, הגופן והשפה</string>
+    <string name="appearance_title">ערכות נושא ומראה</string>
+    <string name="appearance_subtitle">ערכת הנושא שלך, והמראה של כל חלק באפליקציה</string>
     <string name="appearance_color_theme">ערכת צבעים</string>
     <string name="appearance_color_theme_subtitle">בחירת צבע ההדגשה שישמש בכל האפליקציה</string>
     <string name="theme_color_gold">זהב</string>
@@ -370,18 +369,13 @@
     <string name="custom_theme_remote_hint">← → כיוון   ·   ↑ ↓ תזוזה   ·   החזקה לכיוון מהיר יותר</string>
     <string name="custom_theme_preview">תצוגה מקדימה</string>
     <string name="custom_theme_preview_ring">פריט ממוקד</string>
-    <string name="appearance_amoled_mode">מצב AMOLED</string>
     <string name="appearance_amoled_mode_subtitle">שימוש בשחור מוחלט כרקע האפליקציה</string>
-    <string name="appearance_amoled_surfaces_mode">משטחים בשחור מוחלט</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">הפיכת גם כרטיסים, פאנלים ומכלים לשחור טהור</string>
     <string name="appearance_startup_splash">מסך פתיחה</string>
     <string name="appearance_startup_splash_subtitle">הצגת לוגו וסמן טעינה אחרי בחירת פרופיל</string>
     <string name="appearance_settings_style">סגנון הגדרות</string>
     <string name="appearance_settings_style_subtitle">בחירת האופן שבו יוצגו מסכי ההגדרות</string>
-    <string name="appearance_launcher_artwork">עיצוב מסך הבית</string>
-    <string name="appearance_launcher_artwork_subtitle">בחירת האופן שבו Nuvio מופיע במסך הבית של הטלוויזיה</string>
     <string name="ambient_mode_title">מצב אווירה</string>
-    <string name="ambient_mode_subtitle">הצגת תמונות מהקטלוגים שלך כשהטלוויזיה במצב סרק</string>
     <string name="ambient_mode_enabled_subtitle">מילוי המסך בתמונות רקע לאחר פרק זמן שלא היה קלט מהשלט</string>
     <string name="ambient_mode_timeout">התחלה לאחר</string>
     <string name="ambient_mode_timeout_subtitle">כמה זמן להמתין לפני שמצב אווירה מתחיל</string>
@@ -395,6 +389,18 @@
     <string name="ambient_mode_catalogs_dialog_subtitle">ניתן לבחור עד 3 קטלוגים</string>
     <string name="ambient_mode_catalogs_default">כמו בתמונה הראשית</string>
     <string name="ambient_mode_catalogs_count">%1$d מתוך %2$d</string>
+    <string name="ambient_allow_tv_sleep">אפשר לטלוויזיה לעבור למצב שינה</string>
+    <string name="ambient_allow_tv_sleep_subtitle">שימוש בטיימרים הרגילים של שומר המסך ומצב ההמתנה של הטלוויזיה</string>
+    <string name="ambient_slide_duration">משך הצגת כל רקע</string>
+    <string name="ambient_slide_duration_subtitle">משך הזמן שבו כל רקע מוצג לפני שהוא מתעמעם</string>
+    <string name="ambient_slide_seconds">"%1$d שנ׳"</string>
+    <string name="ambient_artwork_from">תמונות מתוך</string>
+    <string name="ambient_artwork_from_subtitle">מאיפה מגיעות תמונות הסרטים והסדרות. אפשר לבחור יותר ממקור אחד.</string>
+    <string name="ambient_include_catalogs">תמונות קטלוגים</string>
+    <string name="ambient_continue_watching">תמונות מהמשך בצפייה</string>
+    <string name="ambient_watchlist">תמונות רשימת צפייה</string>
+    <string name="ambient_tmdb_movies">סרטים פופולריים ב-TMDB</string>
+    <string name="ambient_tmdb_tv">סדרות פופולריות ב-TMDB</string>
     <string name="appearance_app_icon_and_banner">סמל אפליקציה ובאנר</string>
     <string name="appearance_app_icon_and_banner_subtitle">שינוי סמל האפליקציה והבאנר</string>
     <string name="appearance_app_icon_picker_title">בחירת סמל אפליקציה ובאנר</string>
@@ -414,8 +420,6 @@
     <string name="settings_style_zen_desc">פריסה פשוטה ושטוחה</string>
     <string name="settings_style_horizon">סרגל עליון</string>
     <string name="settings_style_horizon_desc">לשוניות ניווט בחלק העליון</string>
-    <string name="appearance_font_and_language">גופן ושפה</string>
-    <string name="appearance_font_and_language_subtitle">בחירת הגופן והשפה המשמשים בכל האפליקציה</string>
     <string name="cd_selected">נבחר</string>
 
     <string name="about_title">אודות</string>
@@ -446,7 +450,7 @@
     <string name="about_licenses_attributions">רישיונות וקרדיטים</string>
     <string name="about_licenses_attributions_subtitle">מקורות מידע, תודות ורישיונות Android</string>
     <string name="licenses_attributions_title">רישיונות וקרדיטים</string>
-    <string name="licenses_attributions_subtitle">ספקי מידע, קרדיטים לשירותים ורישיונות הפעלת Android שבהם משתמשת Nuvio TV.</string>
+    <string name="licenses_attributions_subtitle">ספקי מידע, קרדיטים לשירותים ורישיונות הפעלת Android שבהם משתמשת Nuvio Launcher.</string>
     <string name="licenses_attributions_section_app">רישיון האפליקציה</string>
     <string name="licenses_attributions_section_data">מידע ושירותים</string>
     <string name="licenses_attributions_section_playback">רישיונות הפעלת Android</string>
@@ -481,15 +485,12 @@
     <string name="settings_account">חשבון</string>
     <string name="settings_profiles">פרופילים</string>
     <string name="settings_layout">תצוגה</string>
-    <string name="settings_content_discovery">תוכן וגילוי</string>
+    <string name="settings_content_discovery">תוכן &amp; תוספים</string>
     <string name="settings_content_discovery_subtitle">תוספים, פלאגינים, קטלוגים ומקורות גילוי</string>
-    <string name="settings_content_discovery_addons_subtitle">ניהול תוספים, סדר קטלוג ואוספים</string>
     <string name="settings_content_discovery_plugins_subtitle">ניהול מאגרים וספקי מקורות</string>
-    <string name="settings_integration">אינטגרציות</string>
     <string name="settings_playback">הפעלה</string>
     <string name="settings_tracking_title">מעקב</string>
     <string name="settings_tracking_description">יש לחבר ספקי מעקב ולבחור איזה מהם מפעיל את הספרייה והמשך הצפייה שלך.</string>
-    <string name="tracking_accounts_title">חשבונות</string>
     <string name="tracking_accounts_subtitle">חיבור וניהול שירותי מעקב</string>
     <string name="tracking_sources_title">מקורות</string>
     <string name="tracking_sources_subtitle">יש לבחור מאיפה Nuvio קוראת את הספרייה והתקדמות הצפייה שלך. הצפייה תסונכרן לכל שירות מחובר.</string>
@@ -657,14 +658,12 @@
     <string name="advanced_remember_last_profile_subtitle">זכירת הפרופיל האחרון שנבחר</string>
     <string name="confirm_exit_toast">יש ללחוץ שוב על חזרה כדי לצאת</string>
     <string name="settings_debug">ניפוי שגיאות</string>
-    <string name="settings_account_section_subtitle">חשבון וסטטוס סנכרון</string>
     <string name="account_stat_addons">תוספים</string>
     <string name="account_stat_plugins">פלאגינים</string>
     <string name="account_stat_library">נשמרו בספרייה</string>
     <string name="account_stat_progress">התקדמות צפייה</string>
     <string name="account_stat_watched">נצפה</string>
     <string name="settings_integrations_section">אינטגרציות</string>
-    <string name="settings_integrations_section_subtitle">ניהול אינטגרציות זמינות</string>
     <string name="settings_tmdb_subtitle">בקרות העשרת מטא-דאטה</string>
     <string name="settings_mdblist_subtitle">ספקי דירוג חיצוניים</string>
     <string name="settings_animeskip_subtitle">חותמות זמן לדילוג על פתיחים וסיומים באנימה</string>
@@ -748,7 +747,6 @@
     <string name="playback_mpv_decoding_label">פענוח MPV</string>
     <string name="playback_network_label">רשת</string>
     <string name="sub_languages_label">שפות</string>
-    <string name="sub_style_label">סגנון</string>
     <string name="autoplay_selected_count">%1$d נבחרו</string>
     <string name="playback_loading_overlay">שכבת טעינה</string>
     <string name="playback_loading_overlay_sub">הצגת מסך טעינה עד להופעת הפריים הראשון.</string>
@@ -958,7 +956,7 @@
     <string name="sub_font_serif">סריף</string>
     <string name="sub_font_mono">מונוספייס</string>
     <string name="sub_font_import">ייבוא מהטלפון</string>
-    <string name="sub_font_import_desc">הוספת גופן ttf או otf בגודל של עד 10 MB. גופנים שיובאו נשארים בטלוויזיה הזו.</string>
+    <string name="sub_font_import_desc">הוספת גופן ttf או otf בגודל של עד 10 MB. גופנים שיובאו נשארים במכשיר הזה.</string>
     <string name="sub_font_import_qr">יש לסרוק בטלפון כדי להוסיף גופן ttf או otf</string>
     <string name="sub_font_missing">הגופן אינו זמין במכשיר זה. משתמשים בגופן ברירת המחדל.</string>
     <string name="sub_font_remove">הסרת %1$s</string>
@@ -1043,8 +1041,6 @@
     <string name="autoplay_regex_presets">הגדרות מוכנות</string>
     <string name="autoplay_invalid_regex">תבנית regex לא תקינה</string>
 
-    <string name="layout_title">הגדרות תצוגה</string>
-    <string name="layout_subtitle">הגדרת מבנה הבית ואפשרויות הפוסטרים</string>
     <string name="layout_classic">קלאסי</string>
     <string name="layout_grid">רשת</string>
     <string name="layout_modern">מודרני</string>
@@ -1052,25 +1048,14 @@
     <string name="layout_grid_desc">עיון בהכול ברשת אנכית עם באנר ראשי</string>
     <string name="layout_modern_desc">באנר ראשי קבוע עם שורה פעילה אחת לגלישה מהירה</string>
     <string name="layout_section_home">מסך הבית</string>
-    <string name="layout_section_home_desc">הגדרות מסך הבית הכללי.</string>
     <string name="layout_landscape_posters">פוסטרים לרוחב</string>
     <string name="layout_landscape_posters_sub">מעבר בין כרטיסים לאורך ולרוחב בתצוגה המודרנית.</string>
     <string name="layout_hero_catalogs">קטלוגי הבאנר הראשי</string>
     <string name="layout_hero_catalogs_sub">בחירת קטלוג אחד או יותר לתוכן הבאנר הראשי.</string>
     <string name="layout_section_content">תוכן הבית</string>
     <string name="layout_section_content_desc">שליטה במה שמופיע בבית ובחיפוש.</string>
-    <string name="layout_section_sidebar">סרגל צד וניווט</string>
-    <string name="layout_section_sidebar_desc">סגנון סרגל הצד והמיקום שבו מופיע גילוי.</string>
-    <string name="layout_section_card_depth_desc">אור קצה וברק על כרטיסי תמונה.</string>
-    <string name="layout_section_custom_poster_desc">שימוש בעיצוב גרפי משירות פוסטרים חיצוני.</string>
-    <string name="layout_collapse_sidebar">כיווץ סרגל צד</string>
-    <string name="layout_collapse_sidebar_sub">הסתרת סרגל הצד כברירת מחדל; הצגתו בעת פוקוס.</string>
-    <string name="layout_hide_floating_pill">הסתרת כפתור צף</string>
-    <string name="layout_hide_floating_pill_sub">הסתרת סמן הניווט הצף במסך הבית.</string>
     <string name="layout_modern_sidebar">סרגל צד מודרני</string>
-    <string name="layout_modern_sidebar_sub">אפשור ניווט בסרגל צד צף.</string>
     <string name="layout_modern_sidebar_blur">טשטוש סרגל צד מודרני</string>
-    <string name="layout_modern_sidebar_blur_sub">הפעלת אפקט טשטוש לשטחי סרגל הצד המודרני.</string>
     <string name="layout_fullscreen_hero_backdrop">תמונת רקע ראשית במסך מלא</string>
     <string name="layout_fullscreen_hero_backdrop_sub">הרחבת תמונת הרקע הראשית כך שתמלא את כל המסך.</string>
     <string name="layout_classic_focus_gradient">מעבר צבעים לפריט ממוקד</string>
@@ -1092,6 +1077,8 @@
     <string name="layout_addon_name_sub">הצגת שם מקור מתחת לכותרות קטלוג.</string>
     <string name="layout_catalog_type">הצגת סוג קטלוג</string>
     <string name="layout_catalog_type_sub">הצגת סיומת סוג ליד שם הקטלוג (סרט/סדרה).</string>
+    <string name="layout_collection_item_preview">תצוגה מקדימה של פריט באוסף</string>
+    <string name="layout_collection_item_preview_sub">הצגת מידע על הכותר המסומן לצד רשת הפריטים כאשר האוסף משתמש בכרטיסיות.</string>
     <string name="layout_hide_unreleased">הסתרת תוכן שלא יצא</string>
     <string name="layout_hide_unreleased_sub">הסתרת סרטים וסדרות שטרם יצאו.</string>
     <string name="layout_section_detail">עמוד פרטים</string>
@@ -1105,7 +1092,6 @@
     <string name="layout_ratings_hide">הסתרה</string>
     <string name="layout_ratings_hide_unwatched">הסתרה רק על פרקים שלא נצפו</string>
     <string name="layout_section_streams">מקורות</string>
-    <string name="layout_section_streams_desc">הגדרות תצוגה עבור תוצאות מקור ופאנלי מקור בנגן</string>
     <string name="layout_section_continue_watching">המשך צפייה</string>
     <string name="layout_section_continue_watching_desc">הגדרות עבור אזור \"המשך צפייה\".</string>
     <string name="layout_cw_enabled">הצגת המשך צפייה</string>
@@ -1118,8 +1104,8 @@
     <string name="layout_season_posters_sub">הצגת עונות כפוסטרים במקום כלשוניות טקסט, כשזמין.</string>
     <string name="layout_blur_unwatched">טשטוש פרקים שלא נצפו</string>
     <string name="layout_blur_unwatched_sub">טשטוש Thumbnails של פרקים שטרם נצפו, כדי למנוע ספוילרים</string>
-    <string name="layout_episode_options_overlay">שכבת אפשרויות פרק</string>
-    <string name="layout_episode_options_overlay_sub">בחירת המראה המוצג בעת החזקת פרק.</string>
+    <string name="layout_episode_options_overlay">"רקע תפריט הפרק"</string>
+    <string name="layout_episode_options_overlay_sub">"מה שמאחורי התפריט בלחיצה ארוכה על פרק"</string>
     <string name="layout_episode_options_overlay_none">ללא</string>
     <string name="layout_episode_options_overlay_none_desc">שימוש במעבר צבעים במסך מלא ללא תמונת פרק.</string>
     <string name="layout_episode_options_overlay_artwork">תמונה</string>
@@ -1186,29 +1172,13 @@
     <string name="layout_trailer_muted_sub_expanded">השתקת שמע הטריילר בכרטיסים מורחבים.</string>
     <string name="layout_trailer_continue_in_details">המשך הטריילר בדף הפרטים</string>
     <string name="layout_trailer_continue_in_details_sub">המשך הפעלת הטריילר בעת פתיחת דף הפרטים.</string>
-    <string name="layout_section_card_style">כרטיס פוסטר</string>
-    <string name="layout_section_card_style_desc">כוונון רוחב כרטיס ורדיוס פינה.</string>
     <string name="settings_card_depth_title">אפקט עומק לכרטיס</string>
     <string name="settings_card_depth_description">הוספת קצה עליון מואר וברק קל לכרטיסי תמונה, ליצירת תחושת עומק.</string>
     <string name="settings_card_depth_enabled">הפעלת אפקט עומק</string>
-    <string name="settings_card_depth_edge">זוהר בקצה</string>
-    <string name="settings_card_depth_edge_subtle">עדין</string>
-    <string name="settings_card_depth_edge_balanced">מאוזן</string>
-    <string name="settings_card_depth_edge_bold">בולט</string>
-    <string name="settings_card_depth_sheen">ברק עליון</string>
-    <string name="settings_card_depth_sheen_off">כבוי</string>
-    <string name="settings_card_depth_sheen_soft">רך</string>
-    <string name="settings_card_depth_sheen_bright">בהיר</string>
     <string name="settings_card_depth_apply_to">החלה על</string>
-    <string name="settings_card_depth_fine_tune">כיוונון עדין</string>
-    <string name="settings_card_depth_fine_tune_title">כיוונון עדין של העומק</string>
     <string name="settings_card_depth_fine_tune_hint_tv">יש להשתמש בשלט כדי לכוונן כל ערך.</string>
     <string name="settings_card_depth_edge_value">זוהר בקצה</string>
     <string name="settings_card_depth_sheen_value">ברק</string>
-    <string name="settings_card_depth_edge_coverage">כיסוי קצה</string>
-    <string name="settings_card_depth_coverage_top">חלק עליון בלבד</string>
-    <string name="settings_card_depth_coverage_half">חצי</string>
-    <string name="settings_card_depth_coverage_full">קו מתאר מלא</string>
     <string name="settings_card_depth_coverage_value">כיסוי קצה</string>
     <string name="settings_card_depth_surface_posters">פוסטרים</string>
     <string name="settings_card_depth_surface_continue_watching">המשך צפייה</string>
@@ -1503,7 +1473,7 @@
 
     <string name="trakt_description">סנכרון רשימת הצפייה, ההתקדמות, המשך הצפייה, הסקרובלינג והרשימות האישיות עם Trakt.</string>
     <string name="trakt_connected_as">מחוברים בתור %1$s</string>
-    <string name="trakt_awaiting_instruction">יש לעבור אל trakt.tv/activate ולהזין את הקוד:</string>
+    <string name="trakt_awaiting_instruction">יש לעבור אל auth.trakt.tv/activate ולהזין את הקוד:</string>
     <string name="trakt_waiting_approval">ממתין לאישור…</string>
     <string name="qr_login_approved">ההתחברות אושרה. מסיים כניסה…</string>
     <string name="qr_login_pending">ממתין לאישור בטלפון שלך…</string>
@@ -1575,13 +1545,6 @@
     <string name="debug_member_tier_two">תומך+</string>
     <string name="debug_buffer_logs_title">הפעלת לוגים של BUFFER</string>
     <string name="debug_buffer_logs_subtitle">שליחת אבחוני מאגר נגן תקופתיים ל-logcat (כבוי כברירת מחדל)</string>
-    <string name="debug_section_account">חשבון</string>
-    <string name="debug_manual_signin_title">כניסה ידנית</string>
-    <string name="debug_manual_signin_subtitle">התחברות עם אימייל וסיסמה (Supabase auth)</string>
-    <string name="debug_email_placeholder">אימייל</string>
-    <string name="debug_password_placeholder">סיסמה</string>
-    <string name="debug_signing_in">מתחבר…</string>
-    <string name="debug_sign_in">התחברות</string>
     <string name="debug_error_dialog_title">שגיאת הפעלה</string>
     <string name="debug_error_dialog_subtitle">אירעה שגיאה במהלך ההפעלה.\n\nשגיאה: שגיאה מדומה לבדיקה - זו אינה כשל אמיתי. המקור החזיר HTTP 503 (Service Unavailable).</string>
     <string name="debug_dismiss">סגירה</string>
@@ -1592,8 +1555,6 @@
     <string name="debug_generate_library_button">יצירה</string>
     <string name="debug_generating_library">יוצר…</string>
 
-    <string name="profile_title">פרופילים</string>
-    <string name="profile_subtitle">ניהול פרופילי המשתמש שבחשבון זה</string>
     <string name="profile_manage_button">ניהול פרופילים</string>
     <string name="profile_manage_title">ניהול פרופילים</string>
     <string name="profile_manage_subtitle">בחירת פרופיל לעריכה או להחלפה, או יצירת פרופיל חדש</string>
@@ -2110,7 +2071,6 @@
     <string name="library_status_dropped">ננטש</string>
     <string name="library_syncing_library">מסנכרן ספרייה…</string>
     <string name="library_type_all">הכול</string>
-    <string name="library_empty_title">אין פריטים להצגה</string>
     <string name="library_empty_local_hint">יש לשנות את המסננים או להתחיל לשמור מועדפים כדי לראות אותם כאן</string>
     <string name="library_empty_trakt_hint">יש לשנות את המסננים או להשתמש ב-+ בדף הפרטים כדי להוסיף פריטים לרשימת הצפייה או לרשימות</string>
     <string name="library_empty_simkl_hint">יש לשנות את המסננים או להשתמש ב-+ בדף הפרטים כדי להוסיף פריטים לסטטוס ב-Simkl</string>
@@ -2167,17 +2127,7 @@
     <string name="account_sign_out_confirm_title">להתנתק?</string>
     <string name="account_sign_out_confirm_subtitle">יהיה צורך להתחבר מחדש כדי לסנכרן את הספרייה, התקדמות הצפייה, התוספים והפלאגינים במכשיר זה.</string>
     <string name="account_error_signin_required">יש להתחבר עם חשבון תחילה.</string>
-    <string name="account_signin_create_title">התחברות / יצירת חשבון</string>
-    <string name="account_signin_create_desc">יש להשתמש באימייל וסיסמה כדי ליצור חשבון או להתחבר אליו.</string>
-    <string name="account_generate_sync_desc">יש ליצור קוד במכשיר זה כדי שמכשירים אחרים יוכלו להתחבר אליו.</string>
-    <string name="account_enter_sync_desc">יש לחבר מכשיר זה למכשיר אחר באמצעות קוד סנכרון.</string>
-    <string name="account_signed_in_as">מחוברים בתור</string>
-    <string name="account_generate_sync_signed_in_desc">יצירת קוד כדי שמכשירים אחרים יוכלו להסתנכרן עם החשבון הזה.</string>
-    <string name="account_unknown_device">מכשיר לא ידוע</string>
 
-    <string name="auth_signin_title">התחברות</string>
-    <string name="auth_signin_tv_disabled">הזנת אימייל/סיסמה בטלוויזיה מושבתת. יש להמשיך עם כניסת קוד QR.</string>
-    <string name="auth_signin_qr_btn">המשך עם קוד QR</string>
     <string name="auth_email_hint">יש להתחבר ישירות עם החשבון בשרת שלך.</string>
     <string name="auth_email_instruction">יש להזין את האימייל והסיסמה שלך כדי להמשיך.</string>
     <string name="auth_email_placeholder">כתובת אימייל</string>
@@ -2232,7 +2182,7 @@
     <string name="auth_qr_manual_instruction">אפשר גם לגשת אל %1$s ולהזין</string>
     <string name="auth_qr_refresh">רענון קוד QR</string>
     <string name="auth_qr_continue_without_account">המשך ללא חשבון</string>
-    <string name="auth_qr_connected">החשבון שלך מחובר בטלוויזיה זו.</string>
+    <string name="auth_qr_connected">החשבון שלך מחובר במכשיר הזה.</string>
     <string name="auth_qr_synced_data">הנתונים שלך</string>
     <string name="auth_qr_generating">יוצר קוד QR…</string>
     <string name="auth_qr_unavailable">קוד ה-QR לא זמין. יש לרענן כדי לנסות שוב.</string>
@@ -2242,25 +2192,7 @@
     <string name="auth_qr_terms_prefix">בהרשמה / התחברות, ניתנת הסכמה ל</string>
     <string name="auth_qr_terms_link">תנאי השימוש</string>
 
-    <string name="sync_generate_title">יצירת קוד סנכרון</string>
-    <string name="sync_generate_subtitle">יש ליצור סיסמה להגנה על קוד הסנכרון. ניתן לשתף את הקוד עם המכשירים האחרים.</string>
-    <string name="sync_generate_code_label">קוד הסנכרון שלך</string>
-    <string name="sync_generate_instruction">יש להזין קוד זה ואת הסיסמה שלך במכשיר האחר כדי לקשר אותם.</string>
-    <string name="sync_generate_done">סיום</string>
-    <string name="sync_generate_pin_label">בחירת סיסמה (4-8 תווים)</string>
-    <string name="sync_generate_pin_placeholder">סיסמה</string>
-    <string name="sync_generate_generating">יוצר…</string>
-    <string name="sync_generate_code_btn">יצירת קוד</string>
 
-    <string name="sync_claim_title">קישור מכשיר</string>
-    <string name="sync_claim_subtitle">הזנת קוד הסנכרון והסיסמה מהמכשיר האחר שלך, לקישור מכשיר זה.</string>
-    <string name="sync_claim_success">המכשיר קושר בהצלחה! התוספים והפלאגינים שלך יסונכרנו עכשיו.</string>
-    <string name="sync_claim_done">סיום</string>
-    <string name="sync_claim_code_label">קוד סנכרון</string>
-    <string name="sync_claim_code_placeholder">XXXX-XXXX-XXXX-XXXX-XXXX</string>
-    <string name="sync_claim_pin_label">סיסמה</string>
-    <string name="sync_claim_pin_placeholder">סיסמה</string>
-    <string name="sync_claim_linking">מקשר…</string>
 
     <string name="plugin_readonly_notice">הפרופיל משתמש בפלאגינים של הפרופיל הראשי ולא ניתן לשנותם</string>
     <string name="plugin_repositories_section">מאגרים (%1$d)</string>
@@ -2343,13 +2275,6 @@
     <string name="update_latest_version">הגרסה המותקנת אצלך היא העדכנית ביותר.</string>
     <string name="update_unknown_sources">יש לאפשר התקנות ממקורות לא ידועים כדי להמשיך.</string>
     <!-- AccountScreen -->
-    <string name="account_title">חשבון</string>
-    <string name="account_sign_in_description">התחברות לסנכרון הספרייה, התקדמות הצפייה, התוספים והפלאגינים בין מכשירים. סנכרון הספרייה משתמש ב-Nuvio Sync כאשר Trakt לא מחובר, והתקדמות הצפייה יכולה להשתמש ב-Trakt או ב-Nuvio Sync.</string>
-    <string name="account_sync_code_title">קוד סנכרון</string>
-    <string name="account_sync_code_description">סנכרון בין מכשירים ללא יצירת חשבון.</string>
-    <string name="account_linked_devices">מכשירים מקושרים (%1$d)</string>
-    <string name="account_no_linked_devices">אין מכשירים מקושרים</string>
-    <string name="account_unlink">ביטול קישור</string>
 
     <!-- EpisodeRatingsSection -->
     <string name="ratings_loading">טוען דירוגי פרקים…</string>
@@ -2358,18 +2283,6 @@
     <string name="ratings_season_summary">עונה %1$d - %2$d פרקים</string>
 
     <!-- SearchDiscoverSection -->
-    <string name="discover_title">גילוי</string>
-    <string name="discover_load_more">טעינת עוד פריטים</string>
-    <string name="discover_loading">טוען…</string>
-    <string name="discover_filter_type">סוג</string>
-    <string name="discover_filter_catalog">קטלוג</string>
-    <string name="discover_filter_genre">ז׳אנר</string>
-    <string name="discover_select_catalog">בחירה</string>
-    <string name="discover_genre_default">ברירת מחדל</string>
-    <string name="discover_empty_no_catalog_title">בחירת קטלוג</string>
-    <string name="discover_empty_no_catalog_subtitle">בחירת קטלוג לגלישה</string>
-    <string name="discover_empty_no_content_title">לא נמצא תוכן</string>
-    <string name="discover_empty_no_content_subtitle">אפשר לנסות ז׳אנר או קטלוג אחר</string>
 
     <!-- AddonManagerScreen -->
 
@@ -2391,7 +2304,6 @@
     <string name="nav_series">סדרות</string>
     <string name="nav_settings">הגדרות</string>
     <string name="action_select">בחירה</string>
-    <string name="settings_rounded_ui">ממשק מעוגל</string>
 
     <string name="update_waiting_for_stable">הגרסה היציבה הבאה תתקבל כשתהיה זמינה</string>
     <string name="update_download_complete">ההורדה הושלמה. מוכן להתקנה.</string>
@@ -2425,8 +2337,6 @@
     <!-- Sync screens -->
 
     <!-- Search -->
-    <string name="discover_disabled_title">גילוי מושבת</string>
-    <string name="discover_disabled_subtitle">הפעלת גילוי בהגדרות התצוגה</string>
 
     <!-- Library -->
 
@@ -2459,7 +2369,7 @@
     <string name="trakt_error_public_request_failed">בקשת Trakt נכשלה</string>
     <string name="trakt_error_list_not_found_or_private">רשימת Trakt לא נמצאה או שאינה ציבורית</string>
     <string name="trakt_error_rate_limit_reached">הגעת למגבלת הקצב של Trakt</string>
-    <string name="trakt_status_enter_activation_code">הזנת הקוד בכתובת trakt.tv/activate</string>
+    <string name="trakt_status_enter_activation_code">הזנת הקוד בכתובת auth.trakt.tv/activate</string>
     <string name="trakt_status_syncing">מסנכרן…</string>
     <string name="trakt_status_sync_completed">הסנכרון הושלם</string>
     <string name="trakt_status_disconnected">מנותק מ-Trakt</string>
@@ -2525,8 +2435,7 @@
     <string name="cd_emoji_option">אימוג׳י %1$s</string>
     <string name="cd_trailer_controls">פקדי טריילר</string>
     <string name="cd_seek_bar">סרגל הדילוג</string>
-    <string name="cd_unlink">ביטול קישור</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Nuvio Launcher</string>
     <string name="cd_trakt_logo">לוגו Trakt</string>
     <string name="cd_trakt_qr">קוד QR להפעלת Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2537,9 +2446,7 @@
     <string name="cd_expand">הרחבת %1$s</string>
     <string name="cd_collapse">כיווץ %1$s</string>
     <string name="cd_qr_login">קוד התחברות QR</string>
-    <string name="cd_nuvio">Nuvio</string>
 
-    <string name="debug_signin_success">ההתחברות הצליחה</string>
     <string name="debug_generate_description">פריט %1$s שנוצר לצורכי דיבאג #%2$d</string>
     <string name="debug_generate_result_failed">נכשל: %1$s</string>
     <string name="debug_generate_library_result_added">נוספו %1$d פריטים לספרייה</string>
@@ -2870,7 +2777,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">ללא REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">שימוש בנגן המובנה של NuvioTV</string>
+    <string name="playback_player_internal_desc">שימוש בנגן המובנה של Nuvio Launcher</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d מקורות · %2$d עמיתים</string>
@@ -3320,25 +3227,10 @@
     <string name="usenet_fallback_description">אם זרם Usenet נכשל, ינוסו מקורות Usenet הבאים עד מגבלת הניסיונות שהוגדרה. זרמי טורנט וזרמים אחרים אינם מתחלפים אוטומטית.</string>
 
     <string name="random_episode_title">ערבוב</string>
-    <string name="layout_random_episode_sub">ערבוב פרקים מכל סדרה. כיבוי האפשרות לא מאפשר ערבוב.</string>
-    <string name="random_episode_unwatched">פרקים שלא נצפו</string>
-    <string name="random_episode_include_watched">כל הפרקים</string>
-    <string name="random_episode_empty_subtitle">אין פרקים זמינים לערבוב.</string>
-    <string name="random_episode_caught_up">כל הפרקים כבר נצפו. ניתן לבחור באפשרות \"כל הפרקים\" כדי לצפות שוב.</string>
-    <string name="random_episode_loading">טוען פרקים…</string>
-    <string name="shuffle_starting">מתחיל ערבוב…</string>
-    <string name="shuffle_choose_episodes">בחירת הפרקים לערבוב.</string>
-    <string name="shuffle_preview_title">הפרק שלך</string>
-    <string name="shuffle_play_episode">הפעלת פרק</string>
-    <string name="shuffle_again">ערבוב מחדש</string>
-    <string name="shuffle_only_episode">זהו הפרק היחיד שתואם את הבחירה שלך.</string>
-    <string name="shuffle_artwork_hidden">התמונה הוסתרה כדי למנוע ספוילרים</string>
     <string name="shuffle_stop">עצירת ערבוב</string>
     <string name="shuffle_enabled_all">ערבוב פעיל · כל הפרקים</string>
     <string name="shuffle_enabled_unwatched">ערבוב פעיל · פרקים שלא נצפו</string>
     <string name="shuffle_disabled">ערבוב כבוי</string>
-    <string name="shuffle_save_failed">לא ניתן היה לעדכן את הערבוב. כדאי לנסות שוב.</string>
-    <string name="shuffle_change_selection">בחירת פרקים</string>
     <string name="shuffle_badge">ערבוב פרקים פעיל</string>
 
     <!-- Subtitle AutoSync -->
@@ -3372,4 +3264,116 @@
         <item quantity="two">שני קטעים</item>
         <item quantity="other">%d קטעים</item>
     </plurals>
+    <string name="cd_in_library">"בספרייה"</string>
+    <string name="library_added_to_status">"נוסף אל %1$s"</string>
+    <string name="appearance_app_icon_launcher_colour">"המילה LAUNCHER בצבע הסמל"</string>
+    <string name="appearance_app_icon_launcher_colour_on">"פועל: המילה LAUNCHER באנימציית הפתיחה מקבלת את צבעי הסמל"</string>
+    <string name="appearance_app_icon_launcher_colour_off">"כבוי: המילה LAUNCHER באנימציית הפתיחה לבנה"</string>
+    <string name="settings_content_discovery_addons_list_subtitle">"התקנה, הסרה וסידור של התוספים"</string>
+    <string name="settings_content_discovery_section_sources">"מקורות"</string>
+    <string name="audio_autoplay_trailers_sub_direct_only">"ניגון טריילרים אוטומטית במסכי הפרטים ואחרי ההפעלה. נדרש תוסף מטא-דאטה שמחזיר מקורות טריילר ישירים; טריילרים מ-YouTube אינם נתמכים בגרסה זו."</string>
+    <string name="layout_hide_calendar">"הסתרת לוח השנה"</string>
+    <string name="layout_hide_calendar_sub">"הסרת לוח השנה מסרגל הצד."</string>
+    <string name="layout_show_premieres_in_cw">"הצגת בכורות בהמשך צפייה"</string>
+    <string name="layout_show_premieres_in_cw_sub">"הצגת הפרק הראשון של סדרות חדשות מהספרייה בהמשך צפייה."</string>
+    <string name="layout_autoplay_trailer_sub_direct_only">"ניגון תצוגה מקדימה של טריילר לתוכן שבמוקד, כשזמין. נדרש תוסף מטא-דאטה שמחזיר מקורות טריילר ישירים; טריילרים מ-YouTube אינם נתמכים בגרסה זו."</string>
+    <string name="layout_autoplay_trailer_expanded_sub_direct_only">"ניגון טריילר בתוך תמונת הרקע המורחבת, כשזמין. נדרש תוסף מטא-דאטה שמחזיר מקורות טריילר ישירים; טריילרים מ-YouTube אינם נתמכים בגרסה זו."</string>
+    <string name="layout_show_library_badge">"הצגת תג \"בספרייה\""</string>
+    <string name="layout_show_library_badge_sub">"סימון הפוסטרים של כותרים שבספרייה בתג סימנייה."</string>
+    <string name="player_play_without_audio">"לנגן בכל זאת ללא שמע"</string>
+    <string name="player_audio_unavailable_hint">"לא ניתן לפענח את רצועת השמע של המקור הזה כי מפתח ה-DRM שלה חסר. עדיין אפשר לצפות בווידאו ללא שמע."</string>
+    <string name="stream_info_dolby_vision">"Dolby Vision"</string>
+    <string name="search_placeholder_live">"חיפוש ערוצים ותוכניות"</string>
+    <string name="search_placeholder_on_demand">"חיפוש ב-On Demand"</string>
+    <string name="search_placeholder_live_on_demand">"חיפוש ערוצים, תוכניות ו-On Demand"</string>
+    <string name="search_start_subtitle_live">"הקלידו שם ערוץ, מספר או תוכנית"</string>
+    <string name="search_start_subtitle_on_demand">"הקלידו שם של סרט או סדרה"</string>
+    <string name="search_no_results_live">"לא נמצאו ערוצים או תוכניות"</string>
+    <string name="search_no_results_on_demand">"לא נמצא דבר ב-On Demand"</string>
+    <string name="search_no_results_live_on_demand">"לא נמצאו ערוצים, תוכניות או תוכן On Demand"</string>
+    <string name="autosync_status_partial">"סונכרן חלקית"</string>
+    <string name="autosync_status_disabled">"כבוי"</string>
+    <string name="subtitle_sync_panel_title">"סנכרון כתוביות"</string>
+    <string name="subtitle_sync_force_audio">"סנכרון לשמע"</string>
+    <string name="subtitle_sync_force_audio_desc">"התעלמות מהכתוביות המוטמעות והתאמת הכתוביות האלה לדיאלוג"</string>
+    <string name="subtitle_sync_use_embedded">"סנכרון לכתוביות המוטמעות"</string>
+    <string name="subtitle_sync_use_embedded_desc">"חזרה לתזמון שהותאם לפי הכתוביות שבווידאו"</string>
+    <string name="subtitle_sync_disable">"כיבוי סנכרון אוטומטי"</string>
+    <string name="subtitle_sync_disable_desc">"הצגת הכתוביות בתזמון המקורי"</string>
+    <string name="subtitle_sync_enable">"הפעלת סנכרון אוטומטי"</string>
+    <string name="subtitle_sync_enable_desc">"סנכרון הכתוביות מחדש"</string>
+    <string name="subtitle_sync_stat_source">"סונכרן לפי"</string>
+    <string name="subtitle_sync_source_embedded">"כתוביות מוטמעות"</string>
+    <string name="subtitle_sync_source_audio">"שמע"</string>
+    <string name="subtitle_sync_stat_offset">"הזזה נוכחית"</string>
+    <string name="subtitle_sync_stat_offset_kept">"הזזה שנמדדה (לא הוחלה)"</string>
+    <string name="subtitle_sync_stat_speed">"תיקון מהירות"</string>
+    <string name="subtitle_sync_stat_segments">"קטעים עם הזזות שונות"</string>
+    <string name="subtitle_sync_stat_coverage">"שורות תואמות"</string>
+    <string name="subtitle_sync_stat_user_delay">"ההשהיה שלך"</string>
+    <string name="player_subtitles_turned_on">"כתוביות פועלות"</string>
+    <string name="player_subtitles_turned_off">"כתוביות כבויות"</string>
+    <string name="music_downloads_channel_name">"הורדות מוזיקה"</string>
+    <string name="music_party_channel_name">"מסיבת מוזיקה"</string>
+    <string name="music_settings_detail_hide_explicit">"דילוג על שירים שמסומנים כבוטים ברשימות השמעה, בערבוב, ברדיו ובתור. שירים שהמקור לא מסמן עדיין ינוגנו."</string>
+    <string name="music_settings_hide_explicit">"הסתרת שירים בוטים"</string>
+    <string name="player_zoom_both">"זום"</string>
+    <string name="player_zoom_height">"גובה"</string>
+    <string name="player_zoom_position_horizontal">"מיקום אופקי"</string>
+    <string name="player_zoom_position_vertical">"מיקום אנכי"</string>
+    <string name="player_zoom_remember">"זכירת הזום לכל תוכנית"</string>
+    <string name="player_zoom_remember_sub">"הפרק הבא ייפתח עם הזום שקבעתם. נזכר גם לסרטים."</string>
+    <string name="player_zoom_reset">"איפוס זום"</string>
+    <string name="player_zoom_title">"זום ידני"</string>
+    <string name="player_zoom_unavailable_tunneling">"זום ידני אינו זמין כשמנהור (tunneling) פועל"</string>
+    <string name="player_zoom_width">"רוחב"</string>
+    <string name="vod_downloads_title">"הורדות"</string>
+    <string name="youtube_continue_unavailable">"לא ניתן לפתוח כעת את סרטון ה-YouTube הזה."</string>
+    <string name="youtube_settings_continue_watching_on_home">"המשך צפייה במסך הבית"</string>
+    <string name="youtube_settings_continue_watching_on_home_desc">"הצגת סרטונים שהתחלתם בעמוד YouTube בשורה משלהם במסך הבית של Nuvio."</string>
+    <string name="ambient_mode_music_subtitle">"אפשור שומר המסך בזמן שמוזיקה מתנגנת ברקע"</string>
+    <string name="ambient_mode_music_title">"שומר מסך בזמן מוזיקה"</string>
+    <string name="youtube_continue_watching">"המשך צפייה - nuTube"</string>
+    <string name="youtube_continue_watching_video">"סרטון YouTube"</string>
+    <string name="sub_libass_mode">"מצב עיבוד Libass"</string>
+    <string name="debrid_dialog_title">"מפתח API של Torbox"</string>
+    <string name="debrid_stream_min_quality_title">"איכות מינימלית"</string>
+    <string name="player_mark_link_not_working">"סימון כקישור מת"</string>
+    <string name="player_mark_dead_title">"לסמן כקישור מת?"</string>
+    <string name="player_mark_dead_message">"הקישור הזה יסומן כמת במכשיר הזה. הוא יוסר מרשימת המקורות, והניגון האוטומטי באיכות הטובה ביותר ידלג עליו מעתה. לא ניתן לבטל זאת במכשיר הזה."</string>
+    <string name="player_mark_dead_confirm">"סימון כמת"</string>
+    <string name="dead_link_title">"הקישור הזה לא עובד"</string>
+    <string name="dead_link_body">"הסרטון הזה קצר בהרבה ממה שהכותר אמור להיות, ולכן נראה שזה מציין מקום. הוא לא ייבחר שוב."</string>
+    <string name="dead_link_play_next_best">"ניגון ההתאמה הבאה"</string>
+    <string name="dead_link_keep_watching">"להמשיך לצפות"</string>
+    <string name="stream_play_best">המקור הטוב ביותר  ·  %1$s</string>
+    <string name="stream_picked_for_tv">נבחר למכשיר הזה: מנגן %1$s</string>
+    <string name="stream_picked_speed">%1$s · אינטרנט בערך %2$s Mbps</string>
+    <string name="stream_picked_up_to_1080p">עד 1080p</string>
+    <string name="stream_picked_and">%1$s ו-%2$s</string>
+    <string name="detail_finding_best_source">מחפש את המקור הטוב ביותר…</string>
+    <string name="detail_ring_bell_long">הפעלת הפעמון: פרקים חדשים במסך הבית ובלוח השנה שלך</string>
+    <string name="poster_menu_ring_bell">עדכנו אותי על פרקים חדשים</string>
+    <string name="hero_view_details">הצגת פרטים</string>
+    <string name="cw_dialog_not_today">לא היום</string>
+    <string name="cw_dialog_not_today_desc">יחזור למסך הבית מחר.</string>
+    <string name="search_still_searching">עדיין מחפש…</string>
+    <string name="search_looking_on_demand">מחפש בסרטים ובסדרות שלך ב-On Demand</string>
+    <string name="player_no_previous_video">אין סרטון קודם</string>
+    <string name="player_no_next_video">אין סרטון הבא</string>
+    <string name="setup_adb_connect_intro">השתמשו בכתובת ובקוד ההתאמה מתוך אפשרויות למפתחים ← ניפוי באגים אלחוטי ← התאמת מכשיר באמצעות קוד התאמה, ואז התחברו עם הכתובת שבמסך הראשי של ניפוי באגים אלחוטי (היציאה שם שונה). החליפו את PORT למטה ביציאת החיבור הזו.</string>
+    <string name="setup_adb_wireless">ניפוי באגים אלחוטי (Android 11 ומעלה)</string>
+    <string name="setup_adb_network">ניפוי באגים ברשת (טלוויזיות ישנות, הרבה מכשירי Fire TV)</string>
+    <string name="live_tv_list_channels_desc">ערוצים מהשורות במסך הבית, מתיקיות האוספים ומרשימות הספרייה: הם מנגנים כותר אחר כותר, כמו טלוויזיה בשידור חי</string>
+    <string name="discover_loading">טוען…</string>
+    <string name="home_poster_dialog_subtitle">פעולות לכותר</string>
+    <string name="trakt_unaired_hidden">מוסתר</string>
+    <string name="profile_pin_unlock_action">ביטול נעילה</string>
+    <string name="subtitle_on">פועל</string>
+    <string name="livetv_guide_filter_unknown_help">הפעילו את ״כלילת שפות לא ידועות״ במסנני הערוצים כדי להציג שידורים בלי תווית שפה.</string>
+    <string name="settings_integrations_subtitle">חשבונות המעקב שלכם והשירותים ש-Nuvio עובד איתם</string>
+    <string name="playback_recognize_openings">זיהוי פתיחים לפי הצליל</string>
+    <string name="playback_recognize_openings_sub">מוצא את הפתיח לפי המוזיקה שלו בקובץ שמתנגן, בהשוואת פרקי העונה זה לזה ולמאגר הפתוח nuvio-openings ב-GitHub. הצליל לעולם לא עוזב את המכשיר הזה.</string>
+    <string name="playback_share_openings">שיתוף פתיחים שנמצאו</string>
+    <string name="playback_share_openings_sub">שולח את הזמנים ואת טביעת האצבע של הפתיח למאגר הציבורי הזה, יחד עם הפרק ועם הגודל, האורך והשם המגובב של הקובץ. שום דבר עליך או על התוספים שלך.</string>
 </resources>

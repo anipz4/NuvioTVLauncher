@@ -5,6 +5,7 @@
 
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.NuvioTile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -53,16 +54,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.nuvio.tv.domain.model.MetaCompany
+import com.nuvio.tv.ui.components.pageRowFade
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.spokenHeading
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -73,7 +73,7 @@ fun CompanyLogosSection(
     onCompanyClick: (MetaCompany) -> Unit = {},
     restoreCompanyId: Int? = null,
     restoreFocusToken: Int = 0,
-    lastFocusedCompanyId: Int? = null,
+    lastFocusedCompanyId: () -> Int? = { null },
     onLastFocusedCompanyIdChange: (Int) -> Unit = {},
     onRestoreFocusHandled: () -> Unit = {},
     onCompanyFocused: (revealOverflowPx: Float) -> Unit = {},
@@ -95,12 +95,13 @@ fun CompanyLogosSection(
     val firstItemFocusRequester = remember { FocusRequester() }
     val restoreFocusRequester = remember { FocusRequester() }
     val itemFocusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
-    val lastFocusedRequester = remember(lastFocusedCompanyId, companies, restoreCompanyId) {
-        when {
-            lastFocusedCompanyId == null -> firstItemFocusRequester
-            lastFocusedCompanyId == restoreCompanyId -> restoreFocusRequester
-            lastFocusedCompanyId == companies.firstOrNull()?.tmdbId -> firstItemFocusRequester
-            else -> itemFocusRequesters.getOrPut(lastFocusedCompanyId) { FocusRequester() }
+    fun lastFocusedRequester(): FocusRequester {
+        val lastFocusedId = lastFocusedCompanyId()
+        return when {
+            lastFocusedId == null -> firstItemFocusRequester
+            lastFocusedId == restoreCompanyId -> restoreFocusRequester
+            lastFocusedId == companies.firstOrNull()?.tmdbId -> firstItemFocusRequester
+            else -> itemFocusRequesters.getOrPut(lastFocusedId) { FocusRequester() }
         }
     }
     LaunchedEffect(companies) {
@@ -160,17 +161,17 @@ fun CompanyLogosSection(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             color = NuvioTheme.colors.TextPrimary,
-            modifier = Modifier.padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp))
+            modifier = Modifier.spokenHeading().padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp))
         )
 
         LazyRow(
-            modifier = Modifier
+            modifier = Modifier.pageRowFade(listState)
                 .fillMaxWidth()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
-                        else -> lastFocusedRequester
+                        else -> lastFocusedRequester()
                     }
                 }
                 .focusGroup(),
@@ -260,7 +261,7 @@ private fun CompanyLogoCard(
     }
     var logoLoadFailed by remember(company.logo) { mutableStateOf(false) }
 
-    Card(
+    NuvioTile(
         onClick = {
             if (company.tmdbId != null) {
                 onClick()
@@ -286,18 +287,8 @@ private fun CompanyLogoCard(
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             },
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.sm)),
-        colors = CardDefaults.colors(
-            containerColor = Color.White,
-            focusedContainerColor = Color.White
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = RoundedCornerShape(NuvioTheme.radii.sm)
-            )
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.03f)
+        shape = RoundedCornerShape(NuvioTheme.radii.sm),
+        fill = Color.White
     ) {
         Box(
             modifier = Modifier

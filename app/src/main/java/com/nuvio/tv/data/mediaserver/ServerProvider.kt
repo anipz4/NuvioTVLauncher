@@ -20,6 +20,10 @@ interface ServerProvider {
     val syncsSignIn: Boolean
         get() = true
 
+    /** False when the token changes by itself: a copy in Setup Sync would soon be out of date. */
+    val signInLasts: Boolean
+        get() = true
+
     suspend fun signIn(address: String, username: String, password: String): ServerSignIn = unsupported()
 
     suspend fun libraries(session: ServerSession): List<ServerLibrary>

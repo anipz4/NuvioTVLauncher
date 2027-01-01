@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED-svart</string>
+    <string name="look_fine_tune">Finjustera</string>
+    <string name="look_one_theme">Använd ett tema överallt</string>
+    <string name="look_same_as_theme">Samma som huvudtemat</string>
+    <string name="look_posters">Affischer och kort</string>
+    <string name="look_title_pages">Titelsidor</string>
+    <string name="look_live">Direkt-tv och sport</string>
+    <string name="look_player">Spelare och undertexter</string>
+    <string name="look_text">Text och storlek</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Dölj sidofältet</string>
+    <string name="look_hide_until_opened_sub">Tryck på Vänster för att öppna det</string>
+    <string name="look_divider_lines">Avdelningslinjer</string>
+    <string name="look_divider_lines_sub">Tunna linjer mellan grupperna av sidor</string>
+    <string name="look_reset">Återställ %1$s</string>
+    <string name="look_reset_sub">Ställer tillbaka de här inställningarna som de var från början</string>
+    <string name="look_darkness_sub">Hur mörka guiden och uppspelningsfältet är</string>
+    <string name="look_phone_tablet">Mobil och surfplatta</string>
+    <string name="look_same_as_tv">Samma som tv:n</string>
+    <string name="look_same_as_tv_sub">Stäng av för att ge mobiler och surfplattor ett eget tema</string>
+    <string name="look_black_about">Helt svart för AMOLED- och OLED-skärmar</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Sidofält: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menyrad: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Snabbinställningar: Tema</string>
+    <string name="look_about_classic">Täta, mörka paneler</string>
+    <string name="look_about_glass">Genomskinliga paneler med mjuk oskärpa</string>
+    <string name="look_about_material">Mjuka pastellfärger och rundare former</string>
+</resources>

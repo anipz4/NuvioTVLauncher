@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Apps de streaming nas páginas de fontes</string>
+    <string name="app_sources_sub">Mostra os apps de streaming deste dispositivo que têm o filme ou episódio, como Netflix ou Prime Video, depois das outras fontes, e abre lá. O JustWatch recebe o nome do título e o seu país.</string>
+    <string name="app_sources_group">Apps de streaming</string>
+    <string name="app_sources_watch_on">Assistir no %1$s</string>
+    <string name="app_sources_check_episode">T%1$d E%2$d · Confira o episódio no app</string>
+    <string name="app_sources_subscription">Assinatura</string>
+    <string name="app_sources_free">Grátis</string>
+    <string name="app_sources_free_with_ads">Grátis com anúncios</string>
+    <string name="app_sources_rent">Aluguel</string>
+    <string name="app_sources_buy">Compra</string>
+</resources>

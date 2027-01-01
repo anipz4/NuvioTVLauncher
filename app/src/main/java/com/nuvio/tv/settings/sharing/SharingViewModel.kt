@@ -9,9 +9,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import javax.inject.Inject
+import com.nuvio.tv.livetv.data.sharingRead
+import com.nuvio.tv.livetv.data.sharingWrite
 
 @HiltViewModel
 internal class SharingViewModel @Inject constructor(
@@ -46,11 +47,11 @@ internal class SharingViewModel @Inject constructor(
     }
     override suspend fun refresh(profile: Int) {}
     fun clearMessage() { mutableMessage.value=null }
-    fun run(mutates:Boolean=true,action: suspend SharingViewModel.()->Unit) { viewModelScope.launch {
+    fun run(mutates:Boolean=true,onSuccess:()->Unit={},action: suspend SharingViewModel.()->Unit) { viewModelScope.launch {
         if(!mutex.tryLock()) return@launch
         mutableBusy.value=true; mutableMessage.value=null
         var transaction:Long?=null
-        try {transaction=SharingTransactions.begin();kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {action()} } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(e: Exception) { mutableMessage.value=e.message ?: "Settings could not be saved." }
+        try {transaction=SharingTransactions.begin();kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {action()}; onSuccess() } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(e: Exception) { mutableMessage.value=e.message ?: "Settings could not be saved." }
         finally {transaction?.let(SharingTransactions::finish);if(mutates) SharingPolicy.changed();mutableBusy.value=false;mutex.unlock()}
     } }
     suspend fun setScope(field: SharingField,scope: SharingScope) {
@@ -74,7 +75,33 @@ internal class SharingViewModel @Inject constructor(
     suspend fun setSync(field: SharingField,on: Boolean) {
         val id=profileManager.activeProfileId.value
         val before=SharingPolicy.current
-        SharingPolicy.save(before.withSync(field,id,on).manage(field,id),before.revision)
+        SharingPolicy.save(AccountSwitches.choose(before, field, id, on),before.revision)
+    }
+    /** "All settings in this group": one save for the whole group; settings that can't change are skipped. */
+    suspend fun setScopeAll(fields: List<SharingField>, scope: SharingScope) {
+        val id=profileManager.activeProfileId.value
+        val primary=profileManager.isPrimaryProfileActive
+        val prior=SharingPolicy.current
+        val todo=fields.filter { it.canCopy && prior.scope(it,id)!=scope && (scope==SharingScope.THIS_PROFILE || primary || it.id in prior.allProfiles) }
+        if(todo.isEmpty()) return
+        val account=accountIdentity()
+        if(scope==SharingScope.ALL_PROFILES && !primary) {
+            SharingPolicy.save(todo.fold(prior) { r,f -> r.join(f,id) },prior.revision)
+            return
+        }
+        val values=read(id,todo)
+        val guard={check(accountIdentity()==account && profileManager.activeProfileId.value==id) { "The profile changed. Try again." }}
+        val all=scope==SharingScope.ALL_PROFILES
+        todo.filter { it.owner=="live" }.takeIf { it.isNotEmpty() }?.let { live.sharingWrite(id,it,values,guard,all) }
+        todo.filter { it.owner!="live" }.takeIf { it.isNotEmpty() }?.let { native.write(id,it,values,guard,all) }
+        SharingPolicy.save(todo.fold(prior) { r,f -> r.withScope(f,id,scope).manage(f,id) },prior.revision)
+    }
+    suspend fun setSyncAll(fields: List<SharingField>,on: Boolean) {
+        val id=profileManager.activeProfileId.value
+        val before=SharingPolicy.current
+        val todo=fields.filter { !it.ownerManaged && it.deviceOnly==null }
+        if(todo.isEmpty()) return
+        SharingPolicy.save(todo.fold(before) { r,f -> AccountSwitches.choose(r, f, id, on) },before.revision)
     }
     suspend fun apply(preview: SharingCopyPreview) {
         check(profileManager.isPrimaryProfileActive) {"Open the main profile to copy settings."}

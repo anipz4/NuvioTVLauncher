@@ -79,9 +79,11 @@ class StalkerClient(
         val rows = all ?: pages("itv", mapOf("genre" to "*", "sortby" to "number"))
         checkItemCount(rows.size)
         val identities = HashSet<String>(rows.size)
-        rows.forEach { if (!identities.add(requiredId(it))) throw StalkerException(StalkerError.PAGINATION_FAILED) }
+        // Like the movie list: a repeated or ID-less row is left out rather than failing every channel.
+        val usable = rows.filter { row -> row.text("id")?.let(identities::add) == true }
+        if (usable.isEmpty() && rows.isNotEmpty()) throw StalkerException(StalkerError.PAGINATION_FAILED)
         val endpoint = acquireSession().endpoint
-        return rows.map { row ->
+        return usable.map { row ->
             val id = requiredId(row)
             val archiveDays = (row.integer("tv_archive_duration", "archive_duration") ?: 0).coerceIn(0, 36500).toInt()
             StalkerChannel(
@@ -204,7 +206,10 @@ class StalkerClient(
     }
 
     /** Serial streaming callback. Callers publish staging output only after this returns successfully. */
-    suspend fun forEachProgramme(hours: Int = 168, onProgramme: (StalkerProgramme) -> Unit) {
+    suspend fun forEachProgramme(hours: Int = 168, onProgramme: (StalkerProgramme) -> Unit) =
+        streamGuide(hours, {}, onProgramme)
+
+    internal suspend fun streamGuide(hours: Int, onRejected: () -> Unit, onProgramme: (StalkerProgramme) -> Unit) {
         if (hours <= 0) throw StalkerException(StalkerError.TOO_LARGE)
         val period = hours.coerceAtMost(limits.maxGuideHours)
         val streaming = transport as? StalkerStreamingGuideTransport
@@ -235,7 +240,7 @@ class StalkerClient(
                     if (programme != null) {
                         onProgramme(programme)
                         emitted++
-                    }
+                    } else onRejected()
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: StalkerException) { throw e }
@@ -256,6 +261,29 @@ class StalkerClient(
             }
         }
         throw StalkerException(StalkerError.AUTHENTICATION_FAILED)
+    }
+
+    /** A visible channel's day. Some portals omit programme IDs outside catch-up.
+     * Never fan out across pages or trust an unbounded page count while browsing. */
+    internal suspend fun channelDay(channelId: String, date: String): List<StalkerProgramme> {
+        if (channelId.isBlank() || !Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$").matches(date))
+            throw StalkerException(StalkerError.INVALID_CONFIG)
+        val programmes = linkedMapOf<Long, StalkerProgramme>()
+        for (page in 1..minOf(3, limits.maxPages)) {
+            currentCoroutineContext().ensureActive()
+            val value = authenticated(mapOf("type" to "epg", "action" to "get_simple_data_table",
+                "ch_id" to channelId, "date" to date, "p" to page.toString()))
+            val rows = StalkerWire.list(value)
+            val before = programmes.size
+            for (p in parseGuide(JsonObject(mapOf(channelId to JsonArray(rows))))) {
+                if (p.channelId == channelId) programmes[p.startMillis] = p
+            }
+            if (programmes.size == before || value !is JsonObject) break
+            val total = value.integer("total_items") ?: break
+            val size = value.integer("max_page_items")?.takeIf { it > 0 } ?: rows.size.toLong()
+            if (page * size >= total) break
+        }
+        return programmes.values.toList()
     }
 
     /** Fetch an archive date only when the user browses that channel; bulk guide APIs may omit past rows. */

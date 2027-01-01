@@ -4,6 +4,7 @@ import com.nuvio.tv.livetv.data.EpgDatabase
 import com.nuvio.tv.livetv.model.EpgProgram
 import com.nuvio.tv.livetv.model.LiveChannel
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -13,6 +14,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class SportsGuideTitleExclusionsTest {
+    /** Match reasons ("Guide: …") come from the app's strings. */
+    @Before fun strings() = SportsStrings.init(RuntimeEnvironment.getApplication())
     @Test fun `title phrases match consecutive complete words with Unicode and guide punctuation`() {
         val exclusions = SportsGuideTitleExclusions(listOf(" Paddock   live-show ", "BÖX", "東京 大会", "[.*]"))
         assertTrue(exclusions.matches("MotoGP: PADDOCK – LIVE SHOW (Saturday)"))
@@ -50,7 +53,7 @@ class SportsGuideTitleExclusionsTest {
             for (cached in listOf(oldCache, newCache)) {
                 assertEquals(setOf("fight", "own"), exclusions.visibleMatches(cached).getValue("fixture").map { it.channel.key }.toSet())
             }
-            val network = unfiltered.getValue("fixture").first().copy(score = 62, how = "ABC listed by ESPN", program = null)
+            val network = unfiltered.getValue("fixture").first().copy(score = 62, how = MatchReason.ListedByEspn("ABC"), program = null)
             val networks = listOf(network, network.copy(score = 45), network.copy(cachedGuideTitle = radio.title), network.copy(cachedGuideTitle = coverage.title))
             assertEquals(listOf(networks[1], networks[3]), exclusions.visibleMatches(mapOf("fixture" to networks)).getValue("fixture"))
             for (result in listOf(results(exclusions), exclusions.visibleMatches(unfiltered))) {

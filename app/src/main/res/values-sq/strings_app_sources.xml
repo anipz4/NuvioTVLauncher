@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Aplikacionet e transmetimit në faqet e burimeve</string>
+    <string name="app_sources_sub">Tregon aplikacionet e transmetimit në këtë pajisje që e kanë filmin ose episodin, si Netflix ose Prime Video, pas burimeve të tjera dhe e hap atje. JustWatch merr emrin e titullit dhe vendin tënd.</string>
+    <string name="app_sources_group">Aplikacione transmetimi</string>
+    <string name="app_sources_watch_on">Shiko në %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Kontrollo episodin në aplikacion</string>
+    <string name="app_sources_subscription">Abonim</string>
+    <string name="app_sources_free">Falas</string>
+    <string name="app_sources_free_with_ads">Falas me reklama</string>
+    <string name="app_sources_rent">Qira</string>
+    <string name="app_sources_buy">Blerje</string>
+</resources>

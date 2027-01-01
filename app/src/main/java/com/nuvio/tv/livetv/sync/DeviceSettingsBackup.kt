@@ -8,8 +8,10 @@ import org.json.JSONObject
 internal object DeviceSettingsBackup {
     const val KEY = "device_settings_v1"
     const val NETWORK_FOLDER = "network_folder_own"
+    /** The same for the folders profiles have of their own: profile id to folder. */
+    const val PROFILE_NETWORK_FOLDERS = "network_folder_profiles_own"
     private val booleanKeys = setOf("audio_passthrough", "adaptive_live_buffer", "match_frame_rate")
-    private val stringKeys = setOf("buffer_size", "frame_rate_mode", "aspect_mode", "recording_optimization")
+    private val stringKeys = setOf("buffer_size", "frame_rate_mode", "aspect_mode", "recording_optimization", "recording_storage_profiles")
     private val profileSuffix = Regex("""_p\d+$""")
 
     private const val LIVE_PREFIX = "tv_setting_v1_live_"
@@ -69,9 +71,10 @@ internal object DeviceSettingsBackup {
 
     fun includes(name: String): Boolean = name.replace(profileSuffix, "") in booleanKeys + stringKeys
 
-    fun encode(liveTv: JSONObject, playback: JSONObject): JSONObject = JSONObject()
+    /** [launcher] is [LauncherDeviceBackup]'s; older versions skip it. */
+    fun encode(liveTv: JSONObject, playback: JSONObject, launcher: JSONObject? = null): JSONObject = JSONObject()
         .put("t", "str")
-        .put("v", JSONObject().put("version", 1).put("liveTv", liveTv).put("playback", playback).toString())
+        .put("v", JSONObject().put("version", 1).put("liveTv", liveTv).put("playback", playback).put("launcher", launcher).toString())
 
     /** Missing in older backups: leave all device choices as they are. Validate before restoring. */
     fun decode(data: JSONObject): JSONObject? {
@@ -82,6 +85,7 @@ internal object DeviceSettingsBackup {
         require(value.getInt("version") == 1) { "Unsupported device settings backup" }
         val liveTv = value.getJSONObject("liveTv")
         value.getJSONObject("playback")
+        if (value.has("launcher")) LauncherDeviceBackup.validate(value.getJSONObject("launcher"))
         liveTv.keys().forEach { name ->
             val base = name.replace(profileSuffix, "")
             // Unknown future choices are preserved by backup clients but never applied blindly.
@@ -100,6 +104,17 @@ internal object DeviceSettingsBackup {
         val entry = snapshot?.optJSONObject("liveTv")?.optJSONObject(NETWORK_FOLDER) ?: return null
         if (entry.optString("t") != "str") return null
         return (entry.opt("v") as? String)?.let(NetworkFolderStore::fromJson)
+    }
+
+    /** Every network folder in the backup: the shared one, and each profile's own (by profile id). */
+    fun networkFolders(snapshot: JSONObject?): Map<Int, NetworkFolderConfig> = buildMap {
+        networkFolder(snapshot)?.let { put(NetworkFolderStore.SHARED, it) }
+        val entry = snapshot?.optJSONObject("liveTv")?.optJSONObject(PROFILE_NETWORK_FOLDERS) ?: return@buildMap
+        val own = runCatching { JSONObject(entry.optString("v")) }.getOrNull() ?: return@buildMap
+        own.keys().forEach { id ->
+            val owner = id.toIntOrNull()?.takeIf { it != NetworkFolderStore.SHARED } ?: return@forEach
+            NetworkFolderStore.fromJson(own.optString(id))?.let { put(owner, it) }
+        }
     }
 
     /** An automatic Drive save preserves the last explicit device backup without applying it. */

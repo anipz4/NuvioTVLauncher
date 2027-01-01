@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Časové limity</string>
+    <string name="time_limits_description">Denný limit a uzamknuté hodiny, s kódom PIN profilu %1$s</string>
+    <string name="time_limits_off">Vypnuté</string>
+    <string name="time_limits_on">Zapnuté</string>
+    <string name="time_limits_pin_support">Časové limity tohto profilu zmeníte zadaním kódu PIN hlavného profilu.</string>
+    <string name="time_limits_watched">Dnes pozreté: %1$s</string>
+    <string name="time_limits_watched_left">Dnes pozreté: %1$s · Zostáva: %2$s</string>
+    <string name="time_limits_nothing">zatiaľ nič</string>
+    <string name="time_limits_none_left">nič</string>
+    <string name="time_limits_locked_now">Uzamknuté do %1$s</string>
+    <string name="time_limits_daily">Denný limit</string>
+    <string name="time_limits_daily_subtitle">Počítajú sa filmy, seriály, Live TV a nuTube, spolu na všetkých vašich zariadeniach. Hudba nie.</string>
+    <string name="time_limits_locked_hours">Uzamknuté hodiny</string>
+    <string name="time_limits_locked_hours_subtitle">V týchto hodinách sa profil otvorí iba kódom PIN profilu %1$s.</string>
+    <string name="time_limits_starts">Začiatok</string>
+    <string name="time_limits_ends">Koniec</string>
+    <string name="time_limits_next_day">%1$s nasledujúci deň</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Použiť tieto hodiny pre</string>
+    <string name="time_limits_every_day">Každý deň</string>
+    <string name="time_limits_weekdays">Pondelok až piatok</string>
+    <string name="time_limits_weekend">Sobota a nedeľa</string>
+    <string name="time_limits_add">Pridať čas</string>
+    <string name="time_limits_add_subtitle">Koľko času navyše dostane %1$s?</string>
+    <string name="time_limits_rest_of_day">Zvyšok dňa</string>
+    <string name="time_limits_added">%1$s má viac času.</string>
+    <string name="time_limits_up_title">Na dnes je to všetko</string>
+    <string name="time_limits_up_text">Dnešný čas profilu %1$s sa minul (%2$s). Zajtra bude ďalší.</string>
+    <string name="time_limits_locked_title">Uzamknuté do %1$s</string>
+    <string name="time_limits_locked_text">Profil %1$s je teraz zatvorený.</string>
+    <string name="time_limits_up_hint">%1$s môže pridať čas tu kódom PIN alebo z iného zariadenia.</string>
+    <string name="time_limits_up_pin_support">Čas pridáte zadaním kódu PIN hlavného profilu.</string>
+    <string name="time_limits_switch">Prepnúť profil</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Zostáva %1$d minúta</item>
+        <item quantity="few">Zostávajú %1$d minúty</item>
+        <item quantity="many">Zostáva %1$d minúty</item>
+        <item quantity="other">Zostáva %1$d minút</item>
+    </plurals>
+</resources>

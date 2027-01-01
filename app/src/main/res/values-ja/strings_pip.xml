@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pip_title">ピクチャーインピクチャー</string>
+    <string name="pip_full_screen">全画面</string>
+    <string name="pip_move">ウィンドウを移動</string>
+    <string name="pip_close">閉じる</string>
+    <string name="pip_hold_back_hint">&lt;b&gt;戻る&lt;/b&gt;を長押しで操作</string>
+    <string name="pip_size_title">ピクチャーインピクチャーのサイズ</string>
+    <string name="pip_size_sub">nuTubeとライブTVの小さいウィンドウの大きさです。表示中に戻るを長押しすると、一時停止・全画面・移動・閉じるのボタンが出ます。</string>
+    <string name="pip_size_small">小</string>
+    <string name="pip_size_medium">中</string>
+    <string name="pip_size_large">大</string>
+    <!-- Phone: when a playing video goes into the small window -->
+    <string name="pip_mode_sub">動画から離れると再生中の動画が小さなウィンドウに移ります。ボタンを押したときだけにもできます。</string>
+    <string name="pip_mode_button">ボタンのみ</string>
+</resources>

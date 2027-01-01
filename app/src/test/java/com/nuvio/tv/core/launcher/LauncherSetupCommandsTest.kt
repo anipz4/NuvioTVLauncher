@@ -23,31 +23,36 @@ class LauncherSetupCommandsTest {
     }
 
     @Test
-    fun disablingTheStockLauncherIsOptionalAndOnlyTouchesTheLauncher() {
-        // Turning off the setup service took a TV's Wi-Fi down, so only the launcher is disabled.
+    fun googlesSetupAppGoesOffBeforeTheStockLaunchers() {
+        // The other way round Android hands Home to the setup app's black recovery screen.
         assertEquals(
             listOf(
+                "pm disable-user --user 0 com.google.android.tungsten.setupwraith",
                 "pm disable-user --user 0 com.google.android.apps.tv.launcherx",
                 "pm disable-user --user 0 com.google.android.tvlauncher", // Android TV Home (Shield)
                 "pm disable-user --user 0 com.google.android.leanbacklauncher"
             ),
-            DeviceCommands.disableStock
+            DeviceCommands.stockOff(remove = false)
         )
-        assertTrue(all.any { "pm enable com.google.android.tvlauncher" in it })
-        assertTrue(all.none { "pm disable" in it && "setupwraith" in it })
-        assertTrue(all.any { "pm enable com.google.android.apps.tv.launcherx" in it })
-        assertTrue(all.any { "pm enable com.google.android.tungsten.setupwraith" in it })
+        val removed = DeviceCommands.stockOff(remove = true)
+        assertEquals(DeviceCommands.stockOff(remove = false).map { it.replace("disable-user", "uninstall") }, removed)
+        // Whatever was turned off or removed comes back, and the computer steps have all of it.
+        removed.map { it.substringAfterLast(' ') }.forEach { app ->
+            assertTrue("cmd package install-existing --user 0 $app" in DeviceCommands.enableStock)
+            assertTrue("pm enable $app" in DeviceCommands.enableStock)
+        }
+        DeviceCommands.enableStock.forEach { command -> assertTrue(command, all.any { command in it }) }
     }
 
     @Test
-    fun uninstallingTheStockLauncherIsPerUserAndUndoneByTheReEnableCommands() {
-        assertTrue("pm uninstall --user 0 com.google.android.apps.tv.launcherx" in DeviceCommands.uninstallStock)
-        assertTrue("pm uninstall --user 0 com.google.android.tvlauncher" in DeviceCommands.uninstallStock)
-        assertTrue(all.any { "pm uninstall --user 0 com.google.android.apps.tv.launcherx" in it })
-        // The re-enable commands bring an uninstalled launcher back, not only a disabled one.
-        assertTrue(DeviceCommands.enableStock.any { it == "cmd package install-existing --user 0 com.google.android.apps.tv.launcherx" })
-        assertTrue(DeviceCommands.enableStock.any { it == "cmd package install-existing --user 0 com.google.android.tvlauncher" })
-        assertTrue(all.any { "install-existing --user 0 com.google.android.apps.tv.launcherx" in it })
+    fun goingBackNeverPicksGooglesSetupScreen() {
+        val homes = """
+            name=com.google.android.tungsten.setupwraith.RecoveryActivity
+            packageName=com.google.android.tungsten.setupwraith
+            name=com.android.tv.settings.system.FallbackHome
+            packageName=com.android.tv.settings
+        """
+        assertNull(DeviceCommands.otherHomeComponent(homes, "com.nuvio.tv.launcher"))
     }
 
     @Test
@@ -133,22 +138,14 @@ class LauncherSetupCommandsTest {
     }
 
     @Test
-    fun pageHasARunButtonPerActionAndEscapesHtml() {
+    fun pageEscapesHtmlAndLeavesTheToolsToTheTv() {
         val sections = listOf(SetupSection("T <x>", "i", listOf(SetupCommand("a", "n", "echo \"<b>\" & ok"))))
         val html = LauncherSetupPage.html("App", sections)
-        // What the setup itself does (Home app and override, notifications, background, speed-up) is not a button:
-        // "Run setup again" repeats it all.
-        val automatic = setOf(
-            DeviceAction.MAKE_HOME, DeviceAction.OPTIMIZE_SPEED, DeviceAction.ENABLE_OVERRIDE,
-            DeviceAction.ENABLE_NOTIFICATIONS, DeviceAction.KEEP_RUNNING
-        )
-        DeviceAction.entries.filter { it !in automatic }.forEach { assertTrue(it.id, "data-action=\"${it.id}\"" in html) }
         assertTrue("T &lt;x&gt;" in html)
         assertTrue("echo &quot;&lt;b&gt;&quot; &amp; ok" in html)
         assertFalse("<b>\"" in html)
-        // The stock-launcher button is there, behind a confirm and a warning.
-        assertTrue(Regex("data-action=\"disable-stock\" data-confirm=").containsMatchIn(html))
-        assertTrue(Regex("data-action=\"uninstall-stock\" data-confirm=").containsMatchIn(html))
+        // The launcher tools are in the TV's Settings → Launcher → Advanced Launcher Options, not on the page.
+        assertFalse("data-action=" in html)
         assertFalse("%%" in html)
     }
 }
@@ -211,5 +208,64 @@ class AppCustomisationTest {
         assertEquals("Tab and line", back["c.d"])
         assertEquals(emptyMap<String, String>(), l.decode(null))
         assertEquals(emptyMap<String, String>(), l.decode("garbage without a tab"))
+    }
+}
+
+class AppForceStopTest {
+    @Test
+    fun forceStopCommandAcceptsValidPackagesAndRejectsShellInjection() {
+        assertEquals(
+            "am force-stop io.gh.heliummarcos.tizentube.cobalt",
+            DeviceCommands.forceStop("io.gh.heliummarcos.tizentube.cobalt")
+        )
+        assertEquals("am force-stop com.example_app.tv2", DeviceCommands.forceStop("com.example_app.tv2"))
+        listOf("", " ", "com.foo; rm -rf /", "com.foo && id", "com.foo\nid", "com.foo/bar", "com.foo bar").forEach { bad ->
+            assertFalse(bad, DeviceCommands.isValidPackageName(bad))
+            val failed = runCatching { DeviceCommands.forceStop(bad) }.isFailure
+            assertTrue("Expected failure for $bad", failed)
+        }
+    }
+
+    @Test
+    fun executeSucceedsForOtherAppAndRejectsSelfOrInvalidOrFailure() = kotlinx.coroutines.runBlocking {
+        var calledWith: String? = null
+        val ok = AppForceStop.execute("com.example.video", "com.nuvio.tv.launcher", runForceStop = {
+            calledWith = it
+            Result.success(Unit)
+        })
+        assertTrue(ok)
+        assertEquals("com.example.video", calledWith)
+
+        // Never force-stops the launcher itself.
+        var selfCalled = false
+        assertFalse(AppForceStop.execute("com.nuvio.tv.launcher", "com.nuvio.tv.launcher", runForceStop = {
+            selfCalled = true
+            Result.success(Unit)
+        }))
+        assertFalse(selfCalled)
+
+        // Rejects unsafe package names without invoking ADB.
+        var badCalled = false
+        assertFalse(AppForceStop.execute("com.foo;reboot", "com.nuvio.tv.launcher", runForceStop = {
+            badCalled = true
+            Result.success(Unit)
+        }))
+        assertFalse(badCalled)
+
+        // Failure or timeout returns false so the UI falls back to App Details.
+        assertFalse(AppForceStop.execute("com.example.video", "com.nuvio.tv.launcher", runForceStop = {
+            Result.failure(IllegalStateException("not paired"))
+        }))
+        assertFalse(
+            AppForceStop.execute(
+                packageName = "com.example.video",
+                ownPackageName = "com.nuvio.tv.launcher",
+                runForceStop = {
+                    kotlinx.coroutines.delay(500)
+                    Result.success(Unit)
+                },
+                timeoutMs = 50
+            )
+        )
     }
 }

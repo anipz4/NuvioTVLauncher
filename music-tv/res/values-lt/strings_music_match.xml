@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Taisyti dainos atitikmenį</string>
+    <string name="music_fix_match_pick">Pasirinkite tinkamą dainą</string>
+    <string name="music_fix_match_search">Ieškoti kitos</string>
+    <string name="music_fix_match_used">Naudojama</string>
+    <string name="music_fix_match_note">Jūsų pasirinkimas galioja visur, kur yra ši daina, ir kituose jūsų įrenginiuose.</string>
+</resources>

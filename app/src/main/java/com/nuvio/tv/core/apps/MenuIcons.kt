@@ -13,16 +13,16 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import java.io.File
 
-/** An app's icon for the side menu. [glyph]: a one-colour shape, tinted exactly like the menu's own icons. */
+/** An app's icon without its tile. [glyph]: a one-colour shape; any other keeps its colours (the side menu draws it with [MenuIcons.oneColour]). */
 class MenuIcon(val bitmap: Bitmap, val glyph: Boolean)
 
 /**
  * Side-menu icons for apps, made to sit with the menu's own icons: the logo alone (no tile or background),
  * transparent, trimmed and sized like a page icon. An icon the user chose in Apps (pack or picked image) is used
- * like the plain icon (3.). Otherwise, best first:
+ * like the plain icon (3.), unless the pack has a side menu picture of its own ([glyph]). Otherwise, best first:
  *  1. the adaptive icon's monochrome layer (Android 13+), one colour;
- *  2. the adaptive icon's foreground layer (the logo without its background), shown grey;
- *  3. the plain icon with a plain-coloured tile behind the logo cut away, shown grey.
+ *  2. the adaptive icon's foreground layer (the logo without its background);
+ *  3. the plain icon with a plain-coloured tile behind the logo cut away.
  * (A media notification's small icon is not used: TV apps often give a generic play symbol there.)
  */
 object MenuIcons {
@@ -31,6 +31,11 @@ object MenuIcons {
     private const val FILL = 0.84f
     /** Colour distance (per channel) still counted as the tile's colour. */
     private const val TILE_TOLERANCE = 40
+    /** How far from a shade (of 255) still counts towards it when looking for a logo's main shade. */
+    private const val SHADE_NEAR = 12
+    /** Up to this far from the main shade a logo stays solid, and from [SHADE_CUT] on it is cut out. */
+    private const val SHADE_SAME = 60f
+    private const val SHADE_CUT = 110f
 
     @Volatile private var cleaned = false
 
@@ -50,6 +55,9 @@ object MenuIcons {
         }
         return shape(cutTile(render(icon, 192)))?.let { MenuIcon(it, false) }
     }
+
+    /** A one-colour picture from an icon pack, made for the side menu. */
+    fun glyph(src: Bitmap): MenuIcon? = shape(src)?.let { MenuIcon(it, true) }
 
     /** [src] scaled to fit a [px] square, centred (icon pack icons and picked images come in any size). */
     private fun fit(src: Bitmap, px: Int): Bitmap {
@@ -114,6 +122,29 @@ object MenuIcons {
             if (x < w - 1) stack.add(i + 1)
             if (y > 0) stack.add(i - w)
             if (y < h - 1) stack.add(i + w)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * A coloured logo as a one-colour shape: its main shade becomes solid, and what stands out from that shade (the
+     * bars in Spotify's circle, the arrow in YouTube's sign) is cut out of it. Shades near the main one stay solid, so
+     * a logo of several colours or with a gradient keeps its whole shape.
+     */
+    internal fun oneColour(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        fun shade(c: Int) = (Color.red(c) * 0.3f + Color.green(c) * 0.59f + Color.blue(c) * 0.11f).toInt().coerceIn(0, 255)
+        // The main shade: the one with the most of the logo close to it.
+        val counts = IntArray(256)
+        px.forEach { if (Color.alpha(it) > 200) counts[shade(it)]++ }
+        val main = (0..255).maxByOrNull { s -> (maxOf(0, s - SHADE_NEAR)..minOf(255, s + SHADE_NEAR)).sumOf { counts[it] } } ?: 255
+        for (i in px.indices) {
+            val off = kotlin.math.abs(shade(px[i]) - main)
+            val keep = 1f - ((off - SHADE_SAME) / (SHADE_CUT - SHADE_SAME)).coerceIn(0f, 1f)
+            px[i] = Color.argb((Color.alpha(px[i]) * keep).toInt(), 255, 255, 255)
         }
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
     }

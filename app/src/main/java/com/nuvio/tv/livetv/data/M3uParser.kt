@@ -38,15 +38,16 @@ object M3uParser {
      * [skip] is asked about each entry's link (without any "|headers") before the entry is
      * built: movies and episodes in an "m3u_plus" link (often 100,000+) are left out right
      * away instead of being fully read and then thrown away.
+     * [fallbackName]: what an entry with no name at all is called (shown on screen).
      */
-    fun parse(reader: BufferedReader, skip: ((String) -> Boolean)? = null): M3uPlaylist {
+    fun parse(reader: BufferedReader, skip: ((String) -> Boolean)? = null, fallbackName: String = "Channel"): M3uPlaylist {
         val entries = ArrayList<M3uEntry>(4096)
-        val epgUrls = read(reader, skip) { entries += it }
+        val epgUrls = read(reader, skip, fallbackName) { entries += it }
         return M3uPlaylist(epgUrls, entries)
     }
 
     /** Delivers each entry immediately; callers that build channels need not retain a second list. */
-    fun read(reader: BufferedReader, skip: ((String) -> Boolean)? = null, onEntry: (M3uEntry) -> Unit): List<String> {
+    fun read(reader: BufferedReader, skip: ((String) -> Boolean)? = null, fallbackName: String = "Channel", onEntry: (M3uEntry) -> Unit): List<String> {
         val epgUrls = mutableListOf<String>()
 
         var pendingInfo: String? = null
@@ -124,7 +125,8 @@ object M3uParser {
                             info, pendingGroup, line,
                             if (pendingHeaders.isEmpty()) emptyMap() else pendingHeaders.toMap(),
                             headerCatchup,
-                            if (pendingProps.isEmpty()) null else drmFrom(pendingProps)
+                            if (pendingProps.isEmpty()) null else drmFrom(pendingProps),
+                            fallbackName
                         ))
                     }
                     pendingInfo = null
@@ -163,7 +165,8 @@ object M3uParser {
         val headers = LinkedHashMap<String, String>()
         parts.getOrNull(1)?.takeIf { it.contains('=') }?.split('&')?.forEach { h ->
             val k = h.substringBefore('=').trim()
-            if (k.isNotEmpty()) headers[normalizeHeader(k)] = java.net.URLDecoder.decode(h.substringAfter('=', ""), "UTF-8")
+            if (k.isNotEmpty()) headers[normalizeHeader(k)] =
+                runCatching { java.net.URLDecoder.decode(h.substringAfter('=', ""), "UTF-8") }.getOrDefault(h.substringAfter('=', ""))
         }
         // Newer Kodi style: license request headers on their own line.
         props["license_headers"]?.takeIf { it.isNotBlank() }?.split('&')?.forEach { h ->
@@ -267,12 +270,13 @@ object M3uParser {
         urlLine: String,
         vlcHeaders: Map<String, String>,
         playlistCatchup: Map<String, String> = emptyMap(),
-        drm: com.nuvio.tv.livetv.model.DrmInfo? = null
+        drm: com.nuvio.tv.livetv.model.DrmInfo? = null,
+        fallbackName: String = "Channel"
     ): M3uEntry {
         // The channel's own attributes win over the playlist-wide catch-up defaults.
         val attrs = if (playlistCatchup.isEmpty()) attributes(info) else playlistCatchup + attributes(info)
         // Display name follows the first comma that is outside quotes.
-        val name = displayName(info).ifBlank { attrs["tvg-name"].orEmpty() }.ifBlank { "Channel" }
+        val name = displayName(info).ifBlank { attrs["tvg-name"].orEmpty() }.ifBlank { fallbackName }
 
         // Most channels have no headers of their own: only make a map for those that do.
         val pipe = urlLine.indexOf('|')
@@ -284,7 +288,7 @@ object M3uParser {
                 url = urlLine.substring(0, pipe)
                 urlLine.substring(pipe + 1).split('&').forEach { part ->
                     val k = part.substringBefore('=').trim()
-                    val v = java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8")
+                    val v = runCatching { java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8") }.getOrDefault(part.substringAfter('=', ""))
                     if (k.isNotEmpty()) headers[normalizeHeader(k)] = v
                 }
             }

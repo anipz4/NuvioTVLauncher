@@ -26,6 +26,8 @@ internal data class PlaybackAvailability(
     val isLoaded: Boolean = false,
     /** True when the built-in Usenet sources are enabled and have a provider and an indexer. */
     val usenetReady: Boolean = false,
+    /** True when a streaming app that is asked for its titles is installed (AppSources). */
+    val appSourcesReady: Boolean = false,
     private val cachedMeta: (String, String) -> Meta? = { _, _ -> null },
     private val serverStreams: (String, String) -> Boolean = { _, _ -> false }
 ) {
@@ -41,6 +43,7 @@ internal data class PlaybackAvailability(
         // Built-in sources are searched on play, so a title can play even with no addon installed.
         (usenetReady && builtInUsenetCanSearch(type, videoId)) ||
         serverStreams(type, videoId) ||
+        (appSourcesReady && (type == "movie" || type == "series")) ||
         // Your IPTV provider's On Demand may have it (offered as "📡 On Demand").
         ((type == "movie" || type == "series") && com.nuvio.tv.livetv.ondemand.OnDemandStreams.offeredInStreams)
 }

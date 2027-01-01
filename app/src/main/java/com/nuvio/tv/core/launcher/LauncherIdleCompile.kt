@@ -12,21 +12,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The speed-up compile (after the phone setup, and again after each update) waits until the TV goes to
- * standby. Run straight away it took every core for about a minute just when the user was starting to use the
- * launcher, making those first minutes laggy. Remembered across restarts ([arm] at app start); retried at the next
- * standby if it fails. A partial wake lock keeps the TV awake for the few minutes it takes.
+ * The speed-up compile, after the setup and after an update. It waits until the TV goes to standby: run while the
+ * launcher was in use, it took every core for about a minute. Remembered across restarts
+ * ([arm] at app start); retried at the next standby if it fails. A partial wake lock keeps the TV awake meanwhile.
  */
 object LauncherIdleCompile {
     private const val TAG = "LauncherIdleCompile"
     private const val PREFS = "launcher_idle_compile"
     private const val KEY_PENDING = "pending"
+    private const val KEY_FAILS = "fails"
+    /** Standbys in a row it may fail at before it stops trying until the next update or setup (#111). */
+    private const val MAX_FAILS = 3
 
     @Volatile private var receiver: BroadcastReceiver? = null
+    private val runningState = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** The compile is going. */
+    val running: kotlinx.coroutines.flow.StateFlow<Boolean> = runningState
 
     /** Asks for the compile at the next standby. */
     fun request(context: Context) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PENDING, true).apply()
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PENDING, true).putInt(KEY_FAILS, 0).apply()
         arm(context)
     }
 
@@ -52,19 +57,30 @@ object LauncherIdleCompile {
     }
 
     private fun run(app: Context) {
-        val setup = runCatching { LocalAdbSetupFactory.create(app) }.getOrNull() ?: return
+        val setup = runCatching { LocalAdbSetupFactory.create(app) }.getOrNull() ?: run { arm(app); return } // retry at standby
+        if (!runningState.compareAndSet(false, true)) return
         val power = app.getSystemService(PowerManager::class.java)
-        val wake = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nuvio:idle-compile")?.apply { acquire(6 * 60_000L) }
+        val wake = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nuvio:idle-compile")?.apply { acquire(7 * 60_000L) }
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                val result = withTimeoutOrNull(5 * 60_000L) { setup.run(DeviceAction.OPTIMIZE_SPEED, null) }
+                val result = withTimeoutOrNull(6 * 60_000L) /* the command's own wait is 5 min */ { setup.run(DeviceAction.OPTIMIZE_SPEED, null) }
                 Log.i(TAG, "Compile at standby: ${result?.fold({ it }, { "failed: ${it.message}" }) ?: "timed out"}")
+                val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 if (result?.isSuccess == true) {
-                    app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PENDING, false).apply()
+                    prefs.edit().putBoolean(KEY_PENDING, false).putInt(KEY_FAILS, 0).apply()
                 } else {
-                    arm(app) // try again at the next standby
+                    val fails = prefs.getInt(KEY_FAILS, 0) + 1
+                    if (fails >= MAX_FAILS) {
+                        // Give up until the next update: a TV that never answers mustn't be asked at every standby.
+                        prefs.edit().putBoolean(KEY_PENDING, false).putInt(KEY_FAILS, 0).apply()
+                        Log.i(TAG, "Compile at standby: failed $fails times in a row, not trying again until the next update")
+                    } else {
+                        prefs.edit().putInt(KEY_FAILS, fails).apply()
+                        arm(app) // try again at the next standby
+                    }
                 }
             } finally {
+                runningState.value = false
                 runCatching { if (wake?.isHeld == true) wake.release() }
             }
         }

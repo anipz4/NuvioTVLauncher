@@ -64,8 +64,15 @@ class PartyRepository @Inject constructor(
     private val mutex = Mutex()
     private val clock = PartyClock()
 
+    val chat = PartyChat(scope, ::nowMs)
+
     private val _state = MutableStateFlow(PartyUiState())
     val state: StateFlow<PartyUiState> = _state.asStateFlow()
+
+    /** Everyone who chats as a guest, of this TV or of another in the party. */
+    val guests: StateFlow<List<PartyChatGuest>> = combine(_state, chat.guestsHere, chat.messages) { state, here, messages ->
+        state.party?.guests(here, messages).orEmpty()
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _playback = MutableStateFlow<PartyPlayback?>(null)
     val playback: StateFlow<PartyPlayback?> = _playback.asStateFlow()
@@ -155,9 +162,26 @@ class PartyRepository @Inject constructor(
         scope.launch {
             mutex.withLock {
                 val party = _state.value.party ?: return@withLock
+                // Nobody is left to go on without you: the party is over, and its code with it.
+                val alone = party.isHost && party.members.size < 2
                 stopSession()
-                runRemote { api.leave(party.id, deviceId()) }
+                _events.tryEmit(PartyEvent.Left)
+                if (!sayGone(party, end = alone)) sayGoneLater(party, end = alone)
             }
+        }
+    }
+
+    /** Tells the server this device is out of [party], or that it is over for everyone. False when it didn't hear. */
+    private suspend fun sayGone(party: ActiveParty, end: Boolean): Boolean {
+        if (end && (runRemote { api.end(party.id, deviceId()) } ?: return false).error == null) return true
+        return runRemote { api.leave(party.id, deviceId()) } != null
+    }
+
+    /** Without a connection just now: a few more times, unless this device is back in it by then. */
+    private fun sayGoneLater(party: ActiveParty, end: Boolean) = scope.launch {
+        repeat(GONE_TRIES) { time ->
+            delay(GONE_AGAIN * (time + 1))
+            mutex.withLock { if (_state.value.party?.id == party.id || sayGone(party, end)) return@launch }
         }
     }
 
@@ -165,8 +189,10 @@ class PartyRepository @Inject constructor(
         scope.launch {
             mutex.withLock {
                 val party = _state.value.party ?: return@withLock
-                val result = runRemote { api.end(party.id, deviceId()) } ?: return@withLock
-                if (result.error == null) stopSession()
+                stopSession()
+                val ended = sayGone(party, end = true)
+                _events.tryEmit(if (ended) PartyEvent.Ended else PartyEvent.Left)
+                if (!ended) sayGoneLater(party, end = true)
             }
         }
     }
@@ -246,6 +272,37 @@ class PartyRepository @Inject constructor(
         }
     }
 
+    /** An emoji from this device's member, or a [guest] of it, for everyone's screen. */
+    fun react(emoji: String, guest: String? = null) {
+        scope.launch {
+            val party = _state.value.party ?: return@launch
+            val reaction = PartyReactionPayload(party.memberId, emoji, guest?.let(PartyGuest::cleanName))
+            if (!showReaction(party, reaction)) return@launch
+            runCatching { channel?.send("reaction", PartyApi.json.encodeToJsonElement(PartyReactionPayload.serializer(), reaction).jsonObject) }
+        }
+    }
+
+    private fun showReaction(party: ActiveParty, reaction: PartyReactionPayload): Boolean {
+        val member = party.member(reaction.memberId) ?: return false
+        if (reaction.emoji !in PartyChat.REACTIONS) return false
+        val guest = reaction.guest?.let(PartyGuest::cleanName)
+        chat.react(PartyReaction(reaction.emoji, guest ?: member.displayName), member.id, guest)
+        return true
+    }
+
+    private fun roomOf(party: ActiveParty) = object : PartyChatRoom {
+        override val partyId = party.id
+        override val memberId = party.memberId
+        override val name = party.member(party.memberId)?.displayName.orEmpty()
+        override suspend fun send(body: String, clientId: String) = api.sendMessage(partyId, deviceId(), body, clientId)
+        override suspend fun list(after: Long?) = api.listMessages(partyId, deviceId(), after)
+        override fun momentAt(at: Long): Pair<Long, String>? {
+            val media = _state.value.party?.media ?: return null
+            val playback = _playback.value ?: return null
+            return PartySync.expectedPositionMs(playback, at) to media.key
+        }
+    }
+
     private suspend fun start(request: suspend (PartyIdentity) -> PartySnapshot): PartyError? {
         if (!_available.value) return PartyError.Unavailable
         if (authManager.authState.value !is AuthState.FullAccount) return PartyError.SignInRequired
@@ -260,7 +317,7 @@ class PartyRepository @Inject constructor(
                         return@withLock error
                     }
                     val party = snapshot.toActiveParty() ?: return@withLock PartyError.Network
-                    stopSession()
+                    stopSession(over = false)
                     clock.reset()
                     snapshot.serverTimeMs?.let { clock.addSample(it, sentAt) }
                     startSession(party, snapshot.party?.playback)
@@ -300,12 +357,16 @@ class PartyRepository @Inject constructor(
                 )
             }.onFailure { Log.w(TAG, "Watch party channel failed", it) }
         }
+        chat.start(roomOf(party))
         session.launch { heartbeatLoop() }
         session.launch { refineClock() }
         session.launch { coordinatorLoop() }
     }
 
-    private suspend fun stopSession() {
+    /** Not [over]: [startSession] follows, so nobody sees the party gone in between, and the same party keeps its chat. */
+    private suspend fun stopSession(over: Boolean = true) {
+        // Gone at once: closing the connection can take a while.
+        if (over) { _state.value = PartyUiState(); chat.stop() }
         sessionJob?.cancel()
         sessionJob = null
         sessionScope = null
@@ -317,7 +378,6 @@ class PartyRepository @Inject constructor(
         localPresence = null
         _playback.value = null
         _sharedStream.value = null
-        _state.value = PartyUiState()
     }
 
     private fun finish(event: PartyEvent) {
@@ -344,6 +404,7 @@ class PartyRepository @Inject constructor(
         _playback.value?.let { current -> runCatching { channel?.send("state", encodePlayback(current)) } }
         if (party.isHost && party.sharing) _sharedStream.value?.let { sendStream(it) }
         requestState(party)
+        chat.refresh()
     }
 
     private suspend fun onMessage(event: String, payload: JsonObject) {
@@ -374,6 +435,8 @@ class PartyRepository @Inject constructor(
                 if (payload.string("reason") == "disabled") _available.value = false
                 finish(PartyEvent.Ended)
             }
+            "chat" -> decode(payload, PartyChatPayload.serializer())?.let(chat::receive)
+            "reaction" -> decode(payload, PartyReactionPayload.serializer())?.let { showReaction(party, it) }
             "media" -> {
                 val media = payload["media"]?.let { decode(it, PartyMedia.serializer()) } ?: return
                 val playback = payload["playback"]?.takeIf { it !is JsonNull }?.let { decode(it, PartyPlayback.serializer()) }
@@ -624,7 +687,7 @@ class PartyRepository @Inject constructor(
                         return@withLock
                     }
                     val playback = _playback.value
-                    stopSession()
+                    stopSession(over = false)
                     startSession(rejoined, playback)
                 }
             } finally {
@@ -709,6 +772,8 @@ class PartyRepository @Inject constructor(
         const val TAG = "Party"
         const val DEFAULT_NAME = "Nuvio"
         val COLOR_PATTERN = Regex("^#[0-9A-Fa-f]{6}$")
+        private const val GONE_TRIES = 4
+        private val GONE_AGAIN = 5.seconds
         val HEARTBEAT_INTERVAL = 2.minutes
         val PERSIST_DELAY = 1.5.seconds
         val COORDINATOR_TICK = 0.5.seconds

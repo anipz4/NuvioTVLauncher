@@ -1,0 +1,1431 @@
+/*
+ * Nuvio One by zoga2o3-ops, samde and contributors. Original source and history
+ * https://github.com/zoga2o3-ops/Nuvio-One/blob/54951ad0aca957299fea1d38f13b76e08097ff60/app/src/main/java/com/nuvio/tv/music/MusicPlayer.kt
+ * Adapted for Nuvio + IPTV on 2026-12-16. See MEDIA_CREDITS.md.
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+package com.nuvio.tv.music
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.annotation.StringRes
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Metadata
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.data.YtMusicRepository
+import com.nuvio.tv.R
+import com.nuvio.tv.core.util.withAppLocale
+import com.nuvio.tv.livetv.model.LiveTvLoadReport
+import com.nuvio.tv.mediaextras.livePlayback
+import com.nuvio.tv.mobile.MobileMode
+import com.nuvio.tv.livetv.ui.plainError
+import com.nuvio.tv.radio.RadioPlayback
+import com.nuvio.tv.radio.RadioReconnect
+import com.nuvio.tv.radio.RadioSongLike
+import com.nuvio.tv.radio.RadioStation
+import com.nuvio.tv.ui.screens.player.PlayerPlaybackNetworking
+import com.nuvio.tv.youtube.HttpStreamRecovery
+import com.nuvio.tv.youtube.NuTubeBackground
+import com.nuvio.tv.youtube.mediaHttpStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The Music section's player: one audio-only ExoPlayer owned by [MusicPlaybackService] and
+ * observed directly by the music screens.
+ *
+ * The queue is kept here rather than in ExoPlayer because each track's stream URL has to be
+ * resolved first. The player holds one item at a time and the queue decides what comes next.
+ */
+enum class RepeatMode { OFF, ALL, ONE }
+
+/** Result of adding a song to the queue from outside the Music screens. */
+enum class QueueAddResult { ADDED, STARTED, ALREADY_QUEUED, INVALID }
+
+@UnstableApi
+class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
+    data class State(
+        val song: Song? = null,
+        val queue: List<Song> = emptyList(),
+        val index: Int = -1,
+        val isPlaying: Boolean = false,
+        val isBuffering: Boolean = false,
+        /** Where the current stream came from: YouTube, an addon name, WebDAV, Navidrome, a download. */
+        val playbackSource: String? = null,
+        val positionMs: Long = 0L,
+        val durationMs: Long = 0L,
+        val repeatMode: RepeatMode = RepeatMode.OFF,
+        val shuffle: Boolean = false,
+        val error: String? = null,
+        val videoAvailable: Boolean = false,
+        val videoLoading: Boolean = false,
+        val videoSong: Song? = null
+    ) {
+        val upNext: List<Song>
+            get() = if (queue.isEmpty() || index < 0) emptyList()
+            else queue.drop(index + 1).take(40)
+    }
+
+    private val scope = CoroutineScope(SupervisorJob(library.job) + Dispatchers.Main.immediate)
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private var appContext: Context? = null
+    private var player: ExoPlayer? = null
+    /** For radio: like the player's own sources, but past the song cache. */
+    private var liveSourceFactory: DefaultMediaSourceFactory? = null
+    private var session: MediaSession? = null
+    private var trackSelector: DefaultTrackSelector? = null
+    private var audioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+    private var resolutionJob: Job? = null
+    private var recovery = HttpStreamRecovery("Music", tries = REFRESH_TRIES, timeoutMs = 30_000L)
+    private var onlineTrack: ResolvedMusicStream? = null
+    private var prefetchJob: Job? = null
+    private var videoJob: Job? = null
+    private var tickerJob: Job? = null
+    private var fadeJob: Job? = null
+    private var fadeOutStarted = false
+    @Volatile private var fastProgress = false
+    private var listenVideoId: String? = null
+    private var listenPlayedMs = 0L
+    private var listenRecorded = false
+    private var lastListenTickMs = 0L
+    /** The queue before shuffle; used to restore the original order. */
+    private var originalQueue: List<Song> = emptyList()
+    private var resolvedVideoSong: Song? = null
+    private var videoPreparedFor: String? = null
+
+    /** Playhead to restore when the persisted queue is started again. */
+    private var resumeVideoId: String? = null
+    private var resumePositionMs: Long = 0L
+    /** Prepare the next track without starting audio (used while its music video is open). */
+    private var startPaused = false
+    /** Spotify songs in a row that YouTube Music doesn't have. */
+    private var notFound = 0
+
+    /** Headers for the track currently being resolved, read when each data source is opened. */
+    @Volatile
+    private var currentHeaders: Map<String, String> = emptyMap()
+
+    val mediaSession: MediaSession? get() = session
+    val isPlayingNow: Boolean get() = player?.isPlaying == true
+
+    /** Lyrics and the seek bar run at 5 Hz while the player screen is open. */
+    fun setFastProgress(enabled: Boolean) {
+        fastProgress = enabled
+    }
+
+    /** Safe to call from the service and from the screens; only builds the player once. */
+    @Synchronized
+    fun init(context: Context) {
+        if (player != null) return
+        val app = context.applicationContext
+        appContext = app
+        MusicLibrary.init(app)
+        MusicListeningStore.init(app)
+        MusicStreamResolver.init(app)
+        MusicSettings.init(app)
+        MusicDownloads.init(app)
+        MusicWebDav.init(app)
+        MusicScrobbler.init(app)
+        MusicAddonRegistry.init(app)
+        MusicNavidrome.init(app)
+        MusicNavidromeSync.init(app)
+        restoreQueue(app)
+
+        val selector = PlainSoundSelector(app).apply {
+            setParameters(
+                buildUponParameters()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                    .setMaxAudioBitrate(MusicSettings.audioQuality.value.maxKbps * 1000)
+            )
+        }
+        trackSelector = selector
+
+        val audioManager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioSessionId = audioManager.generateAudioSessionId()
+
+        val httpFactory = OkHttpDataSource.Factory(
+            PlayerPlaybackNetworking.createHttpClient()
+        ).apply {
+            setUserAgent(
+                "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+            )
+        }
+        // Every data source reads the current track's headers, since they change from one
+        // YouTube client fallback to the next.
+        val headerAwareFactory = object : DataSource.Factory {
+            override fun createDataSource(): DataSource {
+                val dataSource = httpFactory.createDataSource()
+                val headers = currentHeaders
+                if (dataSource is HttpDataSource) {
+                    headers.forEach { (name, value) ->
+                        dataSource.setRequestProperty(name, value)
+                    }
+                }
+                return dataSource
+            }
+        }
+
+        liveSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(app, headerAwareFactory))
+        val exoPlayer = ExoPlayer.Builder(app)
+            .setTrackSelector(selector)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    MusicDownloads.cacheDataSourceFactory(
+                        DefaultDataSource.Factory(app) {
+                            com.nuvio.tv.youtube.VideoSource(headerAwareFactory.createDataSource(), allowLocalMusic = true)
+                        }
+                    )
+                ).setLoadErrorHandlingPolicy(com.nuvio.tv.youtube.RefusedLinksPolicy)
+            )
+            .build()
+            .apply {
+                setAudioSessionId(audioSessionId)
+                setAudioAttributes(soundKind, true)
+                setHandleAudioBecomingNoisy(true)
+                setWakeMode(C.WAKE_MODE_NETWORK)
+                setSkipSilenceEnabled(MusicSettings.skipSilence.value)
+                setPlaybackSpeed(MusicSettings.playbackSpeed.value)
+                addListener(playerListener)
+            }
+
+        player = exoPlayer
+        session = MediaSession.Builder(app, MusicSessionPlayer(exoPlayer, { LockScreenButtons.of(_state.value, library) }, { next() }, { previous() }))
+            .setId("music-" + library.profile)
+            .setCallback(mediaSessionCallback)
+            .build()
+        followLockScreen(app)
+        MusicEqualizer.attach(audioSessionId)
+        MusicEqualizer.apply(MusicSettings.equalizerPreset.value)
+        ensureTicker()
+    }
+
+    private var lockScreen: ListenableFuture<MediaController>? = null
+    private var lockScreenJob: Job? = null
+
+    /** A phone's lock screen player gets Shuffle and Like, as they change. */
+    private fun followLockScreen(app: Context) {
+        val shown = session ?: return
+        if (!MobileMode.phoneDevice) return
+        lockScreen = connectLockScreen(app, shown)
+        lockScreenJob = scope.launch { LockScreenButtons.follow(library).collect { shown.setMediaButtonPreferences(it.forSession(app)) } }
+    }
+
+    /** Like on the lock screen: the heart of Now Playing. */
+    fun toggleLike() {
+        val song = _state.value.song ?: return
+        val app = appContext ?: return
+        if (RadioStation.isRadio(song)) RadioSongLike.toggleOnAir(app, song) else MusicLikes.toggle(song)
+    }
+
+    private var loadingLock: PowerManager.WakeLock? = null
+
+    /** Keeps a locked phone awake while a song loads: with nothing sounding it fell asleep before the next one played. */
+    private fun stayAwake(on: Boolean) {
+        if (!on) { loadingLock?.takeIf { it.isHeld }?.release(); return }
+        if (!MobileMode.phoneDevice) return
+        val lock = loadingLock ?: appContext?.getSystemService(PowerManager::class.java)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nuvio:music-loading")
+            ?.apply { setReferenceCounted(false) }?.also { loadingLock = it } ?: return
+        lock.acquire(LOADING_AWAKE_MS)
+    }
+
+    /** Plays [songs] from [startIndex]. The list becomes the up-next queue. On a phone connected to a TV, the TV plays them. */
+    fun playQueue(songs: List<Song>, startIndex: Int = 0) {
+        if (com.nuvio.tv.mobile.PlayOnTv.takesSongs(songs, startIndex)) {
+            if (_state.value.isPlaying || _state.value.isBuffering) pause()
+            return
+        }
+        if (player == null) appContext?.let { init(it) }
+        val playable = songs.filter { it.videoId.isNotBlank() }
+        if (playable.isEmpty()) return
+        resumeVideoId = null
+        resumePositionMs = 0L
+        originalQueue = playable
+        val safeStart = startIndex.coerceIn(0, playable.lastIndex)
+        val shuffled = _state.value.shuffle
+        val queue = if (shuffled) {
+            val picked = playable[safeStart]
+            listOf(picked) + playable.filterNot { it.videoId == picked.videoId }.shuffled()
+        } else {
+            playable
+        }
+        _state.update {
+            it.copy(
+                queue = queue,
+                index = if (shuffled) 0 else safeStart,
+                error = null
+            )
+        }
+        playCurrent()
+    }
+
+    /**
+     * Plays one track from [positionMs]. A nuTube video carries on as audio this way (NuTubeBackground); like any
+     * new track, it becomes the queue.
+     */
+    fun playFrom(song: Song, positionMs: Long, start: Boolean = true) {
+        if (player == null) appContext?.let { init(it) }
+        if (song.videoId.isBlank()) return
+        originalQueue = listOf(song)
+        _state.update { it.copy(queue = listOf(song), index = 0, error = null) }
+        resumeVideoId = song.videoId
+        resumePositionMs = positionMs.coerceAtLeast(0L)
+        startPaused = !start
+        playCurrent()
+    }
+
+    /**
+     * [song] is about to play ([playFrom]), once its links are there: it shows as loading, and the service starts at once,
+     * which Android only allows for a moment after a phone is locked.
+     */
+    fun expect(song: Song) {
+        if (player == null) appContext?.let { init(it) }
+        pause()
+        runCatching { player?.stop() }
+        stayAwake(true)
+        originalQueue = listOf(song)
+        _state.update {
+            it.copy(
+                song = song, queue = listOf(song), index = 0, isBuffering = true, positionMs = 0L, durationMs = song.durationMillis(),
+                error = null, videoAvailable = false, videoLoading = false, videoSong = null
+            )
+        }
+        appContext?.let { MusicPlaybackService.start(it) }
+    }
+
+    /** Loading without playing yet, to take over from a video: refused links are asked for again, as while playing. */
+    private var gettingReady = false
+
+    val isReady: Boolean get() = player?.playbackState == Player.STATE_READY
+
+    private val soundKind = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+
+    /** [on]: another player starting doesn't pause this one (nuTube's video taking over from its own sound). */
+    fun playAlongside(on: Boolean) { player?.setAudioAttributes(soundKind, !on) }
+
+    /** The playhead right now; the state's position only follows a few times a second. */
+    fun currentPositionMs(): Long = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+
+    fun toggle() {
+        if (player == null) appContext?.let { init(it) }
+        val p = player ?: return
+        when {
+            // Also while a seek is loading, when the button still says Pause.
+            p.isPlaying || (p.playWhenReady && _state.value.isPlaying) -> p.pause()
+            p.playerError != null && _state.value.isBuffering -> pause()
+            p.playerError != null -> {
+                resumeVideoId = _state.value.song?.videoId
+                resumePositionMs = p.currentPosition.coerceAtLeast(0L)
+                playCurrent()
+            }
+            p.playbackState == Player.STATE_ENDED || p.mediaItemCount == 0 -> playCurrent()
+            else -> { appContext?.livePlayback()?.stop(); applySpeed(_state.value.song); p.play() }
+        }
+    }
+
+    /** Whether the song [videoId] is the one that is on: playing, paused or loading, not finished or failed. */
+    fun isOn(videoId: String): Boolean {
+        val now = _state.value
+        if (now.song?.videoId != videoId || now.error != null) return false
+        return now.isBuffering || player?.let { it.mediaItemCount > 0 && it.playbackState != Player.STATE_ENDED } == true
+    }
+
+    /**
+     * Stops audio without throwing away the queue. Canceling an in-flight resolve matters:
+     * without it, leaving the app while a track is buffering would still start playback when
+     * the stream comes back.
+     */
+    fun pause() {
+        recovery.cancel()
+        resolutionJob?.cancel()
+        prefetchJob?.cancel()
+        fadeJob?.cancel()
+        fadeOutStarted = false
+        stayAwake(false)
+        player?.volume = 1f
+        player?.pause()
+        _state.update { it.copy(isBuffering = false, isPlaying = false) }
+        persistQueue()
+    }
+
+    /** Also when a trailer has only paused it for a moment, or it would carry on by itself over the video. */
+    fun pauseForVideo() {
+        if (_state.value.isPlaying || _state.value.isBuffering || player?.playWhenReady == true) pause()
+    }
+
+    fun next(auto: Boolean = false) {
+        val current = _state.value
+        if (current.queue.isEmpty()) return
+        if (auto) stayAwake(true)
+        if (!auto && NuTubeBackground.owns(current.song) && NuTubeBackground.next()) return
+        // A nuTube video carried on as audio ends like the video would: no repeat, no radio after it.
+        if (auto && NuTubeBackground.owns(current.song)) {
+            player?.pause()
+            _state.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
+            NuTubeBackground.onAudioEnded()
+            return
+        }
+        // A radio stream that ends has dropped: stop on it instead of switching station.
+        if (auto && RadioStation.isRadio(current.song)) {
+            if (!retryRadio()) {
+                player?.pause()
+                _state.update { it.copy(isPlaying = false, isBuffering = false) }
+            }
+            return
+        }
+        // Repeat-one only applies when the track ends on its own; pressing Next still moves on.
+        if (auto && current.repeatMode == RepeatMode.ONE) {
+            resetListenTracking()
+            player?.seekTo(0)
+            player?.play()
+            _state.update { it.copy(positionMs = 0L) }
+            persistQueue()
+            return
+        }
+        when {
+            current.index < current.queue.lastIndex -> {
+                _state.update { it.copy(index = it.index + 1) }
+                playCurrent()
+            }
+            current.repeatMode == RepeatMode.ALL -> {
+                _state.update { it.copy(index = 0) }
+                playCurrent()
+            }
+            auto -> {
+                val seed = current.song
+                if (MusicSettings.autoplay.value && seed != null &&
+                    seed.localUri == null && seed.videoId.isNotBlank() &&
+                    !MusicAddonRegistry.isAddonTrack(seed.videoId)
+                ) {
+                    _state.update { it.copy(isBuffering = true) }
+                    startRadio(seed)
+                } else {
+                    player?.pause()
+                    _state.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
+                    persistQueue()
+                }
+            }
+            else -> {
+                _state.update { it.copy(index = 0) }
+                playCurrent()
+            }
+        }
+    }
+
+    fun previous() {
+        val p = player
+        // A station has no start to go back to: always the one before.
+        if (p != null && p.currentPosition > 3_000L && !RadioStation.isRadio(_state.value.song)) {
+            p.seekTo(0)
+            persistQueue()
+            return
+        }
+        val current = _state.value
+        if (current.queue.isEmpty()) return
+        if (NuTubeBackground.owns(current.song) && NuTubeBackground.previous()) return
+        if (current.index > 0) {
+            _state.update { it.copy(index = it.index - 1) }
+            playCurrent()
+        } else {
+            p?.seekTo(0)
+        }
+    }
+
+    /**
+     * Jumps to a track already in the queue. [startPositionMs] is where playback begins;
+     * [play] false prepares the track without starting its audio (used while its video plays).
+     */
+    fun jumpTo(index: Int, startPositionMs: Long = 0L, play: Boolean = true) {
+        val current = _state.value
+        if (index !in current.queue.indices) return
+        val song = current.queue[index]
+        val target = startPositionMs.coerceAtLeast(0L)
+        // Already prepared: seek in place. This is the video-to-audio hand-back, where
+        // re-resolving the stream would leave a gap between the two players.
+        val p = player
+        if (p != null && index == current.index && current.song?.videoId == song.videoId &&
+            current.error == null && p.mediaItemCount > 0
+        ) {
+            runCatching { p.seekTo(target) }
+            if (play) {
+                if (!p.isPlaying) {
+                    p.play()
+                    startFadeIn()
+                }
+            } else if (p.isPlaying) {
+                p.pause()
+            }
+            return
+        }
+        _state.update { it.copy(index = index) }
+        resumeVideoId = song.videoId
+        resumePositionMs = target
+        startPaused = !play
+        playCurrent()
+    }
+
+    /** Maps a moment in [videoId] back to the current audio track for a seamless switch. */
+    fun audioPositionForVideo(videoId: String, videoPositionMs: Long): Long {
+        val audio = _state.value.song ?: return videoPositionMs.coerceAtLeast(0L)
+        val map = YtMusicRepository.versionTimeMap(videoId, audio.videoId)
+            ?: return videoPositionMs.coerceAtLeast(0L)
+        return map.map(videoPositionMs.coerceAtLeast(0L))
+    }
+
+    /**
+     * Appends a song to the shared queue, starting playback when nothing is queued yet.
+     * Used by Party Mode, where additions arrive from phones rather than the TV screen.
+     */
+    fun enqueue(song: Song): QueueAddResult {
+        if (song.videoId.isBlank()) return QueueAddResult.INVALID
+        if (player == null) appContext?.let { init(it) }
+        val current = _state.value
+        if (current.queue.any { it.videoId == song.videoId }) {
+            return QueueAddResult.ALREADY_QUEUED
+        }
+        if (current.queue.isEmpty() || current.index !in current.queue.indices) {
+            playQueue(listOf(song))
+            return QueueAddResult.STARTED
+        }
+        val queue = current.queue + song
+        _state.update { it.copy(queue = queue) }
+        originalQueue = if (originalQueue.isEmpty()) queue else originalQueue + song
+        persistQueue()
+        return QueueAddResult.ADDED
+    }
+
+    /** Puts [song] right after the one on, also when it waits further on already. With nothing on it plays. */
+    fun enqueueNext(song: Song) {
+        val current = _state.value
+        val on = current.queue.getOrNull(current.index)
+        if (on == null) { enqueue(song); return }
+        if (song.videoId.isBlank() || on.videoId == song.videoId) return
+        fun List<Song>.withNext() = filter { it.videoId != song.videoId }.let { rest ->
+            val at = rest.indexOfFirst { it.videoId == on.videoId } + 1
+            rest.take(at) + song + rest.drop(at)
+        }
+        val before = current.queue.take(current.index).count { it.videoId == song.videoId }
+        val index = current.index - before
+        val rest = current.queue.filter { it.videoId != song.videoId }
+        _state.update { it.copy(queue = rest.take(index + 1) + song + rest.drop(index + 1), index = index) }
+        originalQueue = originalQueue.ifEmpty { current.queue }.withNext()
+        prefetchNext()
+        persistQueue()
+    }
+
+    /** Adds those of [songs] that aren't queued yet after the last one, without starting anything. */
+    fun extendQueue(songs: List<Song>) {
+        val queued = _state.value.queue.mapTo(HashSet()) { it.videoId }
+        val new = songs.filter { queued.add(it.videoId) }
+        if (new.isEmpty()) return
+        _state.update { it.copy(queue = it.queue + new) }
+        originalQueue = originalQueue + new
+        persistQueue()
+    }
+
+    /** Puts [song] wherever the queue has the Spotify song under [pendingId]: its YouTube Music song was found. */
+    internal fun replaceQueued(pendingId: String, song: Song) {
+        fun List<Song>.changed() = map { if (it.videoId == pendingId) song else it }
+        if (_state.value.queue.none { it.videoId == pendingId }) return
+        originalQueue = originalQueue.changed()
+        if (resumeVideoId == pendingId) resumeVideoId = song.videoId
+        _state.update { it.copy(queue = it.queue.changed(), song = if (it.song?.videoId == pendingId) song else it.song) }
+        persistQueue()
+    }
+
+    /** [song] takes the place of the wrong one, [videoId], in the queue; if that one is on, [song] starts instead. */
+    internal fun swapQueued(videoId: String, song: Song) {
+        val before = _state.value
+        replaceQueued(videoId, song)
+        if (before.song?.videoId != videoId || player?.let { it.mediaItemCount > 0 || before.isBuffering || before.error != null } != true) return
+        resumeVideoId = song.videoId
+        resumePositionMs = 0L
+        startPaused = !before.isPlaying && !before.isBuffering
+        playCurrent()
+    }
+
+    /** Removes an upcoming track; the playing track cannot be removed this way. */
+    fun removeUpcoming(videoId: String): Boolean {
+        val current = _state.value
+        return removeFromQueue(current.queue.indexOfFirst { it.videoId == videoId })
+    }
+
+    /** Takes the song at place [at] out of the queue, unless it is playing. */
+    fun removeFromQueue(at: Int): Boolean {
+        val current = _state.value
+        if (at !in current.queue.indices || at == current.index) return false
+        val videoId = current.queue[at].videoId
+        val queue = current.queue.toMutableList().apply { removeAt(at) }
+        val newIndex = if (at < current.index) current.index - 1 else current.index
+        _state.update { it.copy(queue = queue, index = newIndex) }
+        originalQueue = originalQueue.toMutableList().apply { indexOfLast { it.videoId == videoId }.let { if (it >= 0) removeAt(it) } } // One in it twice stays once
+        persistQueue()
+        return true
+    }
+
+    /** Moves the waiting song at [at] in the queue by [step] places, never past the one on. */
+    fun moveUpcoming(at: Int, step: Int): Boolean {
+        val current = _state.value
+        val to = at + step
+        if (at !in current.index + 1..current.queue.lastIndex || to !in current.index + 1..current.queue.lastIndex) return false
+        val queue = current.queue.toMutableList().apply { add(to, removeAt(at)) }
+        _state.update { it.copy(queue = queue) }
+        // Shuffled, the order it goes back to stays as it was.
+        if (!current.shuffle) originalQueue = queue
+        prefetchNext()
+        persistQueue()
+        return true
+    }
+
+    /** Drops everything after the current track, keeping playback untouched. */
+    fun clearUpcoming() {
+        val current = _state.value
+        val song = current.queue.getOrNull(current.index) ?: return
+        _state.update { it.copy(queue = listOf(song), index = 0) }
+        originalQueue = listOf(song)
+        persistQueue()
+    }
+
+    fun seekTo(positionMs: Long) {
+        player?.seekTo(positionMs.coerceAtLeast(0L))
+        _state.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
+        persistQueue()
+    }
+
+    fun setRepeatMode(mode: RepeatMode) {
+        _state.update { it.copy(repeatMode = mode) }
+        persistQueue()
+    }
+
+    /** Off -> all -> one -> off, for the single remote button. */
+    fun cycleRepeat() {
+        val next = when (_state.value.repeatMode) {
+            RepeatMode.OFF -> RepeatMode.ALL
+            RepeatMode.ALL -> RepeatMode.ONE
+            RepeatMode.ONE -> RepeatMode.OFF
+        }
+        _state.update { it.copy(repeatMode = next) }
+        persistQueue()
+    }
+
+    /**
+     * Shuffles the rest of the queue while keeping the current track. Turning it off restores
+     * the order the queue was started in.
+     */
+    fun setShuffle(enabled: Boolean) {
+        val current = _state.value
+        val song = current.song
+        if (song == null) {
+            _state.update { it.copy(shuffle = enabled) }
+            return
+        }
+        if (enabled == current.shuffle) return
+        if (enabled) {
+            val source = originalQueue.ifEmpty { current.queue }
+            val rest = source.filterNot { it.videoId == song.videoId }.shuffled()
+            _state.update {
+                it.copy(shuffle = true, queue = listOf(song) + rest, index = 0)
+            }
+        } else {
+            val restored = originalQueue.ifEmpty { current.queue }
+            val at = restored.indexOfFirst { it.videoId == song.videoId }.coerceAtLeast(0)
+            _state.update {
+                it.copy(shuffle = false, queue = restored, index = at)
+            }
+        }
+        prefetchNext()
+        persistQueue()
+    }
+
+    fun setAudioQuality(quality: MusicAudioQuality) {
+        MusicSettings.setAudioQuality(quality)
+        applyAudioQuality(quality)
+    }
+
+    fun setAutoplay(enabled: Boolean) {
+        MusicSettings.setAutoplay(enabled)
+    }
+
+    fun setSkipSilence(enabled: Boolean) {
+        MusicSettings.setSkipSilence(enabled)
+        player?.setSkipSilenceEnabled(enabled)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        MusicSettings.setPlaybackSpeed(speed)
+        applySpeed(_state.value.song)
+    }
+
+    /** Music's own speed, but a nuTube video carried on here keeps the speed it had, and a station is live. */
+    private fun applySpeed(song: Song?) {
+        player?.setPlaybackSpeed(
+            when {
+                NuTubeBackground.owns(song) -> NuTubeBackground.speed
+                RadioStation.isRadio(song) -> 1f
+                else -> MusicSettings.playbackSpeed.value
+            }
+        )
+    }
+
+    fun setFadeSeconds(seconds: Int) {
+        MusicSettings.setFadeSeconds(seconds)
+        fadeJob?.cancel()
+        fadeOutStarted = false
+        player?.volume = 1f
+    }
+
+    fun setEqualizerPreset(preset: MusicEqualizerPreset) {
+        MusicSettings.setEqualizerPreset(preset)
+        MusicEqualizer.apply(preset)
+    }
+
+    /** Songs like [seed], [seed] itself among them. */
+    internal suspend fun similarTo(seed: Song): Result<List<Song>> = withContext(Dispatchers.IO) {
+        try {
+            library.musicSpotify.matched(seed)?.let { YtMusicRepository.radio(it.videoId) } ?: Result.success(emptyList())
+        } catch (e: SearchFailed) {
+            Result.failure(e)
+        }
+    }
+
+    fun startRadio(seed: Song) {
+        if (seed.videoId.isBlank() || MusicAddonRegistry.isAddonTrack(seed.videoId)) return
+        scope.launch {
+            similarTo(seed).fold(
+                onSuccess = { songs ->
+                    if (songs.isEmpty()) {
+                        _state.update { it.copy(error = appContext?.withAppLocale()?.getString(R.string.music_player_no_radio) ?: "No radio tracks were found.") }
+                    } else {
+                        playQueue(songs, 0)
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(error = plainFailure(error, R.string.music_player_radio_failed, "Couldn't start the radio."))
+                    }
+                }
+            )
+        }
+    }
+
+    /** Looks up the official video for the current track once Now Playing is open. */
+    fun prepareVideoForCurrentTrack() {
+        val song = _state.value.song ?: return
+        if (videoPreparedFor == song.videoId) return
+        videoJob?.cancel()
+        videoPreparedFor = song.videoId
+        resolvedVideoSong = null
+        _state.update {
+            it.copy(videoAvailable = false, videoLoading = false, videoSong = null)
+        }
+        if (song.localUri != null ||
+            song.videoId.startsWith("local:") ||
+            song.videoId.startsWith("webdav:") ||
+            song.videoId.startsWith("navidrome:") ||
+            song.videoId.startsWith(MusicEmbyStore.PREFIX) ||
+            song.isUnmatchedSpotify ||
+            MusicAddonRegistry.isAddonTrack(song.videoId)
+        ) {
+            return
+        }
+        if (song.isVideo) {
+            resolvedVideoSong = song
+            _state.update { it.copy(videoAvailable = true, videoSong = song) }
+            return
+        }
+        _state.update { it.copy(videoLoading = true) }
+        videoJob = scope.launch {
+            val video = withContext(Dispatchers.IO) {
+                runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+            }
+            if (_state.value.song?.videoId != song.videoId) return@launch
+            resolvedVideoSong = video
+            _state.update {
+                it.copy(
+                    videoAvailable = video != null,
+                    videoLoading = false,
+                    videoSong = video
+                )
+            }
+        }
+    }
+
+    /** Where to start the video so it lands on the moment the song is at. */
+    fun videoStartPositionMs(): Long {
+        val current = _state.value
+        val song = current.song ?: return 0L
+        val video = resolvedVideoSong ?: return current.positionMs
+        val map = YtMusicRepository.versionTimeMap(song.videoId, video.videoId)
+        return map?.map(current.positionMs) ?: current.positionMs
+    }
+
+    fun stop() {
+        recovery.cancel()
+        onlineTrack = null
+        resolutionJob?.cancel()
+        prefetchJob?.cancel()
+        videoJob?.cancel()
+        fadeJob?.cancel()
+        fadeOutStarted = false
+        stayAwake(false)
+        player?.volume = 1f
+        player?.stop()
+        player?.clearMediaItems()
+        _state.value = State()
+        persistQueue()
+    }
+
+    fun release() {
+        recovery.cancel()
+        onlineTrack = null
+        persistQueue()
+        resolutionJob?.cancel()
+        prefetchJob?.cancel()
+        videoJob?.cancel()
+        tickerJob?.cancel()
+        fadeJob?.cancel()
+        tickerJob = null
+        MusicEqualizer.release()
+        stayAwake(false)
+        lockScreenJob?.cancel()
+        lockScreen?.let(MediaController::releaseFuture)
+        lockScreen = null
+        runCatching { session?.release() }
+        session = null
+        runCatching { player?.release() }
+        player = null
+        trackSelector = null
+        audioSessionId = C.AUDIO_SESSION_ID_UNSET
+        _state.value = State()
+    }
+
+    // ---- playback ----
+
+    private fun playCurrent() {
+        recovery.cancel()
+        onlineTrack = null
+        recovery = HttpStreamRecovery("Music", tries = REFRESH_TRIES, timeoutMs = 30_000L)
+        val picked = _state.value.queue.getOrNull(_state.value.index) ?: return
+        val p = player ?: return
+        val paused = startPaused
+        gettingReady = paused
+        if (!paused) appContext?.livePlayback()?.stop()
+        startPaused = false
+        resetListenTracking()
+        videoJob?.cancel()
+        resolvedVideoSong = null
+        videoPreparedFor = null
+        if (resumeVideoId != null && resumeVideoId != picked.videoId) {
+            resumeVideoId = null
+            resumePositionMs = 0L
+        }
+        resolutionJob?.cancel()
+        prefetchJob?.cancel()
+        // Stop the previous track straight away; otherwise it keeps playing while the new
+        // stream is looked up, which reads as the wrong song being selected.
+        runCatching { p.stop() }
+        stayAwake(true)
+        applySpeed(picked)
+        resolutionJob = scope.launch {
+            _state.update {
+                it.copy(
+                    song = picked,
+                    isBuffering = true,
+                    isPlaying = false,
+                    playbackSource = sourceLabel(picked),
+                    positionMs = 0L,
+                    durationMs = picked.durationMillis(),
+                    error = null,
+                    videoAvailable = false,
+                    videoLoading = false,
+                    videoSong = null
+                )
+            }
+            persistQueue()
+            val song = if (picked.isUnmatchedSpotify) spotifySong(picked, p, paused) ?: return@launch else picked
+            // Local files skip YouTube lookup entirely.
+            val localUri = library.musicEmby.streamUrl(song) ?: song.localUri
+            if (!localUri.isNullOrBlank()) {
+                currentHeaders = MusicWebDav.headersFor(localUri)
+                appContext?.let { MusicPlaybackService.start(it) }
+                // A station skips the song cache: that kept the first copy of an HLS playlist, which is fetched again
+                // every few seconds, so play stopped after about 30 s; and an endless stream filled it.
+                val live = liveSourceFactory?.takeIf { RadioStation.isRadio(song) }
+                if (live != null) p.setMediaSource(live.createMediaSource(song.toMediaItem(localUri)))
+                else p.setMediaItem(song.toMediaItem(localUri))
+                p.prepare()
+                applyResumePosition(p, song)
+                if (paused) p.playWhenReady = false else {
+                    p.play()
+                    startFadeIn()
+                    if (!NuTubeBackground.owns(song) && !RadioStation.isRadio(song)) MusicLibrary.recordPlayed(song)
+                }
+                _state.update {
+                    it.copy(isBuffering = false, playbackSource = sourceLabel(song))
+                }
+                prefetchNext()
+                return@launch
+            }
+            // A completed download is a cache-backed copy, so this also works with no network.
+            val downloaded = MusicDownloads.downloadedMediaItem(song) ?: MusicDownloads.savedFileItem(song)
+            if (downloaded != null) {
+                currentHeaders = emptyMap()
+                appContext?.let { MusicPlaybackService.start(it) }
+                p.setMediaItem(downloaded)
+                p.prepare()
+                applyResumePosition(p, song)
+                if (paused) p.playWhenReady = false else {
+                    p.play()
+                    startFadeIn()
+                    if (!NuTubeBackground.owns(song)) MusicLibrary.recordPlayed(song)
+                }
+                _state.update {
+                    it.copy(isBuffering = false, playbackSource = text(R.string.music_source_download, "Download"))
+                }
+                prefetchNext()
+                return@launch
+            }
+            val result = resolveTrackStream(song)
+            result.fold(
+                onSuccess = { stream ->
+                    onlineTrack = stream.takeIf { it.refreshable }
+                    currentHeaders = stream.headers
+                    appContext?.let { MusicPlaybackService.start(it) }
+                    p.setMediaItem(song.toMediaItem(stream.url, stream.mimeType))
+                    p.prepare()
+                    applyResumePosition(p, song)
+                    if (paused) p.playWhenReady = false else {
+                        p.play()
+                        startFadeIn()
+                        if (!NuTubeBackground.owns(song)) MusicLibrary.recordPlayed(song)
+                    }
+                    _state.update {
+                        it.copy(isBuffering = false, playbackSource = sourceLabel(song, stream))
+                    }
+                    prefetchNext()
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(
+                            isBuffering = false,
+                            isPlaying = false,
+                            error = plainFailure(error, R.string.music_err_track_play, "This track couldn't be played.")
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * The YouTube Music song to play for Spotify's [picked]. When there is none it leaves the queue and the next one plays;
+     * null then, and when YouTube Music can't be asked.
+     */
+    private suspend fun spotifySong(picked: Song, p: ExoPlayer, paused: Boolean): Song? {
+        val error = try {
+            library.musicSpotify.matched(picked)?.let { notFound = 0; return it }
+            R.string.music_err_track_play
+        } catch (e: SearchFailed) {
+            if (e.tooMuch) R.string.music_error_limiting else R.string.music_err_track_play
+        }
+        val current = _state.value
+        val rest = current.queue.filterNot { it.videoId == picked.videoId }
+        val next = if (current.index < rest.size) current.index else 0
+        if (picked.pendingSpotifyId in library.musicSpotify.missing.value && ++notFound < NOT_FOUND_TRIES &&
+            rest.isNotEmpty() && (next > 0 || current.index == 0 || current.repeatMode == RepeatMode.ALL)
+        ) {
+            originalQueue = originalQueue.filterNot { it.videoId == picked.videoId }
+            _state.update { it.copy(queue = rest, index = next) }
+            startPaused = paused
+            playCurrent()
+            return null
+        }
+        notFound = 0
+        p.clearMediaItems() // Play tries this song again, not the one before it.
+        _state.update { it.copy(isBuffering = false, isPlaying = false, error = text(error, "This track couldn't be played.")) }
+        return null
+    }
+
+    /**
+     * Resolves a YouTube row, optionally preferring a matching addon recording.
+     *
+     * The addon search runs beside the YouTube lookup and only gets a short window: if it has not
+     * found a confident match by then, YouTube starts as usual. Setting is off by default.
+     */
+    /** [id] in the app's language; [fallback] before [init] has run. */
+    private fun text(@StringRes id: Int, fallback: String): String =
+        appContext?.withAppLocale()?.getString(id) ?: fallback
+
+    private fun plainFailure(error: Throwable, @StringRes id: Int, fallback: String): String =
+        appContext?.let { plainError(it, error, text(id, fallback)) } ?: fallback
+
+    /** The real source of the current stream, for the Now Playing tagline. */
+    private fun sourceLabel(song: Song, stream: ResolvedMusicStream? = null): String {
+        stream?.sourceName?.takeIf { it.isNotBlank() }?.let { return it }
+        val id = song.videoId
+        return when {
+            RadioStation.isRadio(song) -> text(R.string.radio_nav_label, "Radio")
+            id.startsWith("webdav:") -> "WebDAV"
+            id.startsWith("navidrome:") -> "Navidrome"
+            id.startsWith(MusicEmbyStore.PREFIX) -> if (MusicEmby.config.value.isJellyfin) "Jellyfin" else "Emby"
+            id.startsWith("local:") || song.localUri != null -> text(R.string.music_p2_this_device, "This device")
+            MusicAddonRegistry.isAddonTrack(id) -> MusicAddonRegistry.sourceName(id) ?: text(R.string.music_source_addon, "Addon")
+            else -> "YouTube"
+        }
+    }
+
+    private suspend fun resolveTrackStream(song: Song): Result<ResolvedMusicStream> =
+        withContext(Dispatchers.IO) {
+            if (!MusicSettings.preferAddonSources.value ||
+                song.isVideo ||
+                MusicAddonRegistry.isAddonTrack(song.videoId)
+            ) {
+                return@withContext runCatching { MusicStreamResolver.resolve(song.videoId) }
+            }
+            // Keep both lookups on the player's scope: cancelling a slow addon search must not
+            // make the playback coroutine wait for its blocking HTTP call to unwind.
+            val youtube = scope.async(Dispatchers.IO) {
+                runCatching { MusicStreamResolver.resolve(song.videoId) }
+            }
+            val addon = scope.async(Dispatchers.IO) {
+                runCatching { MusicAddonRegistry.substitute(song) }.getOrNull()
+            }
+            val substitute = withTimeoutOrNull(2_500L) { addon.await() }
+            if (substitute != null) {
+                youtube.cancel()
+                Result.success(
+                    ResolvedMusicStream(
+                        videoId = song.videoId,
+                        url = substitute.url,
+                        mimeType = substitute.resolvedMimeType(),
+                        sourceName = substitute.sourceName
+                    )
+                )
+            } else {
+                addon.cancel()
+                youtube.await()
+            }
+        }
+
+    private fun applyAudioQuality(quality: MusicAudioQuality) {
+        val selector = trackSelector ?: return
+        selector.setParameters(
+            selector.buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                .setMaxAudioBitrate(quality.maxKbps * 1000)
+                .build()
+        )
+    }
+
+    /** Ramps the new track up when a fade transition is selected; otherwise leaves it at full. */
+    private fun startFadeIn() {
+        fadeJob?.cancel()
+        fadeOutStarted = false
+        val p = player ?: return
+        val seconds = (if (NuTubeBackground.owns(_state.value.song)) 0 else MusicSettings.fadeSeconds.value)
+        if (seconds <= 0) {
+            p.volume = 1f
+            return
+        }
+        p.volume = 0f
+        fadeJob = scope.launch {
+            val steps = seconds * 20
+            for (step in 0..steps) {
+                player?.volume = step / steps.toFloat()
+                delay(50L)
+            }
+            player?.volume = 1f
+        }
+    }
+
+    /** Starts the fade-out once the current track is inside the chosen transition window. */
+    private fun maybeFadeOut() {
+        val p = player ?: return
+        val seconds = (if (NuTubeBackground.owns(_state.value.song)) 0 else MusicSettings.fadeSeconds.value)
+        if (seconds <= 0 || !p.isPlaying) return
+        val duration = p.duration
+        if (duration <= 0L) return
+        val remaining = duration - p.currentPosition
+        val window = seconds * 1000L
+        if (fadeOutStarted && remaining > window) {
+            fadeOutStarted = false
+            fadeJob?.cancel()
+            p.volume = 1f
+            return
+        }
+        if (!fadeOutStarted && remaining in 1..window) {
+            fadeOutStarted = true
+            fadeJob?.cancel()
+            fadeJob = scope.launch {
+                val steps = (remaining / 50L).toInt().coerceAtLeast(1)
+                for (step in steps downTo 0) {
+                    player?.volume = step / steps.toFloat()
+                    delay(50L)
+                }
+            }
+        }
+    }
+
+    /** Resolves the next track while this one is still playing, so skipping is immediate. */
+    private fun prefetchNext() {
+        val current = _state.value
+        if (current.repeatMode == RepeatMode.ONE) return
+        val next: Song = current.queue.getOrNull(current.index + 1)
+            ?: (if (current.repeatMode == RepeatMode.ALL) current.queue.firstOrNull() else null)
+            ?: return
+        library.musicSpotify.lookAhead(current.queue.drop(current.index + 1))
+        if (next.localUri != null) return
+        if (MusicStreamResolver.cached(next.videoId) != null) return
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch(Dispatchers.IO) {
+            runCatching { library.musicSpotify.matched(next)?.let { MusicStreamResolver.resolve(it.videoId) } }
+        }
+    }
+
+    private fun Song.toMediaItem(url: String, mimeType: String? = null): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(albumName)
+            .setArtworkUri(thumbnailUrl?.artworkAt(1080)?.let(Uri::parse))
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .build()
+        return MediaItem.Builder()
+            .setMediaId(videoId)
+            .setUri(url)
+            .setMediaMetadata(metadata)
+            .apply { mimeType?.let { setMimeType(it) } }
+            .build()
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            when (playbackState) {
+                Player.STATE_BUFFERING -> _state.update { it.copy(isBuffering = true) }
+                Player.STATE_READY -> {
+                    player?.audioSessionId?.takeIf { it > 0 }?.let { MusicEqualizer.attach(it) }
+                    val duration = player?.duration?.takeIf { it > 0L }
+                        ?: _state.value.song?.durationMillis()
+                        ?: 0L
+                    _state.update {
+                        it.copy(
+                            isBuffering = false,
+                            isPlaying = player?.isPlaying == true,
+                            durationMs = duration
+                        )
+                    }
+                }
+                Player.STATE_ENDED -> next(auto = true)
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) _state.update { it.copy(isPlaying = false) }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            // It plays on once the place it was moved to has loaded: nobody paused it.
+            if (!isPlaying && player?.playWhenReady == true && player?.playbackState == Player.STATE_BUFFERING) return
+            _state.update { it.copy(isPlaying = isPlaying) }
+            if (isPlaying) {
+                stayAwake(false)
+                RadioReconnect.playing(_state.value.song)
+            }
+        }
+
+        /** A radio stream names the song on air: show it under the station's name. */
+        override fun onMetadata(metadata: Metadata) {
+            val station = _state.value.song?.takeIf(RadioStation::isRadio) ?: return
+            val onAir = RadioSongLike.noteOnAir(station.videoId, RadioPlayback.liveTitle(metadata)) ?: return
+            _state.update { s -> s.copy(song = s.song?.copy(artist = onAir)) }
+        }
+
+        override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+            val sound = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
+            (0 until sound.length).filter(sound::isTrackSelected).map(sound::getTrackFormat).forEach {
+                android.util.Log.i("MusicPlayer", "sound id=${it.id} codec=${it.codecs ?: it.sampleMimeType} bitrate=${it.bitrate}")
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val p = player ?: return
+            val song = _state.value.song
+            val stream = onlineTrack
+            if (p.playWhenReady && retryRadio()) return
+            if (song != null && stream != null && p.currentMediaItem?.mediaId == song.videoId &&
+                stream.videoId == song.videoId && (p.playWhenReady || gettingReady)
+            ) {
+                if (recovery.attempt(
+                    scope, error, p.currentPosition, eligible = true,
+                    refresh = { library.musicStreamResolver.refreshPlayback(stream, refused = error.mediaHttpStatus() == 403) },
+                    current = { player === p && onlineTrack === stream && _state.value.song?.videoId == song.videoId },
+                    resume = { fresh, position ->
+                        currentHeaders = fresh.headers
+                        p.setMediaItem(song.toMediaItem(fresh.url, fresh.mimeType), position)
+                        p.prepare()
+                        onlineTrack = fresh
+                    },
+                    failed = { showPlaybackError(error) }
+                )) {
+                    _state.update { it.copy(isPlaying = false, isBuffering = true, error = null) }
+                    return
+                }
+            } else {
+                error.mediaHttpStatus()?.let {
+                    LiveTvLoadReport.add("Music: HTTP $it at ${p.currentPosition}ms, no automatic refresh")
+                }
+            }
+            showPlaybackError(error)
+        }
+
+        private fun showPlaybackError(error: PlaybackException) {
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    error = plainFailure(error, R.string.music_err_track_play, "This track couldn't be played.")
+                )
+            }
+        }
+    }
+
+    /** A dropped radio stream: tries the station again in a moment. False when it has no tries left, or isn't a station. */
+    private fun retryRadio(): Boolean {
+        val dropped = _state.value.song
+        if (!RadioReconnect.shouldRetry(dropped)) return false
+        _state.update { it.copy(isPlaying = false, isBuffering = true, error = null) }
+        scope.launch {
+            delay(RadioReconnect.DELAY_MS)
+            val now = _state.value
+            // Unless something else plays, or it was paused, by then.
+            if (now.song?.videoId == dropped?.videoId && now.isBuffering && player?.playWhenReady == true) playCurrent()
+        }
+        return true
+    }
+
+    /** Saves the current queue and playhead without waiting for the next tick. */
+    fun persistNow() {
+        persistQueue()
+        MusicSaver.finish()
+    }
+
+    private fun persistQueue() {
+        val app = appContext ?: return
+        runCatching { MusicQueueStore.save(app, _state.value) }
+    }
+
+    /**
+     * Restores only the queue and playhead, never playback. The first press of Play starts the
+     * saved track at the saved position; opening the app does not make noise on its own.
+     */
+    private fun restoreQueue(app: Context) {
+        if (_state.value.queue.isNotEmpty()) return
+        val restored = MusicQueueStore.restore(app) ?: return
+        val index = restored.index.coerceIn(0, restored.songs.lastIndex)
+        val song = restored.songs[index]
+        val duration = song.durationMillis().takeIf { it > 0L } ?: restored.durationMs
+        val savedPosition = restored.positionMs.coerceAtLeast(0L)
+        // Treat a track that was effectively finished as starting from the top.
+        val resumeAt = if (duration > 0L && savedPosition >= duration - 3_000L) 0L else savedPosition
+        _state.value = State(
+            song = song,
+            queue = restored.songs,
+            index = index,
+            positionMs = resumeAt,
+            durationMs = duration,
+            repeatMode = restored.repeatMode,
+            shuffle = restored.shuffle
+        )
+        originalQueue = restored.songs
+        resumeVideoId = song.videoId
+        resumePositionMs = resumeAt
+    }
+
+    private fun applyResumePosition(p: ExoPlayer, song: Song) {
+        val id = resumeVideoId ?: return
+        if (id != song.videoId) return
+        val position = resumePositionMs
+        resumeVideoId = null
+        resumePositionMs = 0L
+        if (position > 0L && !RadioStation.isRadio(song)) runCatching { p.seekTo(position) }
+    }
+
+    /**
+     * Hardware and Bluetooth Next/Previous keys go to our queue, as [MusicSessionPlayer] sends Android's own buttons there.
+     */
+    private val mediaSessionCallback = object : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            if (!session.isMediaNotificationController(controller)) return super.onConnect(session, controller)
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                .add(SessionCommand(LockScreenButtons.SHUFFLE, Bundle.EMPTY)).add(SessionCommand(LockScreenButtons.LIKE, Bundle.EMPTY)).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                LockScreenButtons.SHUFFLE -> setShuffle(!_state.value.shuffle)
+                LockScreenButtons.LIKE -> toggleLike()
+                else -> return super.onCustomCommand(session, controller, customCommand, args)
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
+        // "Play …" from an assistant or an automation: found and queued by us, so nothing is handed to the player here.
+        override fun onAddMediaItems(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val words = mediaItems.firstNotNullOfOrNull { it.requestMetadata.searchQuery }
+                ?: return super.onAddMediaItems(session, controller, mediaItems)
+            appContext?.let { app -> scope.launch { MusicLinks.playWords(app, words) } }
+            return Futures.immediateFailedFuture(UnsupportedOperationException())
+        }
+
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            intent: Intent
+        ): Boolean {
+            val event = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+            return when (event?.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) next()
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) previous()
+                    true
+                }
+                else -> super.onMediaButtonEvent(session, controller, intent)
+            }
+        }
+    }
+
+    private fun resetListenTracking() {
+        listenVideoId = null
+        listenPlayedMs = 0L
+        listenRecorded = false
+        lastListenTickMs = 0L
+    }
+
+    /** Counts only time the track is actually playing, not pauses or buffering. */
+    private fun trackListening() {
+        val p = player ?: return
+        val song = _state.value.song?.takeUnless(RadioStation::isRadio) ?: return
+        if (!p.isPlaying) {
+            lastListenTickMs = 0L
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (listenVideoId != song.videoId) {
+            listenVideoId = song.videoId
+            listenPlayedMs = 0L
+            listenRecorded = false
+            lastListenTickMs = now
+            return
+        }
+        if (lastListenTickMs > 0L) {
+            listenPlayedMs += (now - lastListenTickMs).coerceIn(0L, 2_000L)
+        }
+        lastListenTickMs = now
+        if (listenRecorded) return
+        val duration = p.duration.takeIf { it > 0L } ?: song.durationMillis()
+        val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
+        if (listenPlayedMs >= threshold) {
+            listenRecorded = true
+            MusicListeningStore.record(song)
+        }
+    }
+
+    /** The video player already counted this track; don't count it again when audio resumes. */
+    @Synchronized
+    fun markListened(videoId: String) {
+        if (videoId.isBlank()) return
+        listenVideoId = videoId
+        listenPlayedMs = 0L
+        listenRecorded = true
+        lastListenTickMs = 0L
+    }
+
+    private fun ensureTicker() {
+        if (tickerJob?.isActive == true) return
+        tickerJob = scope.launch {
+            var lastPersistMs = 0L
+            while (isActive) {
+                val p = player
+                if (p != null && p.isPlaying) {
+                    _state.update {
+                        it.copy(
+                            positionMs = p.currentPosition.coerceAtLeast(0L),
+                            durationMs = p.duration.takeIf { duration -> duration > 0L }
+                                ?: it.durationMs
+                        )
+                    }
+                    trackListening()
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastPersistMs >= 5_000L) {
+                        lastPersistMs = now
+                        persistQueue()
+                    }
+                    maybeFadeOut()
+                }
+                delay(if (fastProgress) 200L else 500L)
+            }
+        }
+    }
+}
+
+/** New links for one song: each lookup skips the clients YouTube refused before, so another try asks for another kind. */
+private const val REFRESH_TRIES = 3
+
+/** The longest a song may keep a locked phone awake without sounding. */
+private const val LOADING_AWAKE_MS = 60_000L
+
+/** After so many Spotify songs in a row without a YouTube Music one, play stops. */
+private const val NOT_FOUND_TRIES = 5

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Opravit skladbu</string>
+    <string name="music_fix_match_pick">Vyberte správnou skladbu</string>
+    <string name="music_fix_match_search">Hledat jinou</string>
+    <string name="music_fix_match_used">Používá se</string>
+    <string name="music_fix_match_note">Váš výběr platí všude, kde tato skladba je, i na vašich dalších zařízeních.</string>
+</resources>

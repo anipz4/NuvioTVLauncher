@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Logga in på Nuvio på telefonen. Din TV sköter resten under tiden.</string>
+    <string name="setup_check_phone">Titta på telefonen</string>
+    <string name="setup_waiting_login">Väntar på Nuvio-inloggning</string>
+</resources>

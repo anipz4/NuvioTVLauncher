@@ -7,6 +7,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.util.withAppLocale
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.Collection
+import com.nuvio.tv.domain.model.EpisodeOrders
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.nuvio.tv.domain.model.stableItemKey
 import com.nuvio.tv.ui.util.StableList
@@ -47,6 +48,8 @@ internal fun buildModernHomePresentation(
         val activeCollectionKeys = LinkedHashSet<String>()
         val catalogRowLimit = maxCatalogRows?.coerceAtLeast(0)
         var renderedCatalogRows = 0
+        // Continue Watching, nuTube's and Upcoming: at the top, or where they were put (HomePlacedRows.kt).
+        val placedRows = HashMap<String, HeroCarouselRow>()
 
         if (input.continueWatchingItems.isNotEmpty()) {
             val reuseContinueWatchingRow =
@@ -56,7 +59,8 @@ internal fun buildModernHomePresentation(
                     cache.continueWatchingAirsDateTemplate == strAirsDate &&
                     cache.continueWatchingUpcomingLabel == strUpcoming &&
                     cache.continueWatchingUseLandscapePosters == input.useLandscapePosters &&
-                    cache.continueWatchingShowImdbRatings == input.showImdbRatings
+                    cache.continueWatchingShowImdbRatings == input.showImdbRatings &&
+                    cache.continueWatchingOrders == EpisodeOrders.active.value
             val continueWatchingRow = if (reuseContinueWatchingRow) {
                 checkNotNull(cache.continueWatchingRow)
             } else {
@@ -83,8 +87,9 @@ internal fun buildModernHomePresentation(
             cache.continueWatchingUpcomingLabel = strUpcoming
             cache.continueWatchingUseLandscapePosters = input.useLandscapePosters
             cache.continueWatchingShowImdbRatings = input.showImdbRatings
+            cache.continueWatchingOrders = EpisodeOrders.active.value
             cache.continueWatchingRow = continueWatchingRow
-            add(continueWatchingRow)
+            placedRows[MODERN_CONTINUE_WATCHING_ROW_KEY] = continueWatchingRow
         } else {
             cache.continueWatchingItems = emptyList()
             cache.continueWatchingRow = null
@@ -124,7 +129,7 @@ internal fun buildModernHomePresentation(
             cache.youTubeUseLandscapePosters = input.useLandscapePosters
             cache.youTubeShowImdbRatings = input.showImdbRatings
             cache.youTubeRow = youTubeRow
-            add(youTubeRow)
+            placedRows[MODERN_YOUTUBE_ROW_KEY] = youTubeRow
         } else {
             cache.youTubeItems = emptyList()
             cache.youTubeRow = null
@@ -164,14 +169,19 @@ internal fun buildModernHomePresentation(
             cache.upcomingUseLandscapePosters = input.useLandscapePosters
             cache.upcomingShowImdbRatings = input.showImdbRatings
             cache.upcomingRow = upcomingRow
-            add(upcomingRow)
+            placedRows[MODERN_UPCOMING_ROW_KEY] = upcomingRow
         } else {
             cache.upcomingItems = emptyList()
             cache.upcomingRow = null
         }
 
+        val placedKeys = visibleHomeRows.mapNotNullTo(HashSet()) { (it as? HomeRow.Placed)?.key }
+        HOME_PLACED_ROW_KEYS.filter { it !in placedKeys }.forEach { key -> placedRows[key]?.let(::add) }
+
         visibleHomeRows.forEachIndexed { index, homeRow ->
             when (homeRow) {
+                is HomeRow.Placed -> if (!homeRow.hidden) placedRows[homeRow.key]?.let(::add)
+
                 is HomeRow.Catalog -> {
                     val row = homeRow.row
                     if (catalogRowLimit != null && renderedCatalogRows >= catalogRowLimit) {
@@ -425,6 +435,7 @@ private fun resolveVisibleHomeRows(input: ModernHomePresentationInput): List<Hom
                     homeRow
                 }
                 is HomeRow.LiveRow -> homeRow
+                is HomeRow.Placed -> homeRow
             }
         }
     }

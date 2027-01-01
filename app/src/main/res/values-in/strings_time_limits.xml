@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Batas Waktu</string>
+    <string name="time_limits_description">Batas harian dan jam terkunci, dibuka dengan PIN %1$s</string>
+    <string name="time_limits_off">Mati</string>
+    <string name="time_limits_on">Aktif</string>
+    <string name="time_limits_pin_support">Masukkan PIN profil utama untuk mengubah batas waktu profil ini.</string>
+    <string name="time_limits_watched">Ditonton hari ini: %1$s</string>
+    <string name="time_limits_watched_left">Ditonton hari ini: %1$s · Sisa: %2$s</string>
+    <string name="time_limits_nothing">belum ada</string>
+    <string name="time_limits_none_left">habis</string>
+    <string name="time_limits_locked_now">Terkunci sampai %1$s</string>
+    <string name="time_limits_daily">Batas Harian</string>
+    <string name="time_limits_daily_subtitle">Film, serial, Live TV, dan nuTube dihitung, gabungan dari semua perangkatmu. Musik tidak.</string>
+    <string name="time_limits_locked_hours">Jam Terkunci</string>
+    <string name="time_limits_locked_hours_subtitle">Pada jam ini profil hanya terbuka dengan PIN %1$s.</string>
+    <string name="time_limits_starts">Mulai</string>
+    <string name="time_limits_ends">Berakhir</string>
+    <string name="time_limits_next_day">%1$s Hari Berikutnya</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Gunakan Jam Ini untuk</string>
+    <string name="time_limits_every_day">Setiap hari</string>
+    <string name="time_limits_weekdays">Senin sampai Jumat</string>
+    <string name="time_limits_weekend">Sabtu dan Minggu</string>
+    <string name="time_limits_add">Tambah Waktu</string>
+    <string name="time_limits_add_subtitle">Berapa lama lagi %1$s boleh menonton?</string>
+    <string name="time_limits_rest_of_day">Sisa Hari Ini</string>
+    <string name="time_limits_added">%1$s mendapat waktu tambahan.</string>
+    <string name="time_limits_up_title">Cukup untuk Hari Ini</string>
+    <string name="time_limits_up_text">%1$s sudah memakai jatah hari ini (%2$s). Besok ada lagi.</string>
+    <string name="time_limits_locked_title">Terkunci sampai %1$s</string>
+    <string name="time_limits_locked_text">Profil %1$s sedang ditutup.</string>
+    <string name="time_limits_up_hint">%1$s bisa menambah waktu di sini dengan PIN, atau dari perangkat lain.</string>
+    <string name="time_limits_up_pin_support">Masukkan PIN profil utama untuk menambah waktu.</string>
+    <string name="time_limits_switch">Ganti Profil</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="other">Sisa %1$d menit</item>
+    </plurals>
+</resources>

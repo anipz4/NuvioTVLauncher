@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0d0d0d">
+<title>Listening Party</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#0d0d0d;color:#fff;font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;display:flex;justify-content:center}
+#page{width:100%;max-width:560px;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer;min-height:48px;min-width:48px}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px}
+header img{display:block;height:46px}
+#me{margin-inline-start:auto;display:flex;align-items:center;gap:8px;min-width:0;color:#b3b3b3}
+#me span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}
+.face{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:600}
+.face.small{width:18px;height:18px;font-size:10px}
+#notice{margin:0 16px 10px;padding:10px 14px;border-radius:12px;background:#3a2020;font-size:14px}
+#now{margin:0 16px 10px;padding:10px 12px;border-radius:16px;background:#1a1a1a}
+.song{display:flex;align-items:center;gap:12px;padding:5px 0}
+.cover{flex:none;width:48px;height:48px;border-radius:8px;background:#2b2b2b;overflow:hidden;display:grid;place-items:center;color:#8a8a8a}
+.cover img{width:100%;height:100%;object-fit:cover}
+.names{flex:1;min-width:0}
+.names b,.names small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.names b{font-weight:500}
+.names small{color:#b3b3b3;font-size:13px}
+.names .who{display:flex;align-items:center;gap:5px}
+.names .who span{overflow:hidden;text-overflow:ellipsis}
+.names .who .face{overflow:visible}
+.names .who .by{flex:none;max-width:50%}
+.round{flex:none;width:48px;height:48px;padding:4px;display:grid;place-items:center}
+.round i{width:40px;height:40px;border-radius:50%;background:#2b2b2b;display:grid;place-items:center}
+.round.done i{background:#fff;color:#0d0d0d}
+.round.busy i{opacity:.5}
+#join{margin:0 16px 10px;padding:8px 12px 8px 20px;min-height:56px;border-radius:28px;background:#2b2b2b;color:inherit;text-decoration:none;display:flex;align-items:center;gap:12px}
+#join[hidden]{display:none}
+#join .names b{white-space:normal;overflow-wrap:anywhere}
+#join .names small{white-space:normal}
+#join svg{flex:none}
+[dir=rtl] #join{padding:8px 20px 8px 12px}
+[dir=rtl] #join svg{transform:scaleX(-1)}
+#vote{margin-top:4px;padding:0 16px;border-radius:24px;background:#2b2b2b;font-size:14px;min-height:40px}
+#vote:disabled{color:#b3b3b3}
+[dir=rtl] b[dir=auto]{text-align:right}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 8px}
+nav button{flex:1 0 auto;padding:0 10px;border-radius:24px;background:#222;font-weight:500;font-size:15px}
+nav button[aria-selected=true]{background:#fff;color:#0d0d0d}
+section{flex:1;min-height:0;display:flex;flex-direction:column}
+#mine{overflow-y:auto}
+.list{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 24px}
+.quiet{color:#b3b3b3;padding:16px 0;margin:0}
+input{width:100%;height:48px;border-radius:12px;background:#1a1a1a;border:1px solid #333;padding:0 16px}
+input:focus{outline:none;border-color:#fff}
+input::placeholder{color:#9a9a9a}
+#q{margin:0 16px 4px;width:calc(100% - 32px)}
+.main{border-radius:24px;background:#f5f5f5;color:#0d0d0d;font-weight:500;padding:0 20px;width:100%}
+.main:disabled{opacity:.6}
+form{display:grid;gap:12px;padding:12px 16px}
+form h2{font-size:22px;font-weight:500;margin:0}
+form p{margin:0;color:#b3b3b3}
+form .wrong{color:#ff9c9c}
+.top{display:flex;align-items:center;gap:12px;padding:0 16px}
+.top b{flex:1;min-width:0;font-size:18px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top button{color:#b3b3b3;font-size:14px;text-align:end}
+#toast{position:fixed;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:528px;margin:auto;padding:13px 16px;border-radius:14px;background:#fff;color:#0d0d0d;font-weight:500;font-size:15px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main id="page">
+  <header><img src="{{logo}}" alt="Nuvio Launcher"><button id="me" hidden><span class="face" id="face"></span><span id="as"></span></button></header>
+  <div id="notice" role="status" hidden></div>
+  <form id="door" hidden><h2 id="ask"></h2><p id="help"></p><input id="name" maxlength="24" autocomplete="given-name" enterkeyhint="go"><button class="main" id="enter"></button></form>
+  <div id="party" style="display:none">
+    <div id="now"></div>
+    <a id="join" target="_blank" rel="noopener" hidden><span class="names"><b id="join-name" dir="auto"></b><small id="join-help"></small></span></a>
+    <nav role="tablist"><button role="tab" id="tab-search"></button><button role="tab" id="tab-mine"></button><button role="tab" id="tab-next"></button></nav>
+    <section id="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search"><div class="list" id="found"></div></section>
+    <section id="mine" hidden>
+      <form id="bring"><h2 id="bring-title"></h2><p id="bring-help"></p><input id="link" autocomplete="off" inputmode="url" enterkeyhint="go"><p class="wrong" id="bring-wrong" role="alert" hidden></p><button class="main" id="bring-go"></button></form>
+      <div class="top" id="mine-top" hidden><b id="mine-name" dir="auto"></b><button id="other"></button></div><div class="list" id="songs" hidden></div>
+    </section>
+    <section id="next" hidden><div class="list" id="queue"></div></section>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</main>
+<script>
+"use strict";
+const T = "{{words}}", $ = id => document.getElementById(id), COLORS = ["#7c5cff", "#e0527a", "#d98a2b", "#2aa889", "#3b82d6", "#a855c7"];
+const saved = { get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch {} } };
+const id = saved.get("nuvio-guest") || Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+saved.set("nuvio-guest", id);
+const NOTE = "M12 3v10.55A4 4 0 1 0 14 17V7h4V3z", PLUS = "M12 5v14M5 12h14", TICK = "M5 12.5l4.5 4.5L19 7.5", CROSS = "M6 6l12 12M18 6L6 18", OUT = "M8 7h9v9M17 7L7 17";
+let name = saved.get("nuvio-name") || "", state = null, misses = 0, tab = "search", results = null, playlist = null, asked = 0, drawn = {}, toastTimer = 0;
+/* Songs added from here: the id they were picked by, and the one they have in the queue. */
+const added = new Map(), busy = new Set();
+
+document.title = T.party;
+const say = { ask: T.ask, help: T.help, enter: T.enter, "tab-search": T.search, "tab-mine": T.mine, "tab-next": T.next, "bring-title": T.bring, "bring-help": T.bringHelp, "bring-go": T.show, other: T.other };
+for (const [where, text] of Object.entries(say)) $(where).textContent = text;
+for (const [where, text] of [["name", T.ask], ["q", T.search], ["link", T.link]]) $(where).setAttribute("aria-label", text);
+$("q").placeholder = T.search; $("link").placeholder = T.link; $("name").value = name; $("me").setAttribute("aria-label", T.change);
+
+function el(tag, cls, ...inside) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); return e }
+function drawing(path, filled) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", 22); s.setAttribute("height", 22); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", path);
+  for (const [k, v] of filled ? [["fill", "currentColor"]] : [["fill", "none"], ["stroke", "currentColor"], ["stroke-width", 2.2], ["stroke-linecap", "round"], ["stroke-linejoin", "round"]]) p.setAttribute(k, v);
+  s.append(p); return s;
+}
+/* The same as partyColorOf in PartyChatParts.kt. */
+function face(who, small) { let sum = 0; for (const c of who) sum = (sum * 31 + c.codePointAt(0)) >>> 0; const f = el("span", small ? "face small" : "face", (Array.from(who)[0] || "?").toUpperCase()); f.style.background = COLORS[sum % COLORS.length]; return f }
+function cover(url) {
+  const box = el("div", "cover", drawing(NOTE, true));
+  if (url) { const img = el("img"); img.alt = ""; img.onload = () => box.replaceChildren(img); img.src = url }
+  return box;
+}
+function row(song, end) {
+  const under = el("small", song.addedBy ? "who" : "");
+  if (song.addedBy) under.append(el("span", "", song.artist), face(song.addedBy, true), el("span", "by", song.addedBy)); else under.textContent = song.artist;
+  const line = el("div", "song", cover(song.thumb), el("div", "names", named(song.title), under));
+  if (end) line.append(end);
+  return line;
+}
+// A title keeps its own direction, so a long one is cut at its end on a right-to-left page too.
+function named(title) { const b = el("b", "", title); b.dir = "auto"; return b }
+function round(path, label, cls, onClick) { const b = el("button", "round " + cls, el("i", "", drawing(path))); b.type = "button"; b.setAttribute("aria-label", label); b.disabled = !onClick; b.onclick = onClick; return b }
+function adder(song) {
+  const there = added.get(song.videoId) || song.videoId, queued = state.queue.some(s => s.videoId === there) || state.now && state.now.videoId === there;
+  if (queued || added.has(song.videoId)) return round(TICK, T.added + ": " + song.title, "done");
+  return round(PLUS, T.add + ": " + song.title, busy.has(song.videoId) ? "busy" : "", busy.has(song.videoId) ? null : () => add(song));
+}
+/* Draws a list again only when something in it changed, so that a tap never lands on a row that is just being replaced. */
+function list(where, songs, button, none) {
+  const look = JSON.stringify([songs, none, songs && songs.map(s => [added.has(s.videoId), busy.has(s.videoId)]), where === "queue" ? 0 : [state.now && state.now.videoId, state.queue.map(s => s.videoId)]]);
+  if (drawn[where] === look) return;
+  drawn[where] = look;
+  $(where).replaceChildren(...(songs && songs.length ? songs.map(s => row(s, button(s))) : [el("p", "quiet", none)]));
+}
+$("join").append(drawing(OUT)); $("join-help").textContent = T.joinHelp;
+function toast(text) { clearTimeout(toastTimer); $("toast").textContent = text; $("toast").hidden = false; toastTimer = setTimeout(() => { $("toast").hidden = true }, 3500) }
+function notice(text) { $("notice").hidden = !text; $("notice").textContent = text || "" }
+
+function draw() {
+  const door = !name || !$("door").hidden && $("door").dataset.open === "1";
+  $("door").hidden = !door; $("party").style.display = door || !state ? "none" : "contents"; $("me").hidden = door;
+  $("face").replaceWith(Object.assign(face(name || "?"), { id: "face" })); $("as").textContent = name;
+  if (door || !state) return;
+  for (const one of ["search", "mine", "next"]) { $(one).hidden = tab !== one; $("tab-" + one).setAttribute("aria-selected", tab === one) }
+  const now = JSON.stringify([state.now, state.voted, state.skipVotes, state.locked]);
+  if (drawn.now !== now) {
+    drawn.now = now;
+    $("now").replaceChildren(state.now ? row(state.now) : el("div", "quiet", T.first));
+    if (state.now) {
+      const vote = el("button", "", (state.voted ? T.voted : T.vote) + (state.skipVotes ? `  ${state.skipVotes}/${state.skipVotesNeeded}` : ""));
+      vote.id = "vote"; vote.disabled = state.voted; vote.onclick = async () => { vote.disabled = true; await ask("api/vote", {}); look() }; $("now").append(vote);
+    }
+    notice(state.locked ? T.locked : "");
+  }
+  $("join").hidden = !state.playlist;
+  if (state.playlist && $("join").href !== state.playlist) { $("join").href = state.playlist; $("join-name").textContent = state.host ? T.join.replace("%1$s", state.host) : T.enter }
+  list("found", results, adder, results ? T.none : T.searchHelp);
+  $("bring").hidden = !!playlist; $("mine-top").hidden = $("songs").hidden = !playlist;
+  if (playlist) { $("mine-name").textContent = playlist.name; list("songs", playlist.songs, adder, T.none) }
+  list("queue", state.queue, s => s.mine ? round(CROSS, T.remove + ": " + s.title, "", async () => { await ask("api/remove", { videoId: s.videoId }); for (const [k, v] of added) if (v === s.videoId) added.delete(k); look() }) : "", T.empty);
+}
+
+async function ask(what, body) {
+  try {
+    const answer = await fetch(what, body ? { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify({ ...body, guestId: id, name }) } : { cache: "no-store" });
+    return answer.ok ? await answer.json() : null;
+  } catch { return null }
+}
+async function look() {
+  const next = await ask("api/state?guestId=" + encodeURIComponent(id));
+  if (next) { state = next; if (misses) { misses = 0; notice(""); drawn.now = null } } else if (++misses > 1) notice(T.lost);
+  draw();
+}
+async function add(song) {
+  busy.add(song.videoId); draw();
+  const answer = await ask("api/add", { videoId: song.videoId });
+  busy.delete(song.videoId);
+  if (answer && answer.ok) { added.set(song.videoId, answer.videoId); toast(T.queued.replace("%1$s", song.title)) }
+  else toast(!answer ? T.lost : answer.status === "locked" ? T.locked : T.failed.replace("%1$s", song.title));
+  look();
+}
+async function search(words) {
+  const turn = ++asked;
+  if (!words) { results = null; return draw() }
+  const answer = await ask("api/search?q=" + encodeURIComponent(words));
+  if (turn !== asked) return;
+  if (answer) results = answer.songs; else toast(T.lost);
+  $("found").scrollTop = 0; draw();
+}
+let typing = 0;
+$("q").oninput = () => { clearTimeout(typing); typing = setTimeout(() => search($("q").value.trim()), 450) };
+$("q").onkeydown = e => { if (e.key === "Enter") { clearTimeout(typing); search($("q").value.trim()); $("q").blur() } };
+async function bring(link, quiet) {
+  $("bring-go").disabled = true; $("bring-wrong").hidden = true;
+  const answer = await ask("api/playlist", { link });
+  $("bring-go").disabled = false;
+  if (answer && answer.ok) { playlist = answer; saved.set("nuvio-playlist", link) }
+  else if (!quiet) { $("bring-wrong").textContent = answer ? T.noPlaylist : T.lost; $("bring-wrong").hidden = false }
+  draw();
+}
+$("bring").onsubmit = e => { e.preventDefault(); const link = $("link").value.trim(); if (link) { $("link").blur(); bring(link) } else $("link").focus() };
+$("other").onclick = () => { playlist = null; drawn.songs = null; saved.set("nuvio-playlist", ""); $("link").value = ""; draw(); $("link").focus() };
+for (const one of ["search", "mine", "next"]) $("tab-" + one).onclick = () => { tab = one; draw() };
+$("door").onsubmit = e => { e.preventDefault(); const wanted = $("name").value.trim(); if (!wanted) return $("name").focus(); name = wanted; saved.set("nuvio-name", wanted); $("door").dataset.open = "0"; draw() };
+$("me").onclick = () => { $("door").dataset.open = "1"; $("door").hidden = false; draw(); $("name").focus() };
+draw();
+if (saved.get("nuvio-playlist")) bring(saved.get("nuvio-playlist"), true);
+(async function again() { if (!document.hidden) await look(); setTimeout(again, 2000) })();
+</script>
+</body>
+</html>

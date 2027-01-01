@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import com.nuvio.tv.core.performance.PerformanceMode
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
 import com.nuvio.tv.data.local.SubtitleStyleSettings
@@ -76,6 +77,7 @@ class TrailerPlayerPool @Inject constructor(
     private var loadedVideoUrl: String? = null
     private var ownerLetterboxZoom: Float? = null
     private var ownerBounds: Rect? = null
+    private var ownerZoom = 1f
     private var pendingHandoff: TrailerHandoff? = null
     private var handoffTimeoutJob: Job? = null
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -214,8 +216,10 @@ class TrailerPlayerPool @Inject constructor(
         ownerLetterboxZoom = null
     }
 
-    fun onOwnerBounds(token: Any, bounds: Rect) {
-        if (owner === token) ownerBounds = bounds
+    fun onOwnerBounds(token: Any, bounds: Rect, zoom: Float) {
+        if (owner !== token) return
+        ownerBounds = bounds
+        ownerZoom = zoom
     }
 
     fun onLetterboxZoomChanged(token: Any, zoom: Float) {
@@ -240,7 +244,8 @@ class TrailerPlayerPool @Inject constructor(
             youtubeKey = youtubeKey,
             playInBackground = cachedPlayInBackground,
             letterboxZoom = ownerLetterboxZoom,
-            sourceBounds = ownerBounds
+            sourceBounds = ownerBounds,
+            sourceZoom = ownerZoom
         )
         handoffTimeoutJob?.cancel()
         handoffTimeoutJob = mainScope.launch {
@@ -269,6 +274,9 @@ class TrailerPlayerPool @Inject constructor(
     }
 
     fun isHandoffPending(): Boolean = pendingHandoff != null
+
+    /** The title last opened in the player, until its details page has skipped the trailer autoplay for it. */
+    @Volatile var watchedItemId: String? = null
 
     val playInBackgroundPreference: Boolean
         get() = cachedPlayInBackground
@@ -402,7 +410,7 @@ class TrailerPlayerPool @Inject constructor(
 
     /** Trailer cap for this device tier, lowered further when the user set a smaller Target Buffer Size. */
     private fun trailerTargetBufferMb(settings: PlayerSettings?): Int {
-        val tierCapMb = if (MemoryBudget.isLowRamTier) LOW_RAM_TRAILER_BUFFER_MB else TRAILER_BUFFER_MB
+        val tierCapMb = if (PerformanceMode.smallBox || MemoryBudget.isLowRamTier) LOW_RAM_TRAILER_BUFFER_MB else TRAILER_BUFFER_MB
         val userTargetMb = settings
             ?.takeIf { it.bufferEngineEnabled && !it.bufferBudgetManaged }
             ?.let { MemoryBudget.effectiveBufferMb(it.bufferSettings.targetBufferSizeMb) }
@@ -445,5 +453,6 @@ data class TrailerHandoff(
     val youtubeKey: String?,
     val playInBackground: Boolean,
     val letterboxZoom: Float?,
-    val sourceBounds: Rect?
+    val sourceBounds: Rect?,
+    val sourceZoom: Float
 )

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rec_hevc_kept_shared">Origineel behouden: opnames in gedeelde mappen worden op deze tv niet geconverteerd</string>
+    <string name="iptv_rec_hevc_couldnt_queue">HEVC-conversie kon niet in de wachtrij worden gezet: %1$s</string>
+    <string name="iptv_rec_hevc_storage_unavailable">opslag niet beschikbaar</string>
+    <string name="iptv_rec_hevc_cancelled">Conversie geannuleerd; origineel behouden</string>
+    <string name="iptv_rec_hevc_paused">Gepauzeerd: opname-optimalisatie staat uit</string>
+    <string name="iptv_rec_hevc_waiting">Wachten tot afspelen en opnemen stoppen</string>
+    <string name="iptv_rec_hevc_kept_original">Origineel behouden: %1$s</string>
+    <string name="iptv_rec_hevc_preparing">HEVC-conversie voorbereiden</string>
+    <string name="iptv_rec_hevc_converting">Converteren naar HEVC</string>
+    <string name="iptv_rec_hevc_saved">%1$s opgeslagen met HEVC</string>
+    <string name="iptv_rec_hevc_couldnt_finish">HEVC-conversie kon niet worden voltooid: %1$s</string>
+    <string name="iptv_rec_hevc_temp_files">Tijdelijke conversiebestanden konden niet worden verwijderd; origineel behouden</string>
+    <string name="iptv_rec_notif_channel">"Opnames"</string>
+    <string name="iptv_rec_notif_channel_desc">Getoond tijdens het opnemen van Live TV</string>
+    <string name="iptv_rec_notif_recording">Live TV opnemen</string>
+    <string name="iptv_rec_hevc_conversion_failed">conversie mislukt</string>
+</resources>

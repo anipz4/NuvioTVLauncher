@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Striming aplikacije na stranicama izvora</string>
+    <string name="app_sources_sub">Prikazuje striming aplikacije na ovom uređaju koje imaju film ili epizodu, kao što su Netflix ili Prime Video, posle ostalih izvora, i tamo ga otvara. JustWatch dobija naziv naslova i vašu zemlju.</string>
+    <string name="app_sources_group">Striming aplikacije</string>
+    <string name="app_sources_watch_on">Gledaj na %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Proverite epizodu u aplikaciji</string>
+    <string name="app_sources_subscription">Pretplata</string>
+    <string name="app_sources_free">Besplatno</string>
+    <string name="app_sources_free_with_ads">Besplatno uz reklame</string>
+    <string name="app_sources_rent">Iznajmljivanje</string>
+    <string name="app_sources_buy">Kupovina</string>
+</resources>

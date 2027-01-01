@@ -46,7 +46,7 @@ class ButtonKeyEventHandler(
         captureController = captureController,
         actionExecutor = actionExecutor,
         scheduler = CoroutineButtonGestureScheduler(),
-        homeKeyGesture = HomeKeyGesture()
+        homeKeyGesture = HomeKeyGesture.shared
     )
 
     val engine: ButtonMappingEngine = ButtonMappingEngine(
@@ -54,7 +54,7 @@ class ButtonKeyEventHandler(
         scheduler = scheduler,
         timingConfig = repository.currentSnapshot().timingConfig,
         onPassthroughBack = { source ->
-            actionExecutor.executePassthroughBack(source)
+            actionExecutor.executePassthroughBack()
         },
         onActionResolved = { gesture ->
             actionExecutor.execute(gesture.action)

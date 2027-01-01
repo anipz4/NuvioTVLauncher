@@ -59,6 +59,7 @@ class SiloProvider internal constructor(
     override val id: String = ID
     override val displayName: String = "Silo"
     override val minimumVersion: String = ""
+    override val signInLasts: Boolean = false
     override val capabilities: Set<ServerCapability> = setOf(
         ServerCapability.SEARCH,
         ServerCapability.EXTERNAL_ID_LOOKUP,

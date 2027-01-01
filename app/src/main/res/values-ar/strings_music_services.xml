@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music services beside YouTube Music: Spotify and Gemini. -->
+    <string name="music_spotify_about">"قوائم تشغيل Spotify والأغاني التي أعجبتك، مباشرةً في الموسيقى."</string>
+    <string name="music_integrations_spotify_account">حساب Spotify الخاص بك</string>
+    <string name="music_integrations_spotify_sign_in_help">"تسجّل الدخول في صفحة Spotify نفسها. لا يرى Nuvio كلمة مرورك أبدًا."</string>
+    <string name="music_spotify_synced">"قوائم التشغيل: %1$d · الأغاني المفضلة: %2$d"</string>
+    <string name="music_spotify_both_ways">"الأغاني التي تعجبك أو تلغي إعجابك بها في Nuvio تتغيّر في Spotify أيضًا، والعكس صحيح."</string>
+    <string name="music_integrations_relink">"إعادة الربط"</string>
+    <string name="music_spotify_timeout">"انتهت مهلة تسجيل الدخول إلى Spotify. اضغط على إلغاء وحاول مرة أخرى."</string>
+    <string name="music_spotify_sign_in">"تسجيل الدخول إلى سبوتيفي"</string>
+    <string name="music_spotify_cursor_on">"المؤشر: على"</string>
+    <string name="music_spotify_cursor_off">"المؤشر: إيقاف"</string>
+    <string name="music_spotify_loading">"تحميل سبوتيفي."</string>
+    <string name="music_spotify_cursor_off_hint">"المؤشر معطل. اضغط على &quot;رجوع&quot; أو &quot;إلغاء الأمر&quot;."</string>
+    <string name="music_spotify_dpad_hint">"D-pad يحرك المؤشر · نقرات موافق · يخفيه الخلف"</string>
+    <string name="music_spotify_waiting">"في انتظار تسجيل الدخول إلى Spotify."</string>
+    <string name="music_spotify_not_google">"تسجيل الدخول عبر Google لا يعمل هنا. استخدم بريدك في Spotify."</string>
+    <string name="music_spotify_reading_library">"قراءة مكتبة Spotify الخاصة بك..."</string>
+    <string name="music_youtube_music_busy">"YouTube Music مشغول؛ انتظر 20 ثانية."</string>
+</resources>

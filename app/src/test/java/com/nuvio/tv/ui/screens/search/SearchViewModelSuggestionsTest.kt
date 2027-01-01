@@ -15,6 +15,7 @@ import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.CatalogRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
+import com.nuvio.tv.parkMain
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsController
 import io.mockk.every
 import io.mockk.mockk
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -78,7 +78,7 @@ class SearchViewModelSuggestionsTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
+        parkMain()
     }
 
     @Test
@@ -165,11 +165,42 @@ class SearchViewModelSuggestionsTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.suggestions.isNotEmpty())
 
-        viewModel.onEvent(SearchEvent.QueryChanged("", cleared = true))
+        viewModel.onEvent(SearchEvent.ClearQuery)
         advanceUntilIdle()
 
         assertEquals(emptyList<String>(), viewModel.uiState.value.suggestions)
         assertEquals("", viewModel.uiState.value.submittedQuery)
+    }
+
+    @Test
+    fun `deleting the last character retires the results and submitted query`() = runTest {
+        val viewModel = newViewModel()
+
+        viewModel.onEvent(SearchEvent.QueryChanged("wolf"))
+        advanceUntilIdle()
+        viewModel.onEvent(SearchEvent.QueryChanged("w"))
+        viewModel.onEvent(SearchEvent.QueryChanged(""))
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.uiState.value.query)
+        assertEquals("", viewModel.uiState.value.submittedQuery)
+        assertEquals(emptyList<CatalogRow>(), viewModel.uiState.value.catalogRows)
+        assertEquals(emptyList<String>(), viewModel.uiState.value.suggestions)
+    }
+
+    @Test
+    fun `deleting the entire query retires an active search`() = runTest {
+        val viewModel = newViewModel()
+
+        viewModel.onEvent(SearchEvent.QueryChanged("wolf"))
+        advanceUntilIdle()
+        viewModel.onEvent(SearchEvent.QueryChanged(""))
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.uiState.value.query)
+        assertEquals("", viewModel.uiState.value.submittedQuery)
+        assertEquals(emptyList<CatalogRow>(), viewModel.uiState.value.catalogRows)
+        assertEquals(emptyList<String>(), viewModel.uiState.value.suggestions)
     }
 
     @Test
@@ -446,7 +477,6 @@ class SearchViewModelSuggestionsTest {
                 else -> TitleCatalogRepository(addon, catalogIgnoresQuery)
             },
             metaRepository = mockk(relaxed = true),
-            discoverSelectionDataStore = mockk(relaxed = true),
             layoutPreferenceDataStore = layoutPreferences,
             searchHistoryDataStore = history,
             watchProgressRepository = watchProgress,

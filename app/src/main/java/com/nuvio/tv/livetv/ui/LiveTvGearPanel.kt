@@ -1,11 +1,16 @@
 package com.nuvio.tv.livetv.ui
 
+import com.nuvio.tv.ui.theme.faded
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.nuvio.tv.mobile.mobileStepTap
+import com.nuvio.tv.mobile.rememberIsPhoneDevice
 import androidx.compose.ui.input.key.type
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import com.nuvio.tv.ui.components.SkinPanelKind
+import com.nuvio.tv.ui.components.skinPanel
 import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,9 +57,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -61,14 +72,18 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import com.nuvio.tv.R
 import com.nuvio.tv.livetv.model.LiveSubtitleAppearance
 import com.nuvio.tv.livetv.model.PanelRowList
 import com.nuvio.tv.livetv.model.PanelRowLists
+import com.nuvio.tv.ui.screens.player.PLAYBACK_SPEEDS
+import com.nuvio.tv.ui.screens.player.playbackSpeedLabel
+import com.nuvio.tv.ui.util.spokenChosen
+import com.nuvio.tv.ui.util.spokenHeading
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import androidx.compose.ui.unit.sp
 
 /**
  * ⚙ on the full-screen bar: everything that isn't play, back 30 and forward 30. Record, Audio,
@@ -132,6 +147,8 @@ internal fun GearPanel(
     onSearch: (() -> Unit)?,
     /** The Calendar's bell: its name, its state ("On" / "Off"), and ringing it. */
     bell: Triple<String, String, () -> Unit>? = null,
+    /** Remind me is on the play bar (then More doesn't repeat it). */
+    bellOnBar: Boolean = false,
     onReload: () -> Unit,
     onHide: () -> Unit,
     onSettings: () -> Unit,
@@ -143,12 +160,23 @@ internal fun GearPanel(
     onZoomReset: () -> Unit = {},
     onDismiss: () -> Unit,
     /** "Add to Multiview" for the channel on screen (null where it does not apply). */
-    onMultiview: (() -> Unit)? = null
+    onMultiview: (() -> Unit)? = null,
+    /** Modern Interface: the channel's name for the sheet's heading. */
+    channelName: String = "",
+    /** A video's picture qualities (label, picked) and picking one; empty: no Quality page. */
+    qualityOptions: List<Pair<String, Boolean>> = emptyList(),
+    onPickQuality: (Int) -> Unit = {},
+    /** The speed of the catch-up or recording playing; null on a live channel: no Speed page. */
+    speed: Float? = null,
+    onPickSpeed: (Float) -> Unit = {},
 ) {
+    val modern = ModernLook.on
     var customizing by remember { mutableStateOf(false) }
     var sizing by remember { mutableStateOf(startPage == "size") }
     // "audio", "subs", "sleep" or "info" while one of those pages is open.
-    var page by remember { mutableStateOf(startPage.takeIf { it in setOf("audio", "subs", "sleep", "info", "zoom") } ?: "") }
+    // Hide channel asks first in the Modern look (board 57).
+    var confirmHide by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(startPage.takeIf { it in setOf("audio", "subs", "sleep", "info", "zoom", "quality", "speed") } ?: "") }
     val first = remember { FocusRequester() }
     BackHandler {
         when {
@@ -166,6 +194,8 @@ internal fun GearPanel(
     // Opened by holding OK: that press is still down. Its repeats and its release must not
     // click whatever the panel highlights first (Record), which started a recording by itself.
     val openedAt = remember { android.os.SystemClock.uptimeMillis() }
+    // Follows Interface size, like the Modern pages.
+    LiveInterfaceSize {
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             val k = e.nativeKeyEvent.keyCode
@@ -178,7 +208,17 @@ internal fun GearPanel(
         }
     ) {
         Column(
-            Modifier
+            if (modern) {
+                // Modern Interface: the same drawer on the right as its other side panels, over the picture
+                // (no dimming, so Screen size can be judged; as dark as the play bar).
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(470.dp)
+                    .then(if (NuvioTheme.skin.panel == null) Modifier.background(muiSheetColor(background)) else Modifier.skinPanel(RectangleShape, kind = SkinPanelKind.OVER_VIDEO))
+                    .padding(horizontal = 20.dp, vertical = 26.dp)
+                    .verticalScroll(rememberScrollState())
+            } else Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 36.dp, bottom = bottom)
                 .width(470.dp)
@@ -191,6 +231,13 @@ internal fun GearPanel(
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp)
         ) {
+            if (modern && page == "" && !sizing && !customizing) {
+                // The side panels' heading: a title, and the channel under it.
+                Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 14.dp)) {
+                    LiveText(stringResource(R.string.mpb_more), size = 20.sp, weight = FontWeight.SemiBold)
+                    if (channelName.isNotBlank()) LiveText(channelName, size = LiveType.Body, color = com.nuvio.tv.livetv.mui.Mui.Dim, maxLines = 1)
+                }
+            }
             if (page == "quick" || page == "quickAdd") {
                 QuickChannelsPages(
                     adding = page == "quickAdd",
@@ -204,40 +251,49 @@ internal fun GearPanel(
                 BackupOrderPage(quickSettings, backupPlaylists, backupAddons, first, onQuickUpdate)
             } else if (page != "") {
                 // ---- Audio, Subtitles, Sleep timer, Stream info: one page each, like the others
-                val title = when (page) {
-                    "audio" -> "Audio"; "subs" -> "Subtitles"; "sleep" -> "Sleep timer"
-                    "record" -> "Record"; "recordTime" -> "Record until"; "zoom" -> "Manual zoom"; else -> "Stream info"
+                val title = if (modern) when (page) {
+                    "audio" -> stringResource(R.string.mpb_audio); "subs" -> stringResource(R.string.mpb_subtitles)
+                    "sleep" -> stringResource(R.string.mpb_sleep_timer); "record" -> stringResource(R.string.mpb_record)
+                    "speed" -> stringResource(R.string.player_speed_title)
+                    "recordTime" -> stringResource(R.string.mpb_record_until); "quality" -> stringResource(R.string.mpb_quality); "zoom" -> stringResource(R.string.iptv_gear_manual_zoom)
+                    else -> stringResource(R.string.mpb_stream_info)
+                } else when (page) {
+                    "speed" -> stringResource(R.string.player_speed_title)
+                    "audio" -> stringResource(R.string.audio_dialog_title); "subs" -> stringResource(R.string.subtitle_dialog_title); "sleep" -> stringResource(R.string.iptv_gear_sleep_timer)
+                    "record" -> stringResource(R.string.iptv_gear_record); "recordTime" -> stringResource(R.string.iptv_gear_record_until); "quality" -> stringResource(R.string.mpb_quality); "zoom" -> stringResource(R.string.iptv_gear_manual_zoom); else -> stringResource(R.string.cd_stream_info)
                 }
                 val hint = when (page) {
-                    "sleep" -> "Stops playback after"; "audio" -> "Applies to this channel"
+                    "sleep" -> stringResource(R.string.iptv_gp_sleep_hint); "audio" -> stringResource(R.string.iptv_gp_audio_hint)
                     "subs" -> stringResource(R.string.settings_card_depth_fine_tune_hint_tv)
-                    "record" -> "Hold Record to skip this"; "recordTime" -> "◀ ▶ change the time"
+                    "record" -> stringResource(R.string.iptv_gp_record_hint); "recordTime" -> if (com.nuvio.tv.mobile.keyHintsShown) stringResource(R.string.iptv_gp_record_time_hint) else null
                     "zoom" -> com.nuvio.tv.ui.screens.player.VideoZoomPolicy.scaleLabel(zoom); else -> null
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-                    LiveText("‹  $title", size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    hint?.let { LiveText(it, size = 11.sp, color = Color.White.copy(alpha = 0.55f)) }
+                if (modern) ModernPageTitle(title, hint) else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    LiveText(stringResource(R.string.iptv_gear_page_title, title), size = LiveType.Body, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    hint?.let { LiveText(it, size = LiveType.Small, color = LiveLook.OnImage.copy(alpha = 0.55f)) }
                 }
                 Spacer(Modifier.height(6.dp))
                 Column(
-                    Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                    Modifier,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     var firstSet = false
                     fun f(on: Boolean): Modifier = if (on && !firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
                     @Composable
                     fun choice(label: String, on: Boolean, focusHere: Boolean, indent: Boolean = false, onClick: () -> Unit) {
-                        GearRow(Modifier.fillMaxWidth().padding(start = if (indent) 14.dp else 0.dp).then(f(focusHere)), onClick = onClick) { focused ->
-                            LiveText(label, size = 13.sp, weight = if (focused || on) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                            if (on) LiveText("✓", size = 13.sp, color = gearText(focused, dim = true))
+                        GearRow(Modifier.fillMaxWidth().padding(start = if (indent) 14.dp else 0.dp).then(f(focusHere)).spokenChosen(on), onClick = onClick) { focused ->
+                            LiveText(label, size = rowSp, weight = if (focused || on) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                            if (on) LiveText("✓", size = rowSp, color = gearText(focused, dim = true))
                         }
                     }
                     when (page) {
                         "audio" -> {
-                            if (audioOptions.isEmpty()) LiveText("No tracks available", size = 13.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(10.dp))
+                            if (modern && audioOptions.isNotEmpty()) GearSection(stringResource(R.string.mpb_audio))
+                            if (audioOptions.isEmpty()) LiveText(stringResource(R.string.iptv_gear_no_tracks), size = rowSp, color = LiveLook.Tint.copy(alpha = 0.7f), modifier = Modifier.padding(10.dp))
                             val at = audioOptions.indexOfFirst { it.selected }.coerceAtLeast(0)
                             audioOptions.forEachIndexed { i, o -> choice(o.label, o.selected, i == at) { onPickAudio(o) } }
                             if (onAudioSync != null) {
+                                if (modern) GearSection(stringResource(R.string.mpb_audio_sync))
                                 // Some channels' sound runs ahead of or behind the picture: ◀ ▶ in 50 ms steps, kept for this channel.
                                 SubtitleAdjustmentRow(
                                     label = stringResource(R.string.iptv_audio_sync),
@@ -255,12 +311,13 @@ internal fun GearPanel(
                             }
                         }
                         "subs" -> {
-                            subtitleNote?.let { LiveText(it, size = 12.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) }
+                            subtitleNote?.let { LiveText(it, size = LiveType.Small, color = LiveLook.OnImage.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) }
                             val anyOn = subtitleOptions.any { it.selected } || moreSubtitleOptions.any { it.selected }
                             var showMore by remember { mutableStateOf(moreSubtitleOptions.any { it.selected }) }
-                            choice("Off", !anyOn, !anyOn || subtitleOptions.none { it.selected }) { onPickSubtitle(null) }
+                            choice(stringResource(R.string.iptv_gx_off), !anyOn, !anyOn || subtitleOptions.none { it.selected }) { onPickSubtitle(null) }
                             subtitleOptions.forEach { o -> choice(o.label, o.selected, o.selected) { onPickSubtitle(o) } }
                             val appearance = quickSettings.subtitleAppearance
+                            if (modern) GearSection(stringResource(R.string.mpb_subtitle_style))
                             SubtitleAdjustmentRow(
                                 label = stringResource(R.string.live_tv_subtitle_size),
                                 valueLabel = stringResource(R.string.live_tv_subtitle_size_percent, appearance.sizePercent),
@@ -290,37 +347,43 @@ internal fun GearPanel(
                             }
                             if (moreSubtitleOptions.isNotEmpty()) {
                                 GearRow(Modifier.fillMaxWidth(), onClick = { showMore = !showMore }) { focused ->
-                                    LiveText((if (showMore) "▾  " else "▸  ") + "More caption tracks", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                    LiveText((if (showMore) "▾  " else "▸  ") + stringResource(R.string.iptv_gear_more_caption_tracks), size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
                                 }
                                 if (showMore) moreSubtitleOptions.forEach { o -> choice(o.label, o.selected, false, indent = true) { onPickSubtitle(o) } }
                             }
                         }
+                        "quality" -> {
+                            val at = qualityOptions.indexOfFirst { it.second }.coerceAtLeast(0)
+                            qualityOptions.forEachIndexed { i, (label, on) -> choice(label, on, i == at) { onPickQuality(i) } }
+                        }
+                        "speed" -> PLAYBACK_SPEEDS.forEach { choice(playbackSpeedLabel(it), it == speed, it == speed) { onPickSpeed(it) } }
                         "sleep" -> {
-                            choice("Off", false, true) { onPickSleep(null) }
+                            choice(stringResource(R.string.iptv_gx_off), false, true) { onPickSleep(null) }
                             listOf(15, 30, 45, 60, 90, 120).forEach { m ->
-                                choice(if (m < 60) "$m minutes" else if (m == 60) "1 hour" else "${m / 60.0} hours".replace(".0 ", " "), false, false) { onPickSleep(m) }
+                                choice(if (m < 60) stringResource(R.string.iptv_gear_sleep_minutes, m) else if (m == 60) stringResource(R.string.iptv_gear_sleep_one_hour) else stringResource(R.string.iptv_gear_sleep_hours, "${m / 60.0}".replace(".0", "")), false, false) { onPickSleep(m) }
                             }
                         }
                         "record" -> {
-                            choice("Until I stop it", false, true) { page = ""; onStartRecording(null) }
+                            choice(stringResource(R.string.iptv_gp_until_i_stop), false, true) { page = ""; onStartRecording(null) }
                             showEndStopMs?.let { end ->
                                 GearRow(Modifier.fillMaxWidth(), onClick = { page = ""; onStartRecording(end) }) { focused ->
-                                    LiveText("Until the show ends", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                                    LiveText(formatClock(end, quickSettings.use24HourClock), size = 12.sp, color = gearText(focused, dim = true))
+                                    LiveText(stringResource(R.string.iptv_gear_record_until_show_ends), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                    LiveText(formatClock(end, quickSettings.use24HourClock), size = LiveType.Small, color = gearText(focused, dim = true))
                                 }
                             }
                             GearRow(Modifier.fillMaxWidth(), onClick = { page = "recordTime" }) { focused ->
-                                LiveText("Until a set time", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                                LiveText("›", size = 15.sp, color = gearText(focused, dim = true))
+                                LiveText(stringResource(R.string.iptv_gear_record_until_set_time), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                LiveText("›", size = LiveType.Title, color = gearText(focused, dim = true))
                             }
                         }
                         "recordTime" -> {
                             // Starts at the show's end (or an hour from now); ◀ ▶ move it 5 minutes at a time.
                             val earliest = remember { roundUpTo5Min(System.currentTimeMillis() + 60_000L) }
                             val latest = remember { earliest + 12 * 60 * 60_000L }
+                            val phone = rememberIsPhoneDevice()
                             var stopAt by remember { mutableStateOf((showEndStopMs ?: (earliest + 55 * 60_000L)).coerceIn(earliest, latest)) }
                             GearRow(
-                                Modifier.fillMaxWidth().focusRequester(first).onPreviewKeyEvent { e ->
+                                Modifier.fillMaxWidth().focusRequester(first).spokenStep { stopAt = (stopAt + it * 5 * 60_000L).coerceIn(earliest, latest) }.onPreviewKeyEvent { e ->
                                     if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                     val step = 5 * 60_000L * (1 + minOf(e.nativeKeyEvent.repeatCount / 4, 5))
                                     when (e.nativeKeyEvent.keyCode) {
@@ -331,68 +394,86 @@ internal fun GearPanel(
                                 },
                                 onClick = { page = ""; onStartRecording(stopAt) }
                             ) { focused ->
-                                LiveText("Stop at", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                LiveText(stringResource(R.string.iptv_gear_record_stop_at), size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
                                 LiveText(
                                     (if (focused) "◀  " else "") + formatClock(stopAt, quickSettings.use24HourClock) + (if (focused) "  ▶" else ""),
-                                    size = 13.sp, weight = FontWeight.Bold, color = gearText(focused)
+                                    size = rowSp, weight = FontWeight.Bold, color = gearText(focused)
                                 )
                             }
                             GearRow(Modifier.fillMaxWidth(), onClick = { page = ""; onStartRecording(stopAt) }) { focused ->
-                                LiveText("Start recording", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                LiveText(stringResource(R.string.iptv_gear_start_recording), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
                             }
                         }
                         "zoom" -> {
                             val z = zoom
                             fun pct(v: Float) = "${(v * 100).roundToInt()}%"
                             fun signed(v: Float) = (v * 100).roundToInt().let { if (it > 0) "+$it%" else "$it%" }
-                            ZoomLine("Zoom", com.nuvio.tv.ui.screens.player.VideoZoomPolicy.scaleLabel(z), Modifier.focusRequester(first),
+                            ZoomLine(stringResource(R.string.player_zoom_both), com.nuvio.tv.ui.screens.player.VideoZoomPolicy.scaleLabel(z), Modifier.focusRequester(first),
                                 { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.Both, -1) }, { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.Both, 1) })
-                            ZoomLine("Width", pct(z.scaleX), Modifier,
+                            ZoomLine(stringResource(R.string.player_zoom_width), pct(z.scaleX), Modifier,
                                 { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.Width, -1) }, { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.Width, 1) })
-                            ZoomLine("Height", pct(z.scaleY), Modifier,
+                            ZoomLine(stringResource(R.string.player_zoom_height), pct(z.scaleY), Modifier,
                                 { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.Height, -1) }, { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.Height, 1) })
-                            ZoomLine("Horizontal position", signed(z.panX), Modifier,
+                            ZoomLine(stringResource(R.string.player_zoom_position_horizontal), signed(z.panX), Modifier,
                                 { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.PanX, -1) }, { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.PanX, 1) })
-                            ZoomLine("Vertical position", signed(z.panY), Modifier,
+                            ZoomLine(stringResource(R.string.player_zoom_position_vertical), signed(z.panY), Modifier,
                                 { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.PanY, -1) }, { onZoomAdjust(com.nuvio.tv.ui.screens.player.VideoZoomAxis.PanY, 1) })
-                            choice("Reset zoom", false, false) { onZoomReset() }
+                            choice(stringResource(R.string.player_zoom_reset), false, false) { onZoomReset() }
                         }
                         else -> {
                             val rows = remember { streamInfo() }
                             GearRow(Modifier.fillMaxWidth().focusRequester(first), onClick = { page = "" }) { focused ->
-                                LiveText("Close", size = 13.sp, weight = FontWeight.Bold, color = gearText(focused), modifier = Modifier.weight(1f))
+                                LiveText(stringResource(R.string.action_close), size = rowSp, weight = FontWeight.Bold, color = gearText(focused), modifier = Modifier.weight(1f))
                             }
                             rows.forEach { (k, v) ->
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 3.dp)) {
-                                    LiveText(k, size = 12.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.width(100.dp))
-                                    LiveText(v, size = 12.sp, maxLines = 2, modifier = Modifier.weight(1f))
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = if (modern) 6.dp else 3.dp)
+                                ) {
+                                    LiveText(k, size = if (modern) 13.sp else 12.sp, color = NuvioTheme.colors.TextSecondary, modifier = Modifier.width(if (modern) 120.dp else 100.dp))
+                                    LiveText(v, size = if (modern) 13.sp else 12.sp, weight = if (modern) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, modifier = Modifier.weight(1f))
                                 }
+                                if (modern) Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(1.dp).background(LiveLook.Tint.copy(alpha = 0.06f)))
                             }
                         }
                     }
                 }
             } else if (sizing) {
                 // ---- Screen size: the same choices as the movie player; the picture changes as you pick
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-                    LiveText("‹  Screen size", size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    LiveText("Applies to every channel", size = 11.sp, color = Color.White.copy(alpha = 0.55f))
+                if (modern) ModernPageTitle(stringResource(R.string.iptv_gear_screen_size), stringResource(R.string.iptv_gear_screen_size_hint))
+                else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    LiveText(stringResource(R.string.iptv_gear_page_title, stringResource(R.string.iptv_gear_screen_size)), size = LiveType.Body, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    LiveText(stringResource(R.string.iptv_gear_screen_size_hint), size = LiveType.Small, color = LiveLook.Tint.copy(alpha = 0.55f))
                 }
                 Spacer(Modifier.height(6.dp))
                 var firstSet = false
                 fun f(on: Boolean): Modifier = if (on && !firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
                 // The one that's on takes focus; the first one if none is.
                 val focusIndex = sizeOptions.indexOfFirst { it.second }.coerceAtLeast(0)
-                sizeOptions.withIndex().toList().chunked(2).forEach { pair ->
+                sizeOptions.withIndex().toList().chunked(if (modern) 1 else 2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         pair.forEach { (i, opt) ->
                             GearRow(Modifier.weight(1f).then(f(i == focusIndex)), onClick = { onPickSize(i) }) { focused ->
-                                LiveText(opt.first, size = 13.sp, weight = if (focused || opt.second) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                                if (opt.second) LiveText("✓", size = 13.sp, color = gearText(focused, dim = true))
+                                LiveText(opt.first, size = rowSp, weight = if (focused || opt.second) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                if (opt.second) LiveText("✓", size = rowSp, color = gearText(focused, dim = true))
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        if (pair.size == 1 && !modern) Spacer(Modifier.weight(1f))
                     }
                 }
+            } else if (!customizing && modern) {
+                ModernGearMain(
+                    first = first,
+                    recording = recording, isFavorite = isFavorite, captionsOn = captionsOn, audioLabel = audioLabel,
+                    sizeLabel = sizeLabel, sleepLabel = sleepLabel, timeAction = timeAction, bell = bell, bellOnBar = bellOnBar,
+                    hasQuality = qualityOptions.isNotEmpty(),
+                    speedLabel = speed?.let { playbackSpeedLabel(it) },
+                    quickSettings = quickSettings, background = background,
+                    onRecord = onRecord, onStartRecording = onStartRecording,
+                    onPage = { page = it }, onSizing = { sizing = true }, onCustomize = { customizing = true },
+                    onFavorite = onFavorite, onTimeAction = onTimeAction, onPrevious = onPrevious, onSearch = onSearch,
+                    onReload = onReload, onHide = { confirmHide = true }, onSettings = onSettings, onMultiview = onMultiview,
+                    onBackground = onBackground, onQuickUpdate = onQuickUpdate,
+                )
             } else if (!customizing) {
                 // ---- the four everyday ones, as tiles
                 // Down from Record goes straight to the first button below (the panel puts the
@@ -402,17 +483,17 @@ internal fun GearPanel(
                     var firstSet = false
                     fun f(): Modifier = if (!firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
                     if (onRecord != null) GearTile(
-                        Icons.Default.FiberManualRecord, if (recording) "Stop" else "Record", if (recording) "Recording" else null,
+                        Icons.Default.FiberManualRecord, stringResource(if (recording) R.string.remote_button_stop else R.string.iptv_gear_record), if (recording) stringResource(R.string.iptv_gear_recording) else null,
                         Modifier.weight(1f).then(f()).focusProperties { down = belowRecord }, iconTint = LIVE_RED,
                         // Recording: stops it. Otherwise: how long to record; held, until you stop it.
                         onClick = if (recording) onRecord else ({ page = "record" }),
                         onLongClick = if (recording) null else ({ onStartRecording(null) })
                     )
-                    GearTile(Icons.Default.VolumeUp, "Audio", audioLabel.ifBlank { null }, Modifier.weight(1f).then(f()), onClick = { page = "audio" })
-                    GearTile(Icons.Default.ClosedCaption, "Subtitles", if (captionsOn) "On" else "Off", Modifier.weight(1f).then(f()), onClick = { page = "subs" })
+                    GearTile(Icons.Default.VolumeUp, stringResource(R.string.audio_dialog_title), audioLabel.ifBlank { null }, Modifier.weight(1f).then(f()), onClick = { page = "audio" })
+                    GearTile(Icons.Default.ClosedCaption, stringResource(R.string.subtitle_dialog_title), stringResource(if (captionsOn) R.string.subtitle_on else R.string.playback_afr_off), Modifier.weight(1f).then(f()), onClick = { page = "subs" })
                     GearTile(
-                        if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, "Favorite", if (isFavorite) "Saved" else null,
-                        Modifier.weight(1f).then(f()), iconTint = if (isFavorite) Color(0xFFF5C400) else null, onClick = onFavorite
+                        if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, stringResource(R.string.iptv_gear_favorite), if (isFavorite) stringResource(R.string.home_rows_section_saved) else null,
+                        Modifier.weight(1f).then(f()), iconTint = if (isFavorite) NuvioTheme.colors.Rating else null, onClick = onFavorite
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -424,6 +505,7 @@ internal fun GearPanel(
                     onMultiview?.let { add(Triple(stringResource(R.string.iptv_gear_add_multiview), null, it)) }
                     add(Triple(stringResource(R.string.iptv_gear_screen_size), sizeLabel, { sizing = true }))
                     onManualZoom?.let { add(Triple(stringResource(R.string.iptv_gear_manual_zoom), null, { page = "zoom" })) }
+                    speed?.let { add(Triple(stringResource(R.string.player_speed_title), playbackSpeedLabel(it), { page = "speed" })) }
                     add(Triple(stringResource(R.string.iptv_gear_sleep_timer), sleepLabel, { page = "sleep" }))
                     add(Triple(stringResource(R.string.iptv_gear_previous_channel), null, onPrevious))
                     add(Triple(stringResource(R.string.iptv_gear_stream_info), null, { page = "info" }))
@@ -437,35 +519,44 @@ internal fun GearPanel(
                             val (label, value, action) = entry
                             val target = if (rowIndex == 0 && colIndex == 0) Modifier.focusRequester(belowRecord) else Modifier
                             GearRow(Modifier.weight(1f).then(target), onClick = action) { focused ->
-                                LiveText(label, size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                                value?.let { LiveText(it, size = 12.sp, color = gearText(focused, dim = true)) }
+                                LiveText(label, size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                value?.let { LiveText(it, size = LiveType.Small, color = gearText(focused, dim = true)) }
                             }
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                Box(Modifier.padding(vertical = 6.dp, horizontal = 4.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+                Box(Modifier.padding(vertical = 6.dp, horizontal = 4.dp).fillMaxWidth().height(1.dp).background(LiveLook.Tint.copy(alpha = 0.10f)))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     GearRow(Modifier.weight(1f), onClick = { customizing = true }) { focused ->
-                        LiveText("Play bar layout", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                        LiveText("›", size = 15.sp, color = gearText(focused, dim = true))
+                        LiveText(stringResource(R.string.iptv_gear_play_bar_layout), size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                        LiveText("›", size = LiveType.Title, color = gearText(focused, dim = true))
                     }
                     GearRow(Modifier.weight(1f), onClick = onSettings) { focused ->
-                        LiveText("Settings", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-                        LiveText("›", size = 15.sp, color = gearText(focused, dim = true))
+                        LiveText(stringResource(R.string.nav_settings), size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                        LiveText("›", size = LiveType.Title, color = gearText(focused, dim = true))
                     }
                 }
             } else {
                 // ---- Play bar layout: a switch for each part; the bar below changes as you go
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-                    LiveText("‹  Play bar layout", size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    LiveText("The bar changes as you go", size = 11.sp, color = Color.White.copy(alpha = 0.55f))
+                if (modern) ModernPageTitle(stringResource(R.string.iptv_gear_play_bar_layout), stringResource(R.string.iptv_gear_play_bar_layout_hint))
+                else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    LiveText(stringResource(R.string.iptv_gear_page_title, stringResource(R.string.iptv_gear_play_bar_layout)), size = LiveType.Body, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    LiveText(stringResource(R.string.iptv_gear_play_bar_layout_hint), size = LiveType.Small, color = LiveLook.Tint.copy(alpha = 0.55f))
                 }
                 Spacer(Modifier.height(6.dp))
-                val parts = BarPart.ALL
+                // Modern (board 54): one column; no Group name (the Modern bar never shows it); Remind me and the
+                // Down-for-Quick-Channels hint named as the bar shows them.
+                val parts = if (modern) BarPart.ALL.filter { it.first != BarPart.GROUP }.map {
+                    when (it.first) {
+                        BarPart.BELL -> Triple(it.first, R.string.mpb_remind, it.third)
+                        BarPart.RECENT -> Triple(it.first, R.string.mpb_down_for_quick_channels, null)
+                        else -> it
+                    }
+                } else BarPart.ALL
                 var firstSet = false
                 fun f(): Modifier = if (!firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
-                (parts.map { it as Any } + "reset").chunked(2).forEach { pair ->
+                (parts.map { it as Any } + "reset").chunked(if (modern) 1 else 2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         pair.forEach { entry ->
                             if (entry is Triple<*, *, *>) {
@@ -473,63 +564,79 @@ internal fun GearPanel(
                                 val on = key !in hidden
                                 GearRow(Modifier.weight(1f).then(f()), onClick = { onToggle(key) }) { focused ->
                                     Column(Modifier.weight(1f)) {
-                                        LiveText(entry.second as String, size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                                        (entry.third as String?)?.let { LiveText(it, size = 10.sp, color = gearText(focused, dim = true)) }
+                                        LiveText(stringResource(entry.second as Int), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                                        (entry.third as Int?)?.let { LiveText(stringResource(it), size = hintSp, color = gearText(focused, dim = true)) }
                                     }
                                     Switch(on, focused)
                                 }
                             } else {
                                 GearRow(Modifier.weight(1f), onClick = onReset) { focused ->
-                                    LiveText("Reset to default", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                    LiveText(stringResource(R.string.iptv_gear_reset_to_default), size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
                                 }
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        if (pair.size == 1 && !modern) Spacer(Modifier.weight(1f))
                     }
                 }
-                // How dark the bar is (OK cycles it).
-                GearRow(Modifier.fillMaxWidth(), onClick = onBackground) { focused ->
+                // How dark the bar is (OK cycles it). The Modern main page has these three rows itself.
+                if (!modern) GearRow(Modifier.fillMaxWidth(), onClick = onBackground) { focused ->
                     Column(Modifier.weight(1f)) {
-                        LiveText("Bar darkness", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                        LiveText("How dark the play bar is", size = 10.sp, color = gearText(focused, dim = true))
+                        LiveText(stringResource(R.string.iptv_gear_bar_darkness), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                        LiveText(stringResource(R.string.iptv_gear_bar_darkness_hint), size = hintSp, color = gearText(focused, dim = true))
                     }
                     LiveText(
                         when (background) { "darker" -> androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_settings_standard); "solid" -> androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_settings_darkest); else -> androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_settings_lightest) },
-                        size = 13.sp, weight = FontWeight.Medium, color = gearText(focused)
+                        size = rowSp, weight = FontWeight.Medium, color = gearText(focused)
                     )
                 }
                 // Quick Channels (the row under the bar): its own page, the same choices as Settings.
-                GearRow(Modifier.fillMaxWidth(), onClick = { page = "quick" }) { focused ->
+                if (!modern) GearRow(Modifier.fillMaxWidth(), onClick = { page = "quick" }) { focused ->
                     Column(Modifier.weight(1f)) {
-                        LiveText("Quick channels", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                        LiveText("What it shows and in what order", size = 10.sp, color = gearText(focused, dim = true))
+                        LiveText(stringResource(R.string.iptv_gear_quick_channels), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                        LiveText(stringResource(R.string.iptv_gear_quick_channels_hint), size = hintSp, color = gearText(focused, dim = true))
                     }
                     LiveText(
                         quickChannelsLabel(quickSettings),
-                        size = 13.sp, weight = FontWeight.Medium, color = gearText(focused)
+                        size = rowSp, weight = FontWeight.Medium, color = gearText(focused)
                     )
-                    LiveText("›", size = 15.sp, color = gearText(focused, dim = true))
+                    LiveText("›", size = LiveType.Title, color = gearText(focused, dim = true))
                 }
                 // Backups & game channels: headings and order (the same choices as Settings).
-                GearRow(Modifier.fillMaxWidth(), onClick = { page = "backups" }) { focused ->
+                if (!modern) GearRow(Modifier.fillMaxWidth(), onClick = { page = "backups" }) { focused ->
                     Column(Modifier.weight(1f)) {
-                        LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_title), size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                        LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_gear_hint), size = 10.sp, color = gearText(focused, dim = true))
+                        LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_title), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                        LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_gear_hint), size = hintSp, color = gearText(focused, dim = true))
                     }
                     LiveText(
                         com.nuvio.tv.ui.screens.settings.backupGroupByLabel(quickSettings),
-                        size = 13.sp, weight = FontWeight.Medium, color = gearText(focused)
+                        size = rowSp, weight = FontWeight.Medium, color = gearText(focused)
                     )
-                    LiveText("›", size = 15.sp, color = gearText(focused, dim = true))
+                    LiveText("›", size = LiveType.Title, color = gearText(focused, dim = true))
                 }
             }
         }
+        // Board 57: hiding asks first (it takes the channel out of the guide and moves on to the next one).
+        if (confirmHide) {
+            val keep = remember { FocusRequester() }
+            LaunchedEffect(Unit) { delay(60); runCatching { keep.requestFocus() } }
+            com.nuvio.tv.livetv.mui.MuiDialogFrame(
+                title = stringResource(R.string.mpb_hide_confirm_title, channelName),
+                subtitle = stringResource(R.string.mpb_hide_confirm_body),
+                onClose = { confirmHide = false },
+            ) {
+                com.nuvio.tv.livetv.mui.MuiDialogButtons {
+                    com.nuvio.tv.livetv.mui.MuiPill(stringResource(R.string.mpb_keep_it), selected = false, requester = keep, onClick = { confirmHide = false })
+                    com.nuvio.tv.livetv.mui.MuiPill(stringResource(R.string.mpb_hide_channel), selected = false, off = Color(0xFF7A1F25), onClick = { confirmHide = false; onHide() })
+                }
+            }
+        }
+    }
     }
 }
 
 @Composable
 internal fun gearText(focused: Boolean, dim: Boolean = false): Color =
-    Color.White.copy(alpha = if (dim) 0.6f else 0.95f)
+    LiveLook.OnImage.copy(alpha = if (dim) 0.6f else 0.95f)
 
 /** One line in the gear panel: ring highlight when focused. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -538,13 +645,11 @@ internal fun GearRow(modifier: Modifier, onClick: (() -> Unit)?, content: @Compo
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) NuvioTheme.colors.FocusBackground else Color.Transparent)
-            .border(if (focused) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(2.dp, Color.Transparent), RoundedCornerShape(10.dp))
+            .muiRowFocus(focused, RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .then(
                 if (onClick == null) Modifier.focusable()
-                else Modifier.combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+                else Modifier.combinedClickable(role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             )
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -590,12 +695,27 @@ private fun SubtitleAdjustmentRow(
             },
         onClick = null
     ) { focused ->
-        LiveText(label, size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
-        LiveText(
-            if (focused) "◀  $valueLabel  ▶" else valueLabel,
-            size = 13.sp, weight = FontWeight.Bold, color = gearText(focused),
-            modifier = Modifier.clearAndSetSemantics { }
-        )
+        // Modern Interface (board 29): the value on a slider under its name.
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LiveText(label, size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                LiveText(
+                    if (focused || rememberIsPhoneDevice()) "◀  $valueLabel  ▶" else valueLabel,
+                    size = rowSp, weight = FontWeight.Bold, color = gearText(focused),
+                    modifier = Modifier.mobileStepTap { change(value + it * step) }.clearAndSetSemantics { }
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            val frac = ((value - range.first).toFloat() / (range.last - range.first).coerceAtLeast(1)).coerceIn(0f, 1f)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(12.dp).clearAndSetSemantics { }) {
+                Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(4.dp).background(LiveLook.Tint.copy(alpha = 0.16f), RoundedCornerShape(2.dp)))
+                Box(Modifier.align(Alignment.CenterStart).width(maxWidth * frac).height(4.dp).background(NuvioTheme.colors.Secondary, RoundedCornerShape(2.dp)))
+                Box(
+                    Modifier.align(Alignment.CenterStart).padding(start = (maxWidth - 12.dp) * frac).size(12.dp)
+                        .background(Color.White, CircleShape)
+                )
+            }
+        }
     }
 }
 
@@ -614,46 +734,33 @@ private fun GearTile(
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) NuvioTheme.colors.FocusBackground else Color.White.copy(alpha = 0.08f))
-            .border(if (focused) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(2.dp, Color.Transparent), RoundedCornerShape(14.dp))
+            .muiRowFocus(focused, RoundedCornerShape(14.dp), com.nuvio.tv.livetv.mui.Mui.Raised.faded(0.7f))
             .onFocusChanged { focused = it.isFocused }
-            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null, onLongClick = onLongClick, onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = null, tint = iconTint ?: gearText(focused), modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(3.dp))
-        LiveText(label, size = 12.sp, weight = FontWeight.SemiBold, color = gearText(focused))
-        LiveText(value ?: " ", size = 10.sp, color = gearText(focused, dim = true), maxLines = 1)
+        LiveText(label, size = LiveType.Small, weight = FontWeight.SemiBold, color = gearText(focused))
+        LiveText(value ?: " ", size = hintSp, color = gearText(focused, dim = true), maxLines = 1)
     }
 }
 
 /** An on / off switch: green when on. */
 @Composable
 internal fun Switch(on: Boolean, focused: Boolean) {
-    val track = when {
-        on -> Color(0xFF22C55E)
-        focused -> Color(0xFF9CA3AF)
-        else -> Color.White.copy(alpha = 0.22f)
-    }
-    Box(Modifier.width(34.dp).height(20.dp).clip(RoundedCornerShape(10.dp)).background(track)) {
-        Box(
-            Modifier.align(if (on) Alignment.CenterEnd else Alignment.CenterStart).padding(2.dp)
-                .size(16.dp).clip(CircleShape).background(Color.White)
-        )
-    }
+    val state = stringResource(if (on) R.string.launcher_settings_on else R.string.launcher_settings_off) // The row reads it out
+    com.nuvio.tv.ui.components.NuvioSwitch(on, Modifier.semantics { contentDescription = state })
 }
 
 /** "Off", "1 list" or "N lists": what Quick Channels is set to. */
+@Composable
 internal fun quickChannelsLabel(s: com.nuvio.tv.livetv.model.LiveTvSettings): String {
-    if (!PanelRowLists.shown(s)) return "Off"
+    if (!PanelRowLists.shown(s)) return stringResource(R.string.playback_afr_off)
     val n = PanelRowLists.parse(s).count { it.on }
-    return if (n == 1) "1 list" else "$n lists"
+    return if (n == 1) stringResource(R.string.iptv_settings_1_list) else stringResource(R.string.iptv_settings_1_s_lists, n)
 }
-
-/** How long the info bar stays up; OK on the gear panel's row steps through these. */
-private val INFO_BAR_SECONDS = listOf(3, 5, 8, 10, 15)
 
 /**
  * The gear panel's Quick Channels page (the row under the play bar), with the same choices as
@@ -674,31 +781,28 @@ private fun QuickChannelsPages(
     fun save(newLists: List<PanelRowList>) = onUpdate { PanelRowLists.withLists(it, newLists) }
 
     if (adding) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-            LiveText("‹  Add a playlist group", size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            LiveText("Ticked = in the row", size = 11.sp, color = Color.White.copy(alpha = 0.55f))
-        }
+        ModernPageTitle(stringResource(R.string.iptv_gear_add_playlist_group), stringResource(R.string.iptv_gear_ticked_in_row))
         Spacer(Modifier.height(6.dp))
         if (groups.isEmpty()) {
             GearRow(Modifier.fillMaxWidth().focusRequester(first), onClick = {}) { focused ->
-                LiveText("No groups yet. Add a playlist first.", size = 13.sp, color = gearText(focused), modifier = Modifier.weight(1f))
+                LiveText(stringResource(R.string.iptv_quick_channels_no_groups), size = rowSp, color = gearText(focused), modifier = Modifier.weight(1f))
             }
             return
         }
         val chosen = lists.map { it.id }.toSet()
         Column(
-            Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+            Modifier,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             var lastHeading: String? = null
             groups.forEachIndexed { i, g ->
-                val heading = g.playlist ?: "My groups"
+                val heading = g.playlist ?: stringResource(R.string.iptv_gp_my_groups)
                 if (heading != lastHeading) {
                     lastHeading = heading
                     LiveText(
-                        heading.uppercase(), size = 10.sp, weight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(start = 10.dp, top = if (i == 0) 0.dp else 8.dp, bottom = 2.dp)
+                        heading.uppercase(), size = hintSp, weight = FontWeight.SemiBold,
+                        color = LiveLook.OnImage.copy(alpha = 0.55f),
+                        modifier = Modifier.spokenHeading().padding(start = 10.dp, top = if (i == 0) 0.dp else 8.dp, bottom = 2.dp)
                     )
                 }
                 val on = g.id in chosen
@@ -710,8 +814,8 @@ private fun QuickChannelsPages(
                     }
                 ) { focused ->
                     Column(Modifier.weight(1f)) {
-                        LiveText(g.name, size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), maxLines = 1)
-                        LiveText(if (g.count == 1) "1 channel" else "${g.count} channels", size = 10.sp, color = gearText(focused, dim = true))
+                        LiveText(g.name, size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), maxLines = 1)
+                        LiveText(pluralStringResource(R.plurals.iptv_quick_channels_count, g.count, g.count), size = hintSp, color = gearText(focused, dim = true))
                     }
                     Switch(on, focused)
                 }
@@ -722,40 +826,37 @@ private fun QuickChannelsPages(
 
     val names = remember(groups) { groups.associateBy { it.id } }
     val shown = PanelRowLists.shown(settings)
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-        LiveText("‹  Quick channels", size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        LiveText("Changes show right away", size = 11.sp, color = Color.White.copy(alpha = 0.55f))
-    }
+    ModernPageTitle(stringResource(R.string.iptv_gear_quick_channels), stringResource(R.string.iptv_gear_changes_show_right_away))
     Spacer(Modifier.height(6.dp))
     // Everything under the title scrolls, so a long list never pushes the panel off the top.
     Column(
-        Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+        Modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         GearRow(Modifier.fillMaxWidth().focusRequester(first), onClick = { onUpdate { PanelRowLists.setShown(it, !PanelRowLists.shown(it)) } }) { focused ->
-            LiveText("Show quick channels", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+            LiveText(stringResource(R.string.iptv_gear_show_quick_channels), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
             Switch(shown, focused)
         }
         GearRow(Modifier.fillMaxWidth(), onClick = { onUpdate { it.copy(panelRowOpens = if (it.panelRowOpens == "first") "last" else "first") } }) { focused ->
             Column(Modifier.weight(1f)) {
-                LiveText("Opens on", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                LiveText("The list it shows first", size = 10.sp, color = gearText(focused, dim = true))
+                LiveText(stringResource(R.string.iptv_gear_opens_on), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                LiveText(stringResource(R.string.iptv_quick_channels_opens_on_hint), size = hintSp, color = gearText(focused, dim = true))
             }
-            LiveText(if (settings.panelRowOpens == "first") "First list" else "Last one used", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused))
+            LiveText(stringResource(if (settings.panelRowOpens == "first") R.string.iptv_quick_channels_first_list else R.string.iptv_quick_channels_last_used), size = rowSp, weight = FontWeight.Medium, color = gearText(focused))
         }
-        LiveText(
-            "LISTS · OK turns one on or off, the arrows move it",
-            size = 10.sp, weight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.55f),
-            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp)
+        if (com.nuvio.tv.mobile.keyHintsShown) LiveText(
+            stringResource(R.string.iptv_gear_lists_hint),
+            size = hintSp, weight = FontWeight.SemiBold, color = LiveLook.Tint.copy(alpha = 0.55f),
+            modifier = Modifier.spokenHeading().padding(start = 10.dp, top = 8.dp, bottom = 2.dp)
         )
         // Keyed by list, so after an arrow moves one, the highlight goes with it (not onto the
         // list that took its place, where a second press moved that one back).
         lists.forEachIndexed { index, l -> androidx.compose.runtime.key(l.id) {
             val (title, subtitle) = when (l.id) {
-                PanelRowLists.RECENT -> "Recently Watched" to "Built in"
-                PanelRowLists.FAVORITES -> "Favorites" to "Built in"
-                else -> names[l.id]?.let { g -> g.name to (g.playlist?.let { "$it · playlist group" } ?: "Your group") }
-                    ?: ("Group not found" to "Not in your playlists right now")
+                PanelRowLists.RECENT -> stringResource(R.string.iptv_quick_channels_recent) to stringResource(R.string.iptv_quick_channels_built_in)
+                PanelRowLists.FAVORITES -> stringResource(R.string.iptv_quick_channels_favorites) to stringResource(R.string.iptv_quick_channels_built_in)
+                else -> names[l.id]?.let { g -> g.name to (g.playlist?.let { stringResource(R.string.iptv_gp_playlist_group, it) } ?: stringResource(R.string.iptv_gp_your_group)) }
+                    ?: (stringResource(R.string.iptv_gp_group_not_found) to stringResource(R.string.iptv_gp_not_in_playlists))
             }
             fun move(by: Int) {
                 val j = index + by
@@ -767,36 +868,21 @@ private fun QuickChannelsPages(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 GearRow(Modifier.weight(1f), onClick = { save(lists.map { if (it.id == l.id) it.copy(on = !it.on) else it }) }) { focused ->
                     Column(Modifier.weight(1f)) {
-                        LiveText(title, size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), maxLines = 1)
-                        LiveText(subtitle, size = 10.sp, color = gearText(focused, dim = true), maxLines = 1)
+                        LiveText(title, size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), maxLines = 1)
+                        LiveText(subtitle, size = hintSp, color = gearText(focused, dim = true), maxLines = 1)
                     }
                     Switch(l.on, focused)
                 }
-                GearArrow(Icons.Default.KeyboardArrowUp, "Move up", enabled = index > 0) { move(-1) }
-                GearArrow(Icons.Default.KeyboardArrowDown, "Move down", enabled = index < lists.lastIndex) { move(1) }
+                GearArrow(Icons.Default.KeyboardArrowUp, stringResource(R.string.cd_move_up), enabled = index > 0) { move(-1) }
+                GearArrow(Icons.Default.KeyboardArrowDown, stringResource(R.string.cd_move_down), enabled = index < lists.lastIndex) { move(1) }
             }
         } }
         GearRow(Modifier.fillMaxWidth(), onClick = onAdd) { focused ->
             Column(Modifier.weight(1f)) {
-                LiveText("+  Add a playlist group…", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                LiveText("Any group from any playlist, your own too", size = 10.sp, color = gearText(focused, dim = true))
+                LiveText(stringResource(R.string.iptv_gear_add_playlist_group_row), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                LiveText(stringResource(R.string.iptv_gear_add_playlist_group_hint), size = hintSp, color = gearText(focused, dim = true))
             }
-            LiveText("›", size = 15.sp, color = gearText(focused, dim = true))
-        }
-        GearRow(
-            Modifier.fillMaxWidth(),
-            onClick = {
-                onUpdate {
-                    val i = INFO_BAR_SECONDS.indexOf(it.infoBannerSeconds)
-                    it.copy(infoBannerSeconds = INFO_BAR_SECONDS[(i + 1) % INFO_BAR_SECONDS.size])
-                }
-            }
-        ) { focused ->
-            Column(Modifier.weight(1f)) {
-                LiveText("Info bar stays for", size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                LiveText("After changing channel or pressing OK", size = 10.sp, color = gearText(focused, dim = true))
-            }
-            LiveText("${settings.infoBannerSeconds} seconds", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused))
+            LiveText("›", size = LiveType.Title, color = gearText(focused, dim = true))
         }
     }
 }
@@ -808,17 +894,19 @@ private fun GearArrow(icon: ImageVector, desc: String, enabled: Boolean, onClick
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
-            .size(34.dp)
+            .size(40.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) Color.White else Color.Transparent)
+            .then(
+                Modifier.muiRowFocus(focused, RoundedCornerShape(12.dp), LiveLook.Tint.copy(alpha = 0.06f))
+            )
             .onFocusChanged { focused = it.isFocused }
-            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { if (enabled) onClick() }),
+            .combinedClickable(role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { if (enabled) onClick() }),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = desc,
-            tint = (if (focused) Color(0xFF111111) else Color.White).copy(alpha = if (enabled) 1f else 0.3f),
+            tint = Color.White.copy(alpha = if (enabled) 1f else 0.3f),
             modifier = Modifier.size(20.dp)
         )
     }
@@ -848,26 +936,24 @@ private fun BackupOrderPage(
     val qualities = bo.qualities(settings)
     val playlistTag = androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.livetv_backups_playlist_tag)
     val addonTag = androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.livetv_backups_addon_tag)
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-        LiveText("‹  " + androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_title), size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-    }
+    ModernPageTitle(stringResource(R.string.iptv_backup_order_title), stringResource(R.string.iptv_backup_order_gear_hint))
     Spacer(Modifier.height(6.dp))
     @Composable
     fun heading(text: String) = LiveText(
-        text.uppercase(), size = 10.sp, weight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.55f),
-        modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp)
+        text.uppercase(), size = hintSp, weight = FontWeight.SemiBold, color = LiveLook.Tint.copy(alpha = 0.55f),
+        modifier = Modifier.spokenHeading().padding(start = 10.dp, top = 8.dp, bottom = 2.dp)
     )
     @Composable
     fun orderRow(key: String, title: String, subtitle: String?, index: Int, size: Int, onMove: (Int) -> Unit) = androidx.compose.runtime.key(key) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             GearRow(Modifier.weight(1f), onClick = {}) { focused ->
                 Column(Modifier.weight(1f)) {
-                    LiveText(title, size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), maxLines = 1)
-                    subtitle?.let { LiveText(it, size = 10.sp, color = gearText(focused, dim = true), maxLines = 1) }
+                    LiveText(title, size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused), maxLines = 1)
+                    subtitle?.let { LiveText(it, size = hintSp, color = gearText(focused, dim = true), maxLines = 1) }
                 }
             }
-            GearArrow(Icons.Default.KeyboardArrowUp, "Move up", enabled = index > 0) { onMove(-1) }
-            GearArrow(Icons.Default.KeyboardArrowDown, "Move down", enabled = index < size - 1) { onMove(1) }
+            GearArrow(Icons.Default.KeyboardArrowUp, stringResource(R.string.cd_move_up), enabled = index > 0) { onMove(-1) }
+            GearArrow(Icons.Default.KeyboardArrowDown, stringResource(R.string.cd_move_down), enabled = index < size - 1) { onMove(1) }
         }
     }
     fun <T> moved(l: List<T>, i: Int, by: Int): List<T>? {
@@ -876,7 +962,7 @@ private fun BackupOrderPage(
         return l.toMutableList().apply { add(j, removeAt(i)) }
     }
     Column(
-        Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+        Modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         GearRow(Modifier.fillMaxWidth().focusRequester(first), onClick = {
@@ -889,13 +975,13 @@ private fun BackupOrderPage(
             }
         }) { focused ->
             Column(Modifier.weight(1f)) {
-                LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_group_by), size = 13.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
-                LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_group_by_hint), size = 10.sp, color = gearText(focused, dim = true), maxLines = 2)
+                LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_group_by), size = rowSp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = gearText(focused))
+                LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_group_by_hint), size = hintSp, color = gearText(focused, dim = true), maxLines = 2)
             }
-            LiveText(com.nuvio.tv.ui.screens.settings.backupGroupByLabel(settings), size = 13.sp, weight = FontWeight.Medium, color = gearText(focused))
+            LiveText(com.nuvio.tv.ui.screens.settings.backupGroupByLabel(settings), size = rowSp, weight = FontWeight.Medium, color = gearText(focused))
         }
         heading(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_sources))
-        if (sources.isEmpty()) LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_no_sources), size = 12.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(10.dp))
+        if (sources.isEmpty()) LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_no_sources), size = LiveType.Small, color = LiveLook.OnImage.copy(alpha = 0.7f), modifier = Modifier.padding(10.dp))
         sources.forEachIndexed { i, k ->
             val addon = bo.isAddonKey(k)
             orderRow("s:$k", if (addon) bo.addonName(k) else playlists[k] ?: k, if (addon) addonTag else playlistTag, i, sources.size) { by ->
@@ -920,7 +1006,7 @@ private fun BackupOrderPage(
         }
         if (bo.customized(settings)) {
             GearRow(Modifier.fillMaxWidth(), onClick = { onUpdate { bo.reset(it) } }) { focused ->
-                LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_reset), size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_backup_order_reset), size = rowSp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
             }
         }
     }
@@ -929,10 +1015,25 @@ private fun BackupOrderPage(
 /** One line of the manual zoom page: its name, then [-] value [+], styled like the panel's other rows. */
 @Composable
 private fun ZoomLine(label: String, value: String, firstModifier: Modifier, onMinus: () -> Unit, onPlus: () -> Unit) {
+    val less = label + ", " + stringResource(R.string.cd_decrease)
+    val more = label + ", " + stringResource(R.string.cd_increase)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        LiveText(label, size = 13.sp, weight = FontWeight.Medium, color = gearText(false), modifier = Modifier.weight(1f).padding(start = 10.dp))
-        GearRow(firstModifier.width(44.dp), onClick = onMinus) { _ -> LiveText("−", size = 15.sp, weight = FontWeight.Bold, color = gearText(false), modifier = Modifier.weight(1f)) }
-        LiveText(value, size = 13.sp, weight = FontWeight.Bold, color = gearText(false), modifier = Modifier.width(64.dp))
-        GearRow(Modifier.width(44.dp), onClick = onPlus) { _ -> LiveText("+", size = 15.sp, weight = FontWeight.Bold, color = gearText(false), modifier = Modifier.weight(1f)) }
+        LiveText(label, size = LiveType.Body, weight = FontWeight.Medium, color = gearText(false), modifier = Modifier.weight(1f).padding(start = 10.dp))
+        GearRow(firstModifier.width(44.dp), onClick = onMinus) { _ -> LiveText("−", size = LiveType.Title, weight = FontWeight.Bold, color = gearText(false), modifier = Modifier.weight(1f).semantics { contentDescription = less }) }
+        LiveText(value, size = LiveType.Body, weight = FontWeight.Bold, color = gearText(false), modifier = Modifier.width(64.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        GearRow(Modifier.width(44.dp), onClick = onPlus) { _ -> LiveText("+", size = LiveType.Title, weight = FontWeight.Bold, color = gearText(false), modifier = Modifier.weight(1f).semantics { contentDescription = more }) }
+    }
+}
+
+/** Text sizes of the panel's rows and their hint lines: larger in the Modern look (boards 53–55). */
+private val rowSp: androidx.compose.ui.unit.TextUnit get() = 15.sp
+private val hintSp: androidx.compose.ui.unit.TextUnit get() = 12.sp
+
+/** A page's heading inside More in the Modern look (boards 54, 55): ‹ and its name, then one line under it. */
+@Composable
+private fun ModernPageTitle(title: String, hint: String?) {
+    Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)) {
+        LiveText(stringResource(R.string.iptv_gear_page_title, title), size = 22.sp, weight = FontWeight.Bold, maxLines = 1)
+        if (hint != null) LiveText(hint, size = LiveType.Body, color = com.nuvio.tv.livetv.mui.Mui.Dim, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
     }
 }

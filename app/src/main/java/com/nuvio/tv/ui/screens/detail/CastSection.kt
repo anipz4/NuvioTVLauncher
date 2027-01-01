@@ -1,10 +1,16 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.nuvioCardGlow
+import com.nuvio.tv.ui.components.nuvioTileRing
+import com.nuvio.tv.ui.components.pageRowFade
+import com.nuvio.tv.ui.theme.faded
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.domain.model.CardDepthSurface
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.nuvioCardDepth
+import com.nuvio.tv.ui.screens.home.NuvioFastText
 import com.nuvio.tv.ui.util.contentTextDirection
+import com.nuvio.tv.ui.util.toAbsoluteAlignment
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -61,10 +67,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onClick
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -72,6 +78,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.domain.model.MetaCastMember
 import com.nuvio.tv.core.util.firstGraphemeOrNull
+import com.nuvio.tv.ui.util.spokenHeading
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -87,7 +94,7 @@ fun CastSection(
     restorePersonId: Int? = null,
     restoreFocusToken: Int = 0,
     blockDefaultRestore: Boolean = false,
-    lastFocusedPersonKey: String? = null,
+    lastFocusedPersonKey: () -> String? = { null },
     onLastFocusedPersonKeyChange: (String) -> Unit = {},
     onRestoreFocusHandled: () -> Unit = {},
     onCastMemberFocused: (MetaCastMember) -> Unit = {},
@@ -106,15 +113,14 @@ fun CastSection(
     val firstItemFocusRequester = remember { FocusRequester() }
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var restoreTargetRequester by remember { mutableStateOf(firstItemFocusRequester) }
-    val lastFocusedRequester = remember(lastFocusedPersonKey, leadingCast, cast) {
+    fun lastFocusedRequester(): FocusRequester =
         resolveCastFocusRequester(
-            key = lastFocusedPersonKey,
+            key = lastFocusedPersonKey(),
             leadingCast = leadingCast,
             cast = cast,
             firstItemFocusRequester = firstItemFocusRequester,
             itemFocusRequesters = itemFocusRequesters
         )
-    }
 
     LaunchedEffect(cast, leadingCast) {
         val validKeys = buildSet {
@@ -231,13 +237,13 @@ fun CastSection(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 color = NuvioTheme.colors.TextPrimary,
-                modifier = Modifier.padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp))
+                modifier = Modifier.spokenHeading().padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp))
             )
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
         }
 
         LazyRow(
-            modifier = Modifier
+            modifier = Modifier.pageRowFade(listState)
                 .fillMaxWidth()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .onFocusChanged { state ->
@@ -252,7 +258,7 @@ fun CastSection(
                     when {
                         restorePending -> restoreTargetRequester
                         blockDefaultRestore -> FocusRequester.Cancel
-                        else -> lastFocusedRequester
+                        else -> lastFocusedRequester()
                     }
                 }
                 .focusGroup(),
@@ -311,7 +317,7 @@ fun CastSection(
                                 .width(NuvioTheme.spacing.hairline)
                                 .height(72.dp)
                                 .offset(x = -deadSpace / 2)
-                                .background(NuvioTheme.colors.SurfaceVariant.copy(alpha = 0.9f))
+                                .background(NuvioTheme.colors.SurfaceVariant.faded(0.9f))
                         )
                     }
                 }
@@ -487,6 +493,7 @@ private fun CastMemberItem(
                 .clearAndSetSemantics {
                     contentDescription = cardDescription
                     role = Role.Button
+                    onClick { onClick(); true } // A phone's tap and a screen reader press it by this
                 },
             shape = CardDefaults.shape(
                 shape = CircleShape
@@ -496,11 +503,10 @@ private fun CastMemberItem(
                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
             ),
             border = CardDefaults.border(
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = CircleShape
-                )
-            )
+                focusedBorder = nuvioTileRing(CircleShape)
+            ),
+            scale = CardDefaults.scale(focusedScale = NuvioTheme.skin.parts.buttonLift),
+            glow = CardDefaults.glow(focusedGlow = nuvioCardGlow())
         ) {
             Box(
                 modifier = Modifier
@@ -531,7 +537,7 @@ private fun CastMemberItem(
                         modifier = Modifier.fillMaxSize().background(currentBgColor),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
+                        NuvioFastText(
                             text = member.name.firstGraphemeOrNull()?.uppercase() ?: "?",
                             style = initialsStyle,
                             color = NuvioTheme.colors.TextPrimary
@@ -548,9 +554,10 @@ private fun CastMemberItem(
                 .fillMaxWidth()
                 .height(labelAreaHeight)
         ) {
-            Text(
+            NuvioFastText(
                 text = member.name,
-                style = nameStyle,
+                modifier = Modifier.align(member.name.contentTextDirection().toAbsoluteAlignment()),
+                style = nameStyle.copy(textDirection = member.name.contentTextDirection()),
                 color = NuvioTheme.colors.TextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -565,8 +572,9 @@ private fun CastMemberItem(
                     else -> character
                 }
                 Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-                Text(
+                NuvioFastText(
                     text = displayCharacter,
+                    modifier = Modifier.align(displayCharacter.contentTextDirection().toAbsoluteAlignment()),
                     style = characterStyle.copy(
                         textDirection = displayCharacter.contentTextDirection()
                     ),

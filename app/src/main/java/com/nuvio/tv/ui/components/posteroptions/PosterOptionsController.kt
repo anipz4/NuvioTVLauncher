@@ -1,27 +1,33 @@
 package com.nuvio.tv.ui.components.posteroptions
 
 import android.util.Log
+import android.widget.Toast
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.TmdbService
+import com.nuvio.tv.core.util.withAppLocale
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
+import com.nuvio.tv.core.tracking.TrackingProviderId
 import com.nuvio.tv.core.tracking.mergeTrackingMembershipWithTabs
 import com.nuvio.tv.core.tracking.toggleTrackingMembershipSelection
 import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.data.repository.parseContentIds
 import com.nuvio.tv.domain.model.LibraryEntryInput
-import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.isSeriesLikeType
+import com.nuvio.tv.domain.model.libraryToggleMessage
 import com.nuvio.tv.domain.repository.LibraryRepository
 import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
+import com.nuvio.tv.livetv.ui.plainError
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +36,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -58,6 +65,7 @@ class PosterOptionsController @Inject constructor(
     private var bound = false
     private var showJob: kotlinx.coroutines.Job? = null
     private var pendingMembershipChanges: ListMembershipChanges? = null
+    private var pendingToggleInput: LibraryEntryInput? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun bind(scope: CoroutineScope) {
@@ -68,22 +76,7 @@ class PosterOptionsController @Inject constructor(
         libraryRepository.sourceMode
             .distinctUntilChanged()
             .onEach { mode ->
-                _state.update { current ->
-                    val resetPicker = mode == LibrarySourceMode.LOCAL
-                    if (resetPicker) {
-                        current.copy(
-                            librarySourceMode = mode,
-                            listPickerActive = false,
-                            listPickerPending = false,
-                            listPickerError = null,
-                            listPickerTitle = null,
-                            listPickerContentType = null,
-                            listPickerMembership = emptyMap()
-                        )
-                    } else {
-                        current.copy(librarySourceMode = mode)
-                    }
-                }
+                _state.update { current -> current.copy(librarySourceMode = mode) }
             }
             .launchIn(scope)
 
@@ -101,6 +94,17 @@ class PosterOptionsController @Inject constructor(
                 }
             }
             .launchIn(scope)
+
+        // A dismissed dialog may reopen on this series before the repository write finishes.
+        targetFlow.flatMapLatest { item ->
+            if (item != null && isSeriesLikeType(item.apiType)) {
+                watchedSeriesStateHolder.pendingSeriesToggle(item.id).map { pending -> item to pending }
+            } else {
+                emptyFlow()
+            }
+        }.onEach { (item, pending) ->
+            _state.update { if (it.target == item) it.copy(isWatchedPending = pending) else it }
+        }.launchIn(scope)
 
         targetFlow
             .flatMapLatest { item ->
@@ -168,6 +172,19 @@ class PosterOptionsController @Inject constructor(
         }
     }
 
+    suspend fun isInLibrary(item: MetaPreview): Boolean {
+        val saved = canonicalize(item)
+        return runCatching { libraryRepository.isInLibrary(saved.id, saved.apiType).first() }.getOrDefault(false)
+    }
+
+    /** For a page with its own library button. Returns whether the title is in the library afterwards. */
+    suspend fun toggleLibraryOf(item: MetaPreview): Boolean {
+        val saved = canonicalize(item)
+        runCatching { libraryRepository.toggleDefault(saved.toLibraryEntryInput(null)) }
+            .onFailure { Log.w(TAG, "Failed to toggle library for ${saved.id}: ${it.message}") }
+        return isInLibrary(saved)
+    }
+
     private suspend fun canonicalize(item: MetaPreview): MetaPreview {
         if (item.id.startsWith("tt", ignoreCase = false)) return item
         val tmdbNumber = parseContentIds(item.id).tmdb ?: item.id.toIntOrNull() ?: return item
@@ -193,37 +210,52 @@ class PosterOptionsController @Inject constructor(
         showJob?.cancel()
         showJob = null
         targetFlow.value = null
-        _state.update { it.copy(target = null) }
+        _state.update { it.copy(target = null, isWatchedPending = false) }
     }
 
     fun toggleLibrary() {
         val state = _state.value
-        if (state.target == null) return
+        val item = state.target ?: return
         if (state.isLibraryPending) return
         val scope = this.scope ?: return
 
         _state.update { it.copy(isLibraryPending = true) }
         scope.launch {
-            val canonical = ensureCanonical() ?: return@launch
-            runCatching {
-                libraryRepository.toggleDefault(
-                    canonical.toLibraryEntryInput(state.addonBaseUrl.takeIf { it.isNotBlank() })
+            val input = canonicalize(item).toLibraryEntryInput(state.addonBaseUrl.takeIf { it.isNotBlank() })
+            applyLibraryToggle(input, wasInLibrary = state.isInLibrary, confirmedRemovalProviders = emptySet())
+        }
+    }
+
+    private suspend fun applyLibraryToggle(
+        input: LibraryEntryInput,
+        wasInLibrary: Boolean,
+        confirmedRemovalProviders: Set<TrackingProviderId>
+    ) {
+        runCatching {
+            libraryRepository.toggleDefault(input, confirmedRemovalProviders)
+        }.onSuccess { result ->
+            pendingToggleInput = input.takeIf { result.requiresRemovalConfirmation }
+            _state.update {
+                it.copy(
+                    isLibraryPending = false,
+                    listPickerTitle = if (result.requiresRemovalConfirmation) input.title else it.listPickerTitle,
+                    removalConfirmations = result.requiredRemovalConfirmations
                 )
-            }.onFailure { error ->
-                Log.w(TAG, "Failed to toggle library for ${canonical.id}: ${error.message}")
             }
-            _state.update { it.copy(isLibraryPending = false) }
+            if (!result.requiresRemovalConfirmation) {
+                val message = appContext.withAppLocale().libraryToggleMessage(wasInLibrary, result.addedStatus)
+                Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+            }
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to toggle library for ${input.itemId}: ${error.message}")
+            pendingToggleInput = null
+            _state.update { it.copy(isLibraryPending = false, removalConfirmations = emptyList()) }
         }
     }
 
     fun openListPicker() {
         val state = _state.value
         val item = state.target ?: return
-        if (state.librarySourceMode == LibrarySourceMode.LOCAL) {
-            toggleLibrary()
-            dismiss()
-            return
-        }
         val scope = this.scope ?: return
 
         _state.update { current ->
@@ -264,7 +296,7 @@ class PosterOptionsController @Inject constructor(
                 _state.update { current ->
                     current.copy(
                         listPickerPending = false,
-                        listPickerError = error.message ?: appContext.getString(com.nuvio.tv.R.string.poster_options_error_load_lists_failed)
+                        listPickerError = plainError(appContext, error, appContext.getString(com.nuvio.tv.R.string.poster_options_error_load_lists_failed))
                     )
                 }
             }
@@ -289,7 +321,6 @@ class PosterOptionsController @Inject constructor(
     fun saveListPicker() {
         val state = _state.value
         if (state.listPickerPending) return
-        if (state.librarySourceMode == LibrarySourceMode.LOCAL) return
         val input = activeListPickerInput ?: return
         val scope = this.scope ?: return
 
@@ -321,7 +352,7 @@ class PosterOptionsController @Inject constructor(
                 _state.update {
                     it.copy(
                         listPickerPending = false,
-                        listPickerError = error.message ?: appContext.getString(com.nuvio.tv.R.string.poster_options_error_update_lists_failed)
+                        listPickerError = plainError(appContext, error, appContext.getString(com.nuvio.tv.R.string.poster_options_error_update_lists_failed))
                     )
                 }
             }
@@ -344,10 +375,22 @@ class PosterOptionsController @Inject constructor(
     }
 
     fun confirmDestructiveRemoval() {
-        val input = activeListPickerInput ?: return
-        val changes = pendingMembershipChanges ?: return
         val confirmations = _state.value.removalConfirmations
         val scope = this.scope ?: return
+        pendingToggleInput?.let { toggleInput ->
+            if (_state.value.isLibraryPending) return
+            _state.update { it.copy(isLibraryPending = true) }
+            scope.launch {
+                applyLibraryToggle(
+                    input = toggleInput,
+                    wasInLibrary = true,
+                    confirmedRemovalProviders = confirmations.mapTo(linkedSetOf(), TrackingMembershipRemovalConfirmation::providerId)
+                )
+            }
+            return
+        }
+        val input = activeListPickerInput ?: return
+        val changes = pendingMembershipChanges ?: return
         _state.update { it.copy(listPickerPending = true) }
         scope.launch {
             runCatching {
@@ -372,8 +415,7 @@ class PosterOptionsController @Inject constructor(
                     it.copy(
                         listPickerPending = false,
                         removalConfirmations = emptyList(),
-                        listPickerError = error.message
-                            ?: appContext.getString(com.nuvio.tv.R.string.poster_options_error_update_lists_failed)
+                        listPickerError = plainError(appContext, error, appContext.getString(com.nuvio.tv.R.string.poster_options_error_update_lists_failed))
                     )
                 }
             }
@@ -382,6 +424,7 @@ class PosterOptionsController @Inject constructor(
 
     fun cancelDestructiveRemoval() {
         pendingMembershipChanges = null
+        pendingToggleInput = null
         _state.update { it.copy(removalConfirmations = emptyList()) }
     }
 
@@ -446,33 +489,38 @@ class PosterOptionsController @Inject constructor(
         if (state.isWatchedPending) return
         val scope = this.scope ?: return
 
-        val currentlyWatched = state.isWatched
-
-        // Optimistic UI update — badge changes immediately
-        val currentIds = watchedSeriesStateHolder.fullyWatchedSeriesIds.value
-        val optimisticIds = if (currentlyWatched) currentIds - item.id else currentIds + item.id
-        watchedSeriesStateHolder.update(optimisticIds)
-
-        _state.update { it.copy(isWatchedPending = true) }
+        // The dialog dismisses immediately. Keep the clicked item and the action its label offered.
+        val toggle = watchedSeriesStateHolder.beginSeriesToggle(
+            item.id, watched = !state.isWatched, originalId = state.originalItemId
+        ) ?: return
+        var succeeded = false
         scope.launch {
-            val canonical = ensureCanonical() ?: return@launch
-            runCatching {
-                if (currentlyWatched) {
-                    unmarkSeriesWatched(canonical)
-                } else {
-                    markSeriesWatched(canonical)
+            try {
+                if (!watchedSeriesStateHolder.isCurrent(toggle)) return@launch
+                val canonical = canonicalize(item)
+                if (!watchedSeriesStateHolder.includeCanonicalId(toggle, canonical.id)) return@launch
+                val episodes = fetchSeriesEpisodes(canonical).filter {
+                    it.season != null && it.episode != null && it.season != 0
                 }
-            }.onFailure { error ->
-                Log.w(TAG, "Failed to toggle series watched for ${canonical.id}: ${error.message}")
-                // Revert optimistic update on failure
-                watchedSeriesStateHolder.update(currentIds)
+                if (!watchedSeriesStateHolder.isCurrent(toggle)) return@launch
+                if (toggle.watched) {
+                    markSeriesWatched(canonical, episodes)
+                } else {
+                    unmarkSeriesWatched(canonical, episodes)
+                }
+                succeeded = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to toggle series watched for ${item.id}: ${error.message}")
             }
-            _state.update { it.copy(isWatchedPending = false) }
+        }.invokeOnCompletion {
+            // Also clear the preview if the screen is cancelled before launch runs.
+            watchedSeriesStateHolder.finishSeriesToggle(toggle, succeeded)
         }
     }
 
-    private suspend fun markSeriesWatched(item: MetaPreview) {
-        val episodes = fetchSeriesEpisodes(item).filter { it.season != null && it.episode != null && it.season != 0 }
+    private suspend fun markSeriesWatched(item: MetaPreview, episodes: List<Video>) {
         // Without episodes the only mark left is a show-level one, which trackers answer by marking
         // every episode watched. Fail instead so the optimistic badge is reverted.
         check(episodes.isNotEmpty()) { "No episodes found for ${item.id}" }
@@ -498,8 +546,7 @@ class PosterOptionsController @Inject constructor(
         watchProgressRepository.markAsCompletedBatch(progressList)
     }
 
-    private suspend fun unmarkSeriesWatched(item: MetaPreview) {
-        val episodes = fetchSeriesEpisodes(item).filter { it.season != null && it.episode != null && it.season != 0 }
+    private suspend fun unmarkSeriesWatched(item: MetaPreview, episodes: List<Video>) {
         if (episodes.isEmpty()) {
             watchProgressRepository.removeFromHistory(item.id, videoId = item.imdbId)
             return

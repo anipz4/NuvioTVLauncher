@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">حدود الوقت</string>
+    <string name="time_limits_description">حد يومي وساعات مقفلة، تُفتح برمز PIN الخاص بـ %1$s</string>
+    <string name="time_limits_off">معطّل</string>
+    <string name="time_limits_on">مفعّل</string>
+    <string name="time_limits_pin_support">أدخل رمز PIN للملف الشخصي الرئيسي لتغيير حدود الوقت لهذا الملف الشخصي.</string>
+    <string name="time_limits_watched">وقت المشاهدة اليوم: %1$s</string>
+    <string name="time_limits_watched_left">وقت المشاهدة اليوم: %1$s · المتبقي: %2$s</string>
+    <string name="time_limits_nothing">لا شيء بعد</string>
+    <string name="time_limits_none_left">لا شيء</string>
+    <string name="time_limits_locked_now">مقفل حتى %1$s</string>
+    <string name="time_limits_daily">الحد اليومي</string>
+    <string name="time_limits_daily_subtitle">تُحتسب الأفلام والمسلسلات وLive TV وnuTube على جميع أجهزتك معًا. ولا تُحتسب الموسيقى.</string>
+    <string name="time_limits_locked_hours">الساعات المقفلة</string>
+    <string name="time_limits_locked_hours_subtitle">في هذه الساعات لا يُفتح الملف الشخصي إلا برمز PIN الخاص بـ %1$s.</string>
+    <string name="time_limits_starts">البداية</string>
+    <string name="time_limits_ends">النهاية</string>
+    <string name="time_limits_next_day">%1$s في اليوم التالي</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">استخدام هذه الساعات في</string>
+    <string name="time_limits_every_day">كل يوم</string>
+    <string name="time_limits_weekdays">من الاثنين إلى الجمعة</string>
+    <string name="time_limits_weekend">السبت والأحد</string>
+    <string name="time_limits_add">إضافة وقت</string>
+    <string name="time_limits_add_subtitle">كم من الوقت الإضافي للمشاهدة في ملف %1$s؟</string>
+    <string name="time_limits_rest_of_day">بقية اليوم</string>
+    <string name="time_limits_added">أُضيف وقت إلى ملف %1$s.</string>
+    <string name="time_limits_up_title">هذا كل شيء لليوم</string>
+    <string name="time_limits_up_text">انتهى وقت اليوم في ملف %1$s (%2$s). هناك المزيد غدًا.</string>
+    <string name="time_limits_locked_title">مقفل حتى %1$s</string>
+    <string name="time_limits_locked_text">ملف %1$s مغلق الآن.</string>
+    <string name="time_limits_up_hint">يمكن إضافة وقت هنا برمز PIN الخاص بـ %1$s، أو من جهاز آخر.</string>
+    <string name="time_limits_up_pin_support">أدخل رمز PIN للملف الشخصي الرئيسي لإضافة وقت.</string>
+    <string name="time_limits_switch">تبديل الملف الشخصي</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="zero">لم يتبقَّ وقت (%1$d)</item>
+        <item quantity="one">بقيت دقيقة واحدة (%1$d)</item>
+        <item quantity="two">بقيت دقيقتان (%1$d)</item>
+        <item quantity="few">بقيت %1$d دقائق</item>
+        <item quantity="many">بقيت %1$d دقيقة</item>
+        <item quantity="other">بقيت %1$d دقيقة</item>
+    </plurals>
+</resources>

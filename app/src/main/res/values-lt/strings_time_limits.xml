@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Laiko apribojimai</string>
+    <string name="time_limits_description">Dienos limitas ir užrakintos valandos, su %1$s PIN kodu</string>
+    <string name="time_limits_off">Išjungta</string>
+    <string name="time_limits_on">Įjungta</string>
+    <string name="time_limits_pin_support">Įveskite pagrindinio profilio PIN kodą, kad pakeistumėte šio profilio laiko apribojimus.</string>
+    <string name="time_limits_watched">Šiandien žiūrėta: %1$s</string>
+    <string name="time_limits_watched_left">Šiandien žiūrėta: %1$s · Liko: %2$s</string>
+    <string name="time_limits_nothing">dar nieko</string>
+    <string name="time_limits_none_left">nieko</string>
+    <string name="time_limits_locked_now">Užrakinta iki %1$s</string>
+    <string name="time_limits_daily">Dienos limitas</string>
+    <string name="time_limits_daily_subtitle">Skaičiuojami filmai, serialai, Live TV ir nuTube, visuose jūsų įrenginiuose kartu. Muzika neskaičiuojama.</string>
+    <string name="time_limits_locked_hours">Užrakintos valandos</string>
+    <string name="time_limits_locked_hours_subtitle">Šiomis valandomis profilis atidaromas tik su %1$s PIN kodu.</string>
+    <string name="time_limits_starts">Prasideda</string>
+    <string name="time_limits_ends">Baigiasi</string>
+    <string name="time_limits_next_day">%1$s kitą dieną</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Naudoti šias valandas</string>
+    <string name="time_limits_every_day">Kasdien</string>
+    <string name="time_limits_weekdays">Nuo pirmadienio iki penktadienio</string>
+    <string name="time_limits_weekend">Šeštadienis ir sekmadienis</string>
+    <string name="time_limits_add">Pridėti laiko</string>
+    <string name="time_limits_add_subtitle">Kiek dar laiko gali žiūrėti %1$s?</string>
+    <string name="time_limits_rest_of_day">Likusi dienos dalis</string>
+    <string name="time_limits_added">%1$s turi daugiau laiko.</string>
+    <string name="time_limits_up_title">Šiandien viskas</string>
+    <string name="time_limits_up_text">%1$s jau išnaudojo šios dienos laiką (%2$s). Rytoj bus daugiau.</string>
+    <string name="time_limits_locked_title">Užrakinta iki %1$s</string>
+    <string name="time_limits_locked_text">Profilis %1$s kol kas uždarytas.</string>
+    <string name="time_limits_up_hint">%1$s gali pridėti laiko čia su PIN kodu arba iš kito įrenginio.</string>
+    <string name="time_limits_up_pin_support">Įveskite pagrindinio profilio PIN kodą, kad pridėtumėte laiko.</string>
+    <string name="time_limits_switch">Keisti profilį</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Liko %1$d minutė</item>
+        <item quantity="few">Liko %1$d minutės</item>
+        <item quantity="many">Liko %1$d minutės</item>
+        <item quantity="other">Liko %1$d minučių</item>
+    </plurals>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"Kort på andra sidor"</string>
+    <string name="page_cards_page">"Sida"</string>
+    <string name="page_cards_same">"Samma som Hem"</string>
+</resources>

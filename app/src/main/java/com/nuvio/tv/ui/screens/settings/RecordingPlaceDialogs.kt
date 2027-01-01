@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.ui.components.NuvioMenuDialog
+import com.nuvio.tv.ui.components.NuvioMenuRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.livetv.record.NetworkFolderStore
 import com.nuvio.tv.livetv.record.RecordingStorage
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -32,6 +35,8 @@ internal fun SaveRecordingsToDialog(
     places: List<RecordingStorage.Place>,
     current: String,
     problems: List<RecordingStorage.Problem>,
+    /** The network folder set up from here: this profile's own, or the one all profiles share. */
+    networkId: String,
     locale: Locale,
     onPlace: (RecordingStorage.Place) -> Unit,
     onSetUpNetwork: () -> Unit,
@@ -108,10 +113,10 @@ internal fun SaveRecordingsToDialog(
                 }
             }
             item(key = "h:network") { PlaceHeading(context.getString(R.string.iptv_place_network)) }
-            if (network.isNotEmpty()) placeRows(network)
-            else item(key = "network:setup") {
+            placeRows(network)
+            if (network.none { it.key == networkId }) item(key = "network:setup") {
                 SettingsActionRow(
-                    title = context.getString(R.string.iptv_place_network_title),
+                    title = context.getString(if (networkId == NetworkFolderStore.STORAGE_ID) R.string.iptv_place_network_title else R.string.iptv_storage_network_folder_own),
                     subtitle = context.getString(R.string.iptv_place_network_not_set_up),
                     onClick = onSetUpNetwork
                 )
@@ -230,45 +235,26 @@ internal fun NetworkPlaceDialog(
         runCatching { first.requestFocus() }
     }
     val inUse = place.choice?.id == current
-    NuvioDialog(onDismiss = onDismiss, title = place.label, subtitle = null, width = 560.dp) {
-        LazyColumn(
-            modifier = Modifier.heightIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xxs)
-        ) {
-            item(key = "use") {
-                SettingsActionRow(
-                    title = context.getString(R.string.iptv_place_network_use),
-                    subtitle = context.getString(R.string.iptv_place_network_use_note, place.label),
-                    value = if (inUse) context.getString(R.string.iptv_place_in_use) else null,
-                    valueColor = NuvioTheme.colors.Secondary,
-                    onClick = onUse,
-                    modifier = Modifier.focusRequester(first)
-                )
-            }
-            item(key = "change") {
-                SettingsActionRow(
-                    title = context.getString(R.string.iptv_place_network_change),
-                    subtitle = context.getString(R.string.iptv_place_network_change_note),
-                    onClick = onChange
-                )
-            }
-            item(key = "remove") {
-                SettingsActionRow(
-                    title = context.getString(R.string.iptv_place_network_remove),
-                    subtitle = context.getString(R.string.iptv_place_network_remove_note),
-                    onClick = onRemove
-                )
-            }
-        }
+    NuvioMenuDialog(title = place.label, onDismiss = onDismiss) {
+        NuvioMenuRow(
+            context.getString(R.string.iptv_place_network_use),
+            description = context.getString(R.string.iptv_place_network_use_note, place.label),
+            value = if (inUse) context.getString(R.string.iptv_place_in_use) else null,
+            onClick = onUse,
+            modifier = Modifier.focusRequester(first)
+        )
+        NuvioMenuRow(
+            context.getString(R.string.iptv_place_network_change),
+            description = context.getString(R.string.iptv_place_network_change_note),
+            onClick = onChange
+        )
+        NuvioMenuRow(
+            context.getString(R.string.iptv_place_network_remove),
+            description = context.getString(R.string.iptv_place_network_remove_note),
+            onClick = onRemove
+        )
     }
 }
 
 @Composable
-private fun PlaceHeading(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = NuvioTheme.colors.TextTertiary,
-        modifier = Modifier.padding(start = NuvioTheme.spacing.lg, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxs)
-    )
-}
+private fun PlaceHeading(text: String) = com.nuvio.tv.ui.components.NuvioGroupHeading(text, Modifier.padding(start = NuvioTheme.spacing.lg))

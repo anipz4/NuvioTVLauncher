@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED-zwart</string>
+    <string name="look_fine_tune">Fijn afstemmen</string>
+    <string name="look_one_theme">Overal één thema gebruiken</string>
+    <string name="look_same_as_theme">Zelfde als hoofdthema</string>
+    <string name="look_posters">Posters en kaarten</string>
+    <string name="look_title_pages">Titelpagina’s</string>
+    <string name="look_live">Live-tv en sport</string>
+    <string name="look_player">Speler en ondertitels</string>
+    <string name="look_text">Tekst en grootte</string>
+    <string name="look_modern">Modern</string>
+    <string name="look_hide_until_opened">Zijbalk verbergen</string>
+    <string name="look_hide_until_opened_sub">Druk op Links om hem te openen</string>
+    <string name="look_divider_lines">Scheidingslijnen</string>
+    <string name="look_divider_lines_sub">Dunne lijnen tussen de groepen pagina’s</string>
+    <string name="look_reset">%1$s herstellen</string>
+    <string name="look_reset_sub">Zet deze instellingen terug zoals ze waren</string>
+    <string name="look_darkness_sub">Hoe donker de gids en de afspeelbalk zijn</string>
+    <string name="look_phone_tablet">Telefoon en tablet</string>
+    <string name="look_same_as_tv">Zelfde als tv</string>
+    <string name="look_same_as_tv_sub">Zet uit om telefoons en tablets een eigen thema te geven</string>
+    <string name="look_black_about">Volledig zwart voor AMOLED- en OLED-schermen</string>
+    <string name="look_theme">Thema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Zijbalk: Thema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menubalk: Thema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Snelle instellingen: Thema</string>
+    <string name="look_about_classic">Dichte, donkere panelen</string>
+    <string name="look_about_glass">Doorzichtige panelen met een zachte waas</string>
+    <string name="look_about_material">Zachte pastelkleuren en rondere vormen</string>
+</resources>

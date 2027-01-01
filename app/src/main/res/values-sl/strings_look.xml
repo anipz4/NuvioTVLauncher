@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED črna</string>
+    <string name="look_fine_tune">"Natančna nastavitev"</string>
+    <string name="look_one_theme">Povsod uporabi eno temo</string>
+    <string name="look_same_as_theme">Enako kot glavna tema</string>
+    <string name="look_posters">Plakati in kartice</string>
+    <string name="look_title_pages">Strani naslovov</string>
+    <string name="look_live">TV v živo in šport</string>
+    <string name="look_player">Predvajalnik in podnapisi</string>
+    <string name="look_text">Besedilo in velikost</string>
+    <string name="look_modern">Sodobno</string>
+    <string name="look_hide_until_opened">Skrij stransko vrstico</string>
+    <string name="look_hide_until_opened_sub">Pritisnite Levo, da jo odprete</string>
+    <string name="look_divider_lines">Ločilne črte</string>
+    <string name="look_divider_lines_sub">Tanke črte med skupinami strani</string>
+    <string name="look_reset">Ponastavi: %1$s</string>
+    <string name="look_reset_sub">Te nastavitve vrne na začetne</string>
+    <string name="look_darkness_sub">Kako temna sta vodnik in vrstica za predvajanje</string>
+    <string name="look_phone_tablet">Telefon in tablica</string>
+    <string name="look_same_as_tv">Enako kot na TV</string>
+    <string name="look_same_as_tv_sub">Izklopite, da imajo telefoni in tablice svojo temo</string>
+    <string name="look_black_about">Popolnoma črna za zaslone AMOLED in OLED</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Stranska vrstica: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Menijska vrstica: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Hitre nastavitve: Tema</string>
+    <string name="look_about_classic">Polne, temne plošče</string>
+    <string name="look_about_glass">Prosojne plošče z nežno zameglitvijo</string>
+    <string name="look_about_material">Nežne pastelne barve in bolj zaobljene oblike</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Popraw dopasowanie utworu</string>
+    <string name="music_fix_match_pick">Wybierz właściwy utwór</string>
+    <string name="music_fix_match_search">Szukaj innego</string>
+    <string name="music_fix_match_used">W użyciu</string>
+    <string name="music_fix_match_note">Twój wybór działa wszędzie, gdzie jest ten utwór, także na innych urządzeniach.</string>
+</resources>

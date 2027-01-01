@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">أسود AMOLED</string>
+    <string name="look_fine_tune">ضبط دقيق</string>
+    <string name="look_one_theme">استخدام سمة واحدة في كل مكان</string>
+    <string name="look_same_as_theme">مثل السمة الرئيسية</string>
+    <string name="look_posters">الملصقات والبطاقات</string>
+    <string name="look_title_pages">صفحات العناوين</string>
+    <string name="look_live">البث المباشر والرياضة</string>
+    <string name="look_player">المشغّل والترجمة</string>
+    <string name="look_text">النص والحجم</string>
+    <string name="look_modern">حديث</string>
+    <string name="look_hide_until_opened">إخفاء الشريط الجانبي</string>
+    <string name="look_hide_until_opened_sub">اضغط يمينًا لفتحه</string>
+    <string name="look_divider_lines">خطوط فاصلة</string>
+    <string name="look_divider_lines_sub">خطوط رفيعة بين مجموعات الصفحات</string>
+    <string name="look_reset">إعادة ضبط %1$s</string>
+    <string name="look_reset_sub">يعيد هذه الإعدادات إلى حالتها الأصلية</string>
+    <string name="look_darkness_sub">مدى قتامة الدليل وشريط التشغيل</string>
+    <string name="look_phone_tablet">الهاتف والجهاز اللوحي</string>
+    <string name="look_same_as_tv">مثل التلفاز</string>
+    <string name="look_same_as_tv_sub">أوقفه لمنح الهواتف والأجهزة اللوحية سمة خاصة بها</string>
+    <string name="look_black_about">أسود خالص لشاشات AMOLED وOLED</string>
+    <string name="look_theme">السمة</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">الشريط الجانبي: السمة</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">شريط القائمة: السمة</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">الإعدادات السريعة: السمة</string>
+    <string name="look_about_classic">لوحات داكنة غير شفافة</string>
+    <string name="look_about_glass">لوحات شفافة بضبابية ناعمة</string>
+    <string name="look_about_material">ألوان باستيل هادئة وأشكال أكثر استدارة</string>
+</resources>

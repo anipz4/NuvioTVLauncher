@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">更正歌曲匹配</string>
+    <string name="music_fix_match_pick">选择正确的歌曲</string>
+    <string name="music_fix_match_search">搜索其他歌曲</string>
+    <string name="music_fix_match_used">当前使用</string>
+    <string name="music_fix_match_note">你的选择会用于这首歌出现的所有位置，以及你的其他设备。</string>
+</resources>

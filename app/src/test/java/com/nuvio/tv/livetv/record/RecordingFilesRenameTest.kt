@@ -43,7 +43,8 @@ class RecordingFilesRenameTest {
         remote[target] = File(dir, "info.json").readBytes()
         mockkObject(NetworkFolderStore)
         every { NetworkFolderStore.isNetworkDir(any()) } returns true
-        every { NetworkFolderStore.config(any()) } answers { currentConfig }
+        every { NetworkFolderStore.config(any(), any()) } answers { currentConfig }
+        every { NetworkFolderStore.owners(any()) } returns listOf(NetworkFolderStore.SHARED)
         every { NetworkFolderStore.root(any()) } returns dir.parentFile!!
         mockkConstructor(SmbFolder::class)
         every { anyConstructed<SmbFolder>().read(any(), any(), any(), any()) } answers {

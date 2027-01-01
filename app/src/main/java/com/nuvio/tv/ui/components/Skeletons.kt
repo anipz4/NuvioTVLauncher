@@ -1,5 +1,12 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.mobile.MOBILE_DETAIL_NAME_ROOM
+import com.nuvio.tv.mobile.mobileDetailPictureHeight
+import com.nuvio.tv.mobile.mobileDp
+import com.nuvio.tv.mobile.rememberIsMobileView
+import com.nuvio.tv.ui.theme.faded
+import androidx.compose.runtime.mutableFloatStateOf
+import com.nuvio.tv.core.performance.PerformanceMode
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.core.LinearEasing
@@ -69,8 +76,7 @@ fun StreamCardSkeleton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .skinCard(RoundedCornerShape(NuvioTheme.radii.xl), NuvioTheme.colors.BackgroundElevated)
             .padding(NuvioTheme.spacing.lg)
     ) {
         Row(
@@ -112,7 +118,7 @@ fun StreamCardSkeleton(
 fun MetaDetailsSkeleton(backdropAware: Boolean = false) {
     val shimmer = rememberSkeletonShimmer(backdropAware = backdropAware)
     val episodeCardColor = if (backdropAware) {
-        NuvioTheme.colors.BackgroundCard.copy(alpha = 0.40f)
+        NuvioTheme.colors.BackgroundCard.faded(0.40f)
     } else {
         NuvioTheme.colors.BackgroundCard
     }
@@ -122,10 +128,6 @@ fun MetaDetailsSkeleton(backdropAware: Boolean = false) {
             .fillMaxSize()
             .background(if (backdropAware) Color.Transparent else NuvioTheme.colors.Background)
     ) {
-        if (backdropAware) {
-            BackdropLoadingScrim()
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize()
         ) {
@@ -160,73 +162,21 @@ fun MetaDetailsSkeleton(backdropAware: Boolean = false) {
 }
 
 @Composable
-private fun BackdropLoadingScrim() {
-    val backgroundColor = NuvioTheme.colors.Background
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundColor.copy(alpha = 0.20f))
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        backgroundColor.copy(alpha = 0.96f),
-                        backgroundColor.copy(alpha = 0.84f),
-                        backgroundColor.copy(alpha = 0.56f),
-                        Color.Transparent
-                    )
-                )
-            )
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        backgroundColor.copy(alpha = 0.08f),
-                        Color.Transparent,
-                        backgroundColor.copy(alpha = 0.90f)
-                    )
-                )
-            )
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(540.dp)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        backgroundColor.copy(alpha = 0.12f),
-                        Color.Transparent,
-                        backgroundColor.copy(alpha = 0.42f)
-                    )
-                )
-            )
-    )
-}
-
-@Composable
 private fun MetaHeroSkeleton(shimmer: SkeletonShimmer) {
+    val upright = rememberIsMobileView()
+    val side = mobileDp(NuvioTheme.spacing.xxxl, NuvioTheme.spacing.lg)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(540.dp),
+            .then(if (upright) Modifier.padding(top = mobileDetailPictureHeight() - MOBILE_DETAIL_NAME_ROOM) else Modifier.height(540.dp)),
         verticalArrangement = Arrangement.Bottom
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.lg),
-            verticalArrangement = Arrangement.Bottom
+                .padding(start = side, end = side, bottom = NuvioTheme.spacing.lg),
+            verticalArrangement = Arrangement.Bottom,
+            horizontalAlignment = if (upright) Alignment.CenterHorizontally else Alignment.Start
         ) {
             ShimmerBar(
                 width = 0.4f,
@@ -234,6 +184,11 @@ private fun MetaHeroSkeleton(shimmer: SkeletonShimmer) {
                 shimmer = shimmer,
                 cornerRadius = NuvioTheme.spacing.md
             )
+
+            if (upright) {
+                MobileHeroLinesSkeleton(shimmer)
+                return@Column
+            }
 
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
 
@@ -274,6 +229,23 @@ private fun MetaHeroSkeleton(shimmer: SkeletonShimmer) {
                 ShimmerBar(width = NuvioTheme.spacing.huge, height = NuvioTheme.spacing.md, shimmer = shimmer, cornerRadius = 10.dp)
             }
         }
+    }
+}
+
+/** What comes under the logo on an upright phone ([com.nuvio.tv.mobile.MobileDetailHero]): facts, Play, four buttons, the story. */
+@Composable
+private fun MobileHeroLinesSkeleton(shimmer: SkeletonShimmer) {
+    val line = 14.dp
+    Spacer(Modifier.height(NuvioTheme.spacing.md))
+    ShimmerBar(width = 0.6f, height = line, shimmer = shimmer, cornerRadius = 10.dp)
+    Spacer(Modifier.height(NuvioTheme.spacing.lg))
+    ShimmerBar(width = 1f, height = NuvioTheme.spacing.xxxl, shimmer = shimmer, cornerRadius = NuvioTheme.radii.full)
+    Row(Modifier.fillMaxWidth().padding(vertical = NuvioTheme.spacing.xl), horizontalArrangement = Arrangement.SpaceAround) {
+        repeat(4) { ShimmerBar(width = 56.dp, height = NuvioTheme.spacing.xxl, shimmer = shimmer, cornerRadius = 10.dp) }
+    }
+    listOf(1f, 1f, 0.7f).forEach { width ->
+        Box(Modifier.fillMaxWidth()) { ShimmerBar(width = width, height = line, shimmer = shimmer, cornerRadius = 10.dp) }
+        Spacer(Modifier.height(NuvioTheme.spacing.sm))
     }
 }
 
@@ -427,20 +399,6 @@ fun SkeletonBar(
     )
 }
 
-@Composable
-fun SkeletonPill(
-    width: Dp,
-    height: Dp,
-    brush: Brush
-) {
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(height)
-            .clip(RoundedCornerShape(NuvioTheme.spacing.xxl))
-            .background(brush)
-    )
-}
 
 @Composable
 private fun skeletonShimmerColors(backdropAware: Boolean): List<Color> =
@@ -452,11 +410,14 @@ private fun skeletonShimmerColors(backdropAware: Boolean): List<Color> =
         )
     } else {
         listOf(
-            NuvioTheme.colors.SurfaceVariant.copy(alpha = 0.30f),
-            NuvioTheme.colors.SurfaceVariant.copy(alpha = 0.60f),
-            NuvioTheme.colors.SurfaceVariant.copy(alpha = 0.30f)
+            NuvioTheme.colors.SurfaceVariant.faded(0.30f),
+            NuvioTheme.colors.SurfaceVariant.faded(0.60f),
+            NuvioTheme.colors.SurfaceVariant.faded(0.30f)
         )
     }
+
+/** Where the sweep rests when Performance Mode keeps placeholders still. */
+private const val STILL_SHIMMER_AT = 750f
 
 @Stable
 class SkeletonShimmer internal constructor(
@@ -476,6 +437,7 @@ class SkeletonShimmer internal constructor(
 @Composable
 fun rememberSkeletonShimmer(backdropAware: Boolean = false): SkeletonShimmer {
     val colors = skeletonShimmerColors(backdropAware)
+    if (PerformanceMode.active.value) return remember(colors) { SkeletonShimmer(colors, mutableFloatStateOf(STILL_SHIMMER_AT)) }
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translate = transition.animateFloat(
         initialValue = 0f,
@@ -540,6 +502,7 @@ private fun ShimmerPill(
 
 @Composable
 fun rememberShimmerBrush(backdropAware: Boolean = false): Brush {
+    if (PerformanceMode.active.value) return rememberSkeletonShimmer(backdropAware).brush
     val shimmerColors = skeletonShimmerColors(backdropAware)
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translate by transition.animateFloat(

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"மற்ற பக்கங்களின் கார்டுகள்"</string>
+    <string name="page_cards_page">"பக்கம்"</string>
+    <string name="page_cards_same">"முகப்பைப் போல"</string>
+</resources>

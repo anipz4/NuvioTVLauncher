@@ -29,8 +29,15 @@ class RecordingScheduleGuideTest {
 
     private fun scheduler(context: Context): LiveTvRecordingScheduler {
         every { context.filesDir } returns files.root
+        every { context.getString(any(), *anyVararg()) } returns "Recording status"
+        every { context.getString(any()) } returns "Recording status"
         every { context.getSystemService(Context.ALARM_SERVICE) } returns null
+        // The alarm notice reads its text from strings (d4fcb69d6); without this the background fire
+        // throws on the mock and the error lands in whichever test runs next.
+        every { context.getString(any<Int>()) } returns "notice"
+        every { context.getString(any<Int>(), *anyVararg()) } returns "notice"
         coEvery { prefs.currentSettings() } returns LiveTvSettings(epgOffsetMinutes = 30)
+        every { prefs.currentProfile } returns 1
         every { repository.channels } returns MutableStateFlow(listOf(channel))
         return LiveTvRecordingScheduler(context, recorder, repository, prefs)
     }
@@ -73,7 +80,7 @@ class RecordingScheduleGuideTest {
         scheduler.fire(old.id)
         verify(timeout = 5000) {
             recorder.start(channel, channel.url, old.title, old.episode, "Broadcast synopsis.", start, stop, stop + old.post,
-                onFinished = any(), seriesId = null)
+                onFinished = any(), seriesId = null, profileId = 0)
         }
     }
 

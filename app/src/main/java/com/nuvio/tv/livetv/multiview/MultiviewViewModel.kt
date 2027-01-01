@@ -17,7 +17,9 @@ import com.nuvio.tv.livetv.player.LiveTvPlaybackController
 import com.nuvio.tv.livetv.ui.allowedLiveTvChannelsFlow
 import com.nuvio.tv.livetv.ui.buildUi
 import com.nuvio.tv.livetv.ui.sameForLiveTvLists
+import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import com.nuvio.tv.livetv.data.range
 
 /**
  * Only picker permissions and a small "on now" lookup from the stored guide for the channels on
@@ -37,6 +40,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class MultiviewViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     channelStore: LiveTvChannelStore,
     val playback: LiveTvPlaybackController,
     profileManager: ProfileManager,
@@ -64,7 +68,7 @@ class MultiviewViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, "auto")
 
     /** The play bar's darkness ("Bar darkness"), which every panel over the video follows. */
-    val panelBackground: StateFlow<String> = preferences.settings.map { it.panelBackground }
+    val panelBackground: StateFlow<String> = preferences.settings.map { it.guideInfoBackground }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "darker")
 
     /** What the guide's lists are built from; the picker follows the guide's group and channel order. */
@@ -86,7 +90,7 @@ class MultiviewViewModel @Inject constructor(
      * Locked and empty groups are left out.
      */
     val pickerGroups: StateFlow<List<MultiviewGroup>> = pickerInput.filterNotNull().map { input ->
-        val ui = buildUi(input.channels, input.user, input.settings, null, "", true)
+        val ui = buildUi(input.channels, input.user, input.settings, null, "", true, context = context)
         val allowed = allowedKeys(ui.allVisibleChannels)
         val sourceNames = HashMap<String, String>().also { m -> input.channels.forEach { m.putIfAbsent(it.sourceId, it.sourceName) } }
         ui.groups.asSequence()
@@ -133,15 +137,14 @@ class MultiviewViewModel @Inject constructor(
      */
     fun backupFor(failed: LiveChannel, tried: Set<String>): LiveChannel? {
         if (!autoBackup.value) return null
-        val index = hooks.backupIndex ?: return null
-        val name = com.nuvio.tv.livetv.ui.backupName(failed.name)
-        if (name.length < 2) return null
+        val candidates = hooks.backupCandidates(failed.name)
         val note = com.nuvio.tv.livetv.ui.stationNote(failed.name)
-        return index[name].orEmpty().asSequence()
-            .filter { it.key != failed.key && it.key !in tried }
+        val copies = candidates.asSequence()
+            .filter { it.key != failed.key }
             .filter { c -> val b = com.nuvio.tv.livetv.ui.stationNote(c.name); note == null || b == null || note == b }
             .sortedBy { if (it.sourceId != failed.sourceId) 0 else 1 }
-            .firstOrNull()
+            .toList()
+        return hooks.withOwnBackups(failed, copies).firstOrNull { it.key !in tried }
     }
 
     /** The Live TV "Auto-reconnect" setting, for panes whose stream drops. */

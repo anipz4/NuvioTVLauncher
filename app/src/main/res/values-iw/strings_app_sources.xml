@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">אפליקציות סטרימינג בדפי המקורות</string>
+    <string name="app_sources_sub">מציג את אפליקציות הסטרימינג במכשיר הזה שיש בהן את הסרט או הפרק, כמו Netflix או Prime Video, אחרי שאר המקורות, ופותח אותו שם. JustWatch מקבל את שם הכותר ואת המדינה שלכם.</string>
+    <string name="app_sources_group">אפליקציות סטרימינג</string>
+    <string name="app_sources_watch_on">צפייה ב-%1$s</string>
+    <string name="app_sources_check_episode">ע%1$d פ%2$d · בדקו את הפרק באפליקציה</string>
+    <string name="app_sources_subscription">מינוי</string>
+    <string name="app_sources_free">חינם</string>
+    <string name="app_sources_free_with_ads">חינם עם פרסומות</string>
+    <string name="app_sources_rent">השכרה</string>
+    <string name="app_sources_buy">קנייה</string>
+</resources>

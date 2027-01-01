@@ -1,5 +1,13 @@
 package com.nuvio.tv.ui.screens.detail
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.tv.ui.components.pageRowFade
+import com.nuvio.tv.ui.components.rowEdgeFade
+import com.nuvio.tv.ui.components.skinTabFill
+import com.nuvio.tv.ui.components.skinControlShape
+import com.nuvio.tv.ui.components.NuvioTile
+import com.nuvio.tv.ui.components.NuvioRowCard
+import com.nuvio.tv.ui.components.artwork.artworkTabColor
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.focusGroup
@@ -30,9 +38,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -45,6 +51,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Video
+import com.nuvio.tv.domain.model.listEpisode
+import com.nuvio.tv.domain.model.listSeason
+import com.nuvio.tv.ui.util.spokenHeading
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -62,7 +71,7 @@ fun EpisodeRatingsSection(
 ) {
     val seasonNumbers = remember(episodes) {
         episodes
-            .mapNotNull { it.season }
+            .mapNotNull { it.listSeason }
             .filter { it > 0 } // Never show specials season (S0)
             .distinct()
             .sorted()
@@ -89,9 +98,9 @@ fun EpisodeRatingsSection(
 
     val episodesForSeason = remember(episodes, selectedSeason) {
         episodes
-            .filter { it.season == selectedSeason && it.episode != null }
+            .filter { it.listSeason == selectedSeason && it.episode != null }
             .distinctBy { it.season to it.episode }
-            .sortedBy { it.episode }
+            .sortedBy { it.listEpisode }
     }
     val defaultChipColor = NuvioTheme.colors.BackgroundCard
     val defaultChipTextColor = NuvioTheme.colors.TextSecondary
@@ -105,8 +114,8 @@ fun EpisodeRatingsSection(
             val chipTextColor = rating?.let(::ratingTextColor) ?: defaultChipTextColor
             EpisodeRatingChipUi(
                 id = episode.id,
-                seasonNumber = season,
-                episodeNumber = episodeNumber,
+                seasonNumber = episode.listSeason ?: season,
+                episodeNumber = episode.listEpisode ?: episodeNumber,
                 ratingText = ratingText,
                 chipColor = chipColor,
                 chipTextColor = chipTextColor
@@ -130,7 +139,7 @@ fun EpisodeRatingsSection(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = NuvioTheme.colors.TextPrimary,
-                modifier = Modifier.padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp))
+                modifier = Modifier.spokenHeading().padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp))
             )
         }
 
@@ -160,11 +169,13 @@ fun EpisodeRatingsSection(
                 )
             }
             else -> {
+                val seasonRow = rememberLazyListState()
                 LazyRow(
-                    modifier = Modifier
+                    modifier = Modifier.rowEdgeFade(seasonRow)
                         .fillMaxWidth()
                         .focusRestorer { selectedSeasonRequester }
                         .focusGroup(),
+                    state = seasonRow,
                     contentPadding = PaddingValues(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp), vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -176,7 +187,7 @@ fun EpisodeRatingsSection(
                             seasonFocusRequesters.getValue(season)
                         }
 
-                        Card(
+                        NuvioRowCard(
                             onClick = { selectedSeason = season },
                             modifier = Modifier
                                 .focusRequester(focusRequester)
@@ -194,22 +205,8 @@ fun EpisodeRatingsSection(
                                     role = Role.Tab
                                     selected = isSelected
                                 },
-                            shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp)),
-                            colors = CardDefaults.colors(
-                                containerColor = if (isSelected) {
-                                    NuvioTheme.colors.FocusBackground
-                                } else {
-                                    NuvioTheme.colors.BackgroundCard
-                                },
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground
-                            ),
-                            border = CardDefaults.border(
-                                focusedBorder = Border(
-                                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                            ),
-                            scale = CardDefaults.scale(focusedScale = 1f)
+                            shape = skinControlShape(),
+                            fill = artworkTabColor(isSelected, skinTabFill())
                         ) {
                             Text(
                                 text = stringResource(R.string.ratings_season_label, season),
@@ -228,12 +225,14 @@ fun EpisodeRatingsSection(
                     modifier = Modifier.padding(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp), vertical = NuvioTheme.spacing.xxs)
                 )
 
+                val ratingRow = rememberLazyListState()
                 LazyRow(
-                    modifier = Modifier
+                    modifier = Modifier.pageRowFade(ratingRow)
                         .fillMaxWidth()
                         .focusRequester(effectiveRatingsGridFocusRequester)
                         .focusRestorer(firstEpisodeRatingFocusRequester)
                         .focusGroup(),
+                    state = ratingRow,
                     contentPadding = PaddingValues(horizontal = com.nuvio.tv.mobile.mobileDp(NuvioTheme.spacing.xxxl, 16.dp), vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -247,7 +246,7 @@ fun EpisodeRatingsSection(
                         val ratingDescription =
                             "S${episodeRating.seasonNumber}E${episodeRating.episodeNumber}, ${episodeRating.ratingText}"
 
-                        Card(
+                        NuvioTile(
                             onClick = { },
                             modifier = Modifier
                                 .focusProperties {
@@ -262,18 +261,8 @@ fun EpisodeRatingsSection(
                                 // empty onClick stays; clearAndSetSemantics replaces the chip's two
                                 // Texts with one name that carries both the episode and its rating.)
                                 .clearAndSetSemantics { contentDescription = ratingDescription },
-                            shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp)),
-                            colors = CardDefaults.colors(
-                                containerColor = episodeRating.chipColor,
-                                focusedContainerColor = episodeRating.chipColor
-                            ),
-                            border = CardDefaults.border(
-                                focusedBorder = Border(
-                                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                            ),
-                            scale = CardDefaults.scale(focusedScale = 1.03f)
+                            shape = RoundedCornerShape(NuvioTheme.radii.md),
+                            fill = episodeRating.chipColor
                         ) {
                             Column(
                                 modifier = Modifier

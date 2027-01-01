@@ -1,5 +1,11 @@
 package com.nuvio.tv.livetv.sports
 
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import com.nuvio.tv.ui.components.rowEdgeFade
+import com.nuvio.tv.ui.theme.NuvioColors
+import com.nuvio.tv.ui.theme.NuvioPrimitives
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,10 +39,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,48 +57,55 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.tv.R
 import com.nuvio.tv.livetv.ui.LiveText
 import com.nuvio.tv.livetv.ui.formatClock
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.datePattern
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import com.nuvio.tv.R
+import com.nuvio.tv.ui.util.spokenHeading
 
 /*
  * My Teams as rows, like a TV app's home: the next big game (with the video window beside it),
  * then "Live & Upcoming", a row per team or country you follow, a row per league on your top bar,
  * and a row per whole league or sport you follow. Up and down between rows, left and right
- * through a row's games. OK opens the game info; hold OK plays it.
+ * through a row's games. The hub routes OK and hold according to Game Autoplay.
  */
 
-/** "Today", "Tomorrow", "Yesterday", or "Sat 24 Oct". */
-internal fun dayWord(ms: Long, now: Long): String {
+/** Days from today to [ms]: 0 today, 1 tomorrow, -1 yesterday. CornerBadge compares this, never the translated word. */
+internal fun dayDiff(ms: Long, now: Long): Int {
     fun day(t: Long) = Calendar.getInstance().apply {
         timeInMillis = t; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
-    val diff = Math.round((day(ms) - day(now)) / 86_400_000.0).toInt()
-    return when (diff) {
-        0 -> sportsText(R.string.sportsui_today)
-        1 -> sportsText(R.string.sportsui_tomorrow)
-        -1 -> sportsText(R.string.sportsui_yesterday)
-        else -> SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(ms))
+    return Math.round((day(ms) - day(now)) / 86_400_000.0).toInt()
+}
+
+/** "Today", "Tomorrow", "Yesterday", or "Sat 24 Oct". */
+internal fun dayWord(context: Context, ms: Long, now: Long): String {
+    return when (dayDiff(ms, now)) {
+        0 -> context.getString(R.string.calendar_today)
+        1 -> context.getString(R.string.calendar_tomorrow)
+        -1 -> context.getString(R.string.calendar_yesterday)
+        else -> SimpleDateFormat(datePattern("EEEdMMM"), Locale.getDefault()).format(Date(ms))
     }
 }
 
 /** When a game is, for a card's footer: the clock when it's on, "Today 8:00 PM", "FT · Sat 17 Oct". */
-internal fun whenLabel(ev: SportsEvent, now: Long, use24h: Boolean, hideScores: Boolean): String = when (ev.state) {
-    GameState.LIVE -> cornerStatus(ev, use24h, hideScores)
-    GameState.POST -> (ev.status?.takeIf { it.length <= 6 } ?: sportsText(R.string.sportsui_final)) + " · " + dayWord(ev.startMs, now)
-    GameState.OFF -> (ev.status ?: sportsText(R.string.sportsui_postponed)) + " · " + dayWord(ev.startMs, now)
-    GameState.PRE -> dayWord(ev.startMs, now) + if (ev.hasTime) " " + formatClock(ev.startMs, use24h) else ""
+internal fun whenLabel(context: Context, ev: SportsEvent, now: Long, use24h: Boolean, hideScores: Boolean): String = when (ev.state) {
+    GameState.LIVE -> cornerStatus(context, ev, use24h, hideScores)
+    GameState.POST -> (displayStatus(context, ev, hideScores)?.takeIf { it.length <= 6 } ?: context.getString(R.string.iptv_sports_status_final)) + " · " + dayWord(context, ev.startMs, now)
+    GameState.OFF -> (displayStatus(context, ev) ?: context.getString(R.string.iptv_sports_postponed)) + " · " + dayWord(context, ev.startMs, now)
+    GameState.PRE -> dayWord(context, ev.startMs, now) + if (ev.hasTime) " " + formatClock(ev.startMs, use24h) else ""
 }
 
 /** The round or week from a game's subtitle ("Round 12", "Week 8"), and the rest (the ground). */
@@ -108,7 +123,7 @@ private val ROW_TOP_INSET = 33.dp
 
 /** The top half of My Sports: the big card (or the video window) and the table beside it. */
 private val TOP_HEIGHT = 186.dp
-private const val ROW_PREVIEW_DELAY_MS = 450L
+internal const val ROW_PREVIEW_DELAY_MS = com.nuvio.tv.ui.screens.home.MODERN_HERO_FOCUS_DEBOUNCE_MS
 
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -154,6 +169,7 @@ internal fun MyTeamsRows(
     fun playing(ev: SportsEvent) = ev.id == playingId
     fun channelOf(ev: SportsEvent) = matches[ev.id]?.firstOrNull()?.channel?.name ?: ev.broadcasts.firstOrNull()
     val heroes = page.heroes
+    val context = androidx.compose.ui.platform.LocalContext.current
     var heroIndex by remember { mutableStateOf(0) }
     val heroAt = heroIndex.coerceIn(0, (heroes.size - 1).coerceAtLeast(0))
     val hero = heroes.getOrNull(heroAt)
@@ -161,49 +177,39 @@ internal fun MyTeamsRows(
     // The top half follows the card you're on: the big card shows the highlighted row game (the
     // next big game again when the highlight goes back up to it), the table beside it its league.
     var previewId by remember { mutableStateOf<String?>(null) }
-    val preview = remember(page, previewId) {
-        previewId?.let { id -> page.rows.firstNotNullOfOrNull { row -> row.events.firstOrNull { it.id == id } } }
-    }
+    val preview = previewId?.let { page.byId[it] }
     val shownEv: SportsEvent? = preview ?: hero
     val showVideo = videoOn && windowInUse
     // No big card while the window is in use: the highlight starts on the first row instead.
     val firstRowReq: () -> FocusRequester? = {
         page.rows.firstOrNull { it.events.isNotEmpty() }?.let { r ->
-            requesterFor("${r.key}|${r.events[r.startIndex.coerceIn(0, r.events.size - 1)].id}")
+            requesterFor("${r.key}|${r.events[r.startAt(now)].id}")
         }
     }
-    fun focusTop(back: FocusRequester?) {
-        val first = if (showVideo) firstRowReq() else null
-        runCatching { (back ?: first ?: heroReq).requestFocus() }
-            .onFailure { runCatching { (first ?: heroReq).requestFocus() }.onFailure { runCatching { firstRowReq()?.requestFocus() } } }
+    suspend fun focusTop(back: FocusRequester?): Boolean {
+        val first = if (showVideo) firstRowReq() else heroReq
+        return requestSportsFocus(back, first) || requestSportsFocus(heroReq, firstRowReq())
     }
-    // Holding OK on the big card plays it in the window, which takes the big card's place: the
-    // highlight moves down to the first row instead of being lost.
+    // A video can replace the focused hero. Move down when the first row attaches.
     var heroFocused by remember { mutableStateOf(false) }
     LaunchedEffect(showVideo) {
         if (!showVideo || !heroFocused) return@LaunchedEffect
-        delay(80)
         heroFocused = false
-        runCatching { firstRowReq()?.requestFocus() }
+        requestSportsFocus(firstRowReq())
     }
     var focusedOnce by remember { mutableStateOf(false) }
-    LaunchedEffect(loading, hero != null, page.rows.isNotEmpty()) {
+    var handledJump by remember { mutableIntStateOf(0) }
+    LaunchedEffect(loading, hero != null, page.rows.isNotEmpty(), jumpToHero) {
         if (loading) return@LaunchedEffect
-        delay(140)
-        if (focusedOnce || !autoFocus) return@LaunchedEffect
-        // Still loading your teams' games: wait for them (the highlight would be lost otherwise).
-        if (hero == null && page.rows.isEmpty() && !follows.isEmpty) return@LaunchedEffect
-        focusedOnce = true
-        val back = if (returning) lastFocus?.let { requesterFor(it) } else null
-        onReturned()
-        focusTop(back)
-    }
-
-    LaunchedEffect(jumpToHero, loading) {
-        if (jumpToHero == 0 || loading) return@LaunchedEffect
-        delay(160)
-        focusedOnce = true
-        focusTop(null)
+        val jump = jumpToHero != handledJump
+        if (!jump && (focusedOnce || !autoFocus)) return@LaunchedEffect
+        if (!jump && hero == null && page.rows.isEmpty() && !follows.isEmpty) return@LaunchedEffect
+        val back = if (!jump && returning) lastFocus?.let { requesterFor(it) } else null
+        if (focusTop(back)) {
+            handledJump = jumpToHero
+            focusedOnce = true
+            if (!jump) onReturned()
+        }
     }
 
     // Scrolling like Home's rows: the highlighted row's heading stays near the top (two rows show
@@ -241,7 +247,10 @@ internal fun MyTeamsRows(
         header()
         // 12dp under the top bar, the same as every Sports page (the bar keeps 2dp of its own).
         Spacer(Modifier.height(SportsSpace.RowGap + SportsSpace.RowPad))
-        Row(Modifier.fillMaxWidth().height(TOP_HEIGHT)) {
+        // An upright phone has room for one thing here: the big card, or the player in its place once something is on (no table beside it).
+        val upright = com.nuvio.tv.mobile.MobileMode.scaffoldShown
+        if (upright && showVideo) videoSlot(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        else Row(Modifier.fillMaxWidth().height(TOP_HEIGHT)) {
             if (loading) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     com.nuvio.tv.livetv.ui.LoadingSpinner()
@@ -253,8 +262,8 @@ internal fun MyTeamsRows(
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         OneLine(
-                            listOfNotNull(gameName(ev), whenLabel(ev, now, use24h, settings.hideScores)).joinToString("  ·  "),
-                            Color.White, 13.sp, FontWeight.Black, Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)
+                            listOfNotNull(gameName(ev), whenLabel(LocalContext.current, ev, now, use24h, settings.hideScores)).joinToString("  ·  "),
+                            NuvioColors.TextPrimary, SportsType.Body, FontWeight.Black, Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)
                         )
                         viewModel?.let { vm ->
                             GameTablePanel(
@@ -280,7 +289,7 @@ internal fun MyTeamsRows(
                     modifier = Modifier.weight(1.25f).fillMaxHeight().focusRequester(heroReq)
                         .onFocusChanged { heroFocused = it.isFocused; if (it.isFocused) { previewId = null; onFocusKey("hero") } }
                         // Swipe the hero card to change game on a phone
-                        .then(if (com.nuvio.tv.mobile.MobileMode.scaffoldShown) Modifier.pointerInput(heroes.size, heroAt) {
+                        .then(if (com.nuvio.tv.mobile.MobileMode.phoneDevice) Modifier.pointerInput(heroes.size, heroAt) {
                             var dx = 0f
                             detectHorizontalDragGestures(
                                 onDragStart = { dx = 0f },
@@ -292,7 +301,7 @@ internal fun MyTeamsRows(
                     onClick = { onOpen(hero) },
                     onLongClick = { onQuickWatch(hero) }
                 )
-                viewModel?.let { vm ->
+                viewModel?.takeIf { !upright }?.let { vm ->
                     Spacer(Modifier.width(16.dp))
                     GameTablePanel(
                         shownEv, matches[shownEv.id].orEmpty(), settings, vm, Modifier.weight(1f).fillMaxHeight(),
@@ -310,21 +319,16 @@ internal fun MyTeamsRows(
                             sport != null -> sportsText(R.string.sportsui_nothing_in_sport, sport.label)
                             else -> sportsText(R.string.sportsui_nothing_coming_up)
                         },
-                        size = 18.sp, weight = FontWeight.Bold
+                        size = SportsType.Large, weight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(10.dp))
                     SportsAction("✎  " + sportsText(R.string.sportsui_follow_teams_leagues), modifier = Modifier.focusRequester(heroReq), onClick = onPick)
                 }
-                if (videoOn && !com.nuvio.tv.mobile.MobileMode.scaffoldShown) { // A phone stacks the player instead
+                if (videoOn && !upright) {
                     Spacer(Modifier.width(16.dp))
                     videoSlot(Modifier.fillMaxHeight().aspectRatio(16f / 9f))
                 }
             }
-        }
-        // On a phone the player sits under the hero card, full width
-        if (videoOn && com.nuvio.tv.mobile.MobileMode.scaffoldShown) {
-            Spacer(Modifier.height(8.dp))
-            videoSlot(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         }
         Spacer(Modifier.height(6.dp))
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides verticalSpec) {
@@ -339,10 +343,10 @@ internal fun MyTeamsRows(
                         if (row.events.isEmpty()) {
                             LiveText(
                                 sportsText(R.string.sportsui_no_games_found, row.title),
-                                color = SportsLook.Dim, size = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                                color = SportsLook.Dim, size = SportsType.Small, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
                             )
                         } else {
-                            val state = rowState(row.key, row.startIndex)
+                            val state = rowState(row.key, row.startAt(now))
                             val keyAt: (Int) -> String = { i -> "${row.key}|${row.events[i].id}" }
                             // The card you left this row on, by game (not by position, which shifts).
                             val lastOnRow = remember(row.key) { arrayOfNulls<String>(1) }
@@ -353,10 +357,11 @@ internal fun MyTeamsRows(
                                     // time: the game on now or next (not whichever is under the row above).
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .rowEdgeFade(state, 6.dp)
                                         .focusRestorer {
                                             val visible = state.layoutInfo.visibleItemsInfo.map { it.index }
                                             val back = lastOnRow[0]?.let { id -> row.events.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && it in visible }
-                                            val idx = back ?: row.startIndex.takeIf { it in visible } ?: visible.firstOrNull()
+                                            val idx = back ?: row.startAt(now).takeIf { it in visible } ?: visible.firstOrNull()
                                             idx?.let { requesterFor(keyAt(it)) } ?: FocusRequester.Default
                                         }
                                         .focusGroup(),
@@ -411,12 +416,12 @@ private fun RowHeader(row: SportsRow, follows: SportsFollows, place: String? = n
                 TeamLogo(TeamInfo(t.leagueId, t.teamId, t.name, t.name, t.abbr, null, t.color, null, t.logo), 22.dp)
             }
             SportsRow.Kind.LEAGUE -> LeagueMark(row.league, 20.dp)
-            SportsRow.Kind.WORD -> LiveText("★", color = Color(0xFFF5C400), size = 14.sp)
+            SportsRow.Kind.WORD -> LiveText("★", color = SportsLook.Star, size = SportsType.Body)
         }
         Spacer(Modifier.width(9.dp))
-        LiveText(row.title, size = 15.sp, weight = FontWeight.Black)
+        LiveText(row.title, size = SportsType.Title, weight = FontWeight.Black, modifier = Modifier.spokenHeading())
         // Just to read (not a stop): where the team stands, from its league's table.
-        place?.let { LiveText("  ·  $it", color = SportsLook.Dim, size = 12.sp, weight = FontWeight.Bold) }
+        place?.let { LiveText("  ·  $it", color = SportsLook.Dim, size = SportsType.Small, weight = FontWeight.Bold) }
         Spacer(Modifier.weight(1f))
         val ahead = row.events.count { it.state != GameState.POST }
         LiveText(
@@ -424,7 +429,7 @@ private fun RowHeader(row: SportsRow, follows: SportsFollows, place: String? = n
                 SportsRow.Kind.UPCOMING -> sportsText(R.string.sportsui_everything_soonest)
                 else -> sportsText(R.string.sportsui_games_ahead, ahead)
             },
-            color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold
+            color = SportsLook.Dim, size = SportsType.Small, weight = FontWeight.Bold
         )
     }
 }
@@ -462,75 +467,99 @@ internal fun RowCard(
             if (focused) onPreview()
         }
     }
-    val accent = NuvioTheme.colors.Secondary
     val league = SportsCatalog.league(ev.leagueId)
-    val sport = league?.sport ?: Sport.OTHER
-    val sides = ev.ordered(sport)
-    val look = if (sides.size != 2) eventLook(ev, league) else null
-    val premium = look?.premium == true
-    val (round, place) = remember(ev.subtitle) { splitSubtitle(ev) }
+    val sides = ev.ordered(league?.sport ?: Sport.OTHER)
+    val premium = sides.size != 2 && eventLook(ev, league).premium
+    // The size of Home's wide cards.
+    val size = com.nuvio.tv.livetv.ui.rememberHomeWideCardSize()
     Column(
         modifier
-            .width(222.dp)
-            .height(96.dp)
-            .sportsFrame(focused, premium, Color(0xFFFFCE54), radius = 12.dp)
+            .width(size.width)
+            .height(size.height)
+            .sportsFrame(focused, premium, SportsLook.Gold, radius = com.nuvio.tv.ui.components.pageCorner(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
     ) {
-        Row(Modifier.fillMaxWidth().height(24.dp).padding(start = 8.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            EventMark(ev, league, 14.dp)
-            Spacer(Modifier.width(6.dp))
-            OneLine(listOfNotNull(league?.name, round).joinToString(" · "), Color(0xFFB4B9C6), 9.sp, FontWeight.SemiBold, Modifier.weight(1f))
-            CornerBadge(ev, now, playing)
+        RowCardBody(ev, follows, now, use24h, hideScores, channel, playing, focused)
+    }
+}
+
+/**
+ * The inside of a game card in a row ([RowCard]), drawn in a column the size of Home's wide cards inside
+ * [sportsFrame]: Calendar draws its games with it, so they match My Sports.
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.ColumnScope.RowCardBody(
+    ev: SportsEvent,
+    follows: SportsFollows,
+    now: Long,
+    use24h: Boolean,
+    hideScores: Boolean,
+    channel: String?,
+    playing: Boolean,
+    focused: Boolean
+) {
+    val league = SportsCatalog.league(ev.leagueId)
+    val sport = league?.sport ?: Sport.OTHER
+    val sides = ev.ordered(sport)
+    val look = if (sides.size != 2) eventLook(ev, league) else null
+    val premium = look?.premium == true
+    val (round, place) = remember(ev.subtitle) { splitSubtitle(ev) }
+    Row(Modifier.fillMaxWidth().height(24.dp).padding(start = 8.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        EventMark(ev, league, 14.dp)
+        Spacer(Modifier.width(6.dp))
+        OneLine(listOfNotNull(league?.name, round).joinToString(" · "), SportsLook.Soft, SportsType.Tiny, FontWeight.SemiBold, Modifier.weight(1f))
+        CornerBadge(ev, now, playing)
+    }
+    if (sides.size == 2) {
+        val showScore = ev.hasScore && !hideScores
+        val lead = if (showScore) sides.maxByOrNull { it.score?.toDoubleOrNull() ?: 0.0 } else null
+        val tied = showScore && sides[0].score == sides[1].score
+        sides.forEach { side ->
+            TeamBand(
+                eventId = ev.id,
+                side = side,
+                showScore = showScore,
+                dim = showScore && !tied && side != lead,
+                followed = follows.followsTeam(ev.leagueId, side.team.id),
+                // The bands take the card's height between its top and bottom lines.
+                modifier = Modifier.weight(1f),
+                logo = 18.dp, name = SportsType.Small, score = SportsType.Body, extra = null,
+                offenseSport = sport.takeIf { ev.state == GameState.LIVE && !hideScores },
+                inlineRecord = sport == Sport.AMERICAN_FOOTBALL && !hideScores
+            )
         }
-        if (sides.size == 2) {
-            val showScore = ev.hasScore && !hideScores
-            val lead = if (showScore) sides.maxByOrNull { it.score?.toDoubleOrNull() ?: 0.0 } else null
-            val tied = showScore && sides[0].score == sides[1].score
-            sides.forEach { side ->
-                TeamBand(
-                    eventId = ev.id,
-                    side = side,
-                    showScore = showScore,
-                    dim = showScore && !tied && side != lead,
-                    followed = follows.followsTeam(ev.leagueId, side.team.id),
-                    modifier = Modifier.height(24.dp),
-                    logo = 18.dp, name = 11.sp, score = 14.sp, extra = null,
-                    offenseSport = sport.takeIf { ev.state == GameState.LIVE && !hideScores },
-                    inlineRecord = sport == Sport.AMERICAN_FOOTBALL && !hideScores
-                )
-            }
-        } else if (look != null) {
-            val c = bandColor(look.color)
-            Box(
-                Modifier.fillMaxWidth().height(48.dp)
-                    .background(Brush.horizontalGradient(0f to c.copy(alpha = 0.92f), 0.72f to c.copy(alpha = 0.25f), 1f to c.copy(alpha = 0.04f)))
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Column {
-                    look.label?.let { LiveText(it, color = if (premium) Color(0xFFFFCE54) else Color.White.copy(alpha = 0.7f), size = 7.sp, weight = FontWeight.Black) }
-                    LiveText(look.headline, color = look.text, size = 15.sp, weight = FontWeight.Black, maxLines = 1, marquee = focused)
-                }
+    } else if (look != null) {
+        val c = bandColor(look.color)
+        Box(
+            Modifier.fillMaxWidth().weight(1f)
+                .background(Brush.horizontalGradient(0f to c.copy(alpha = 0.92f), 0.72f to c.copy(alpha = 0.25f), 1f to c.copy(alpha = 0.04f)))
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Column {
+                look.label?.let { LiveText(it, color = if (premium) SportsLook.Gold else NuvioColors.TextPrimary.copy(alpha = 0.7f), size = SportsType.Tiny, weight = FontWeight.Black) }
+                LiveText(look.headline, color = look.text, size = SportsType.Title, weight = FontWeight.Black, maxLines = 1, marquee = focused)
             }
         }
-        Row(Modifier.fillMaxWidth().weight(1f).padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            LiveText(whenLabel(ev, now, use24h, hideScores), color = Color.White, size = 9.sp, weight = FontWeight.Black)
-            Box(Modifier.weight(1f)) {
-                (place ?: ev.note)?.let { OneLine(" · $it", SportsLook.Dim, 9.sp) }
-            }
-            channel?.let {
-                LiveText(
-                    it,
-                    modifier = Modifier.widthIn(max = 72.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 5.dp, vertical = 1.dp),
-                    color = Color.White, size = 8.sp, weight = FontWeight.Black, maxLines = 1
-                )
-            }
+    }
+    Row(Modifier.fillMaxWidth().height(24.dp).padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        LiveText(whenLabel(LocalContext.current, ev, now, use24h, hideScores), color = NuvioColors.TextPrimary, size = SportsType.Tiny, weight = FontWeight.Black)
+        Box(Modifier.weight(1f)) {
+            (place ?: ev.note)?.let { OneLine(" · $it", SportsLook.Dim, SportsType.Tiny) }
+        }
+        channel?.let {
+            LiveText(
+                it,
+                modifier = Modifier.widthIn(max = 72.dp).clip(RoundedCornerShape(5.dp)).background(NuvioColors.TextPrimary.copy(alpha = 0.1f)).padding(horizontal = 5.dp, vertical = 1.dp),
+                color = NuvioColors.TextPrimary, size = SportsType.Tiny, weight = FontWeight.Black, maxLines = 1
+            )
         }
     }
 }
@@ -543,8 +572,8 @@ private fun CornerBadge(ev: SportsEvent, now: Long, playing: Boolean) {
     when {
         playing -> PlayingBadge()
         rec -> RecBadge()
-        ev.state == GameState.LIVE -> SportsBadge("● " + sportsText(R.string.sportsui_live), SportsLook.Live, Color.White)
-        ev.state == GameState.PRE -> when (dayWord(ev.startMs, now)) {
+        ev.state == GameState.LIVE -> SportsBadge("● " + sportsText(R.string.sportsui_live), SportsLook.Live, NuvioColors.TextPrimary)
+        ev.state == GameState.PRE -> when (dayWord(LocalContext.current, ev.startMs, now)) {
             sportsText(R.string.sportsui_today) -> OutlineBadge(sportsText(R.string.sportsui_today_caps), colors.Secondary)
             sportsText(R.string.sportsui_tomorrow) -> OutlineBadge(sportsText(R.string.sportsui_tomorrow_caps), colors.Secondary)
             else -> Unit
@@ -559,7 +588,7 @@ private fun OutlineBadge(text: String, color: Color) {
     LiveText(
         text,
         modifier = Modifier.clip(shape).background(color.copy(alpha = 0.16f)).border(1.dp, color.copy(alpha = 0.6f), shape).padding(horizontal = 5.dp, vertical = 1.dp),
-        color = Color.White, size = 8.sp, weight = FontWeight.Black
+        color = NuvioColors.TextPrimary, size = SportsType.Tiny, weight = FontWeight.Black
     )
 }
 
@@ -588,6 +617,7 @@ private fun HeroCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     val accent = NuvioTheme.colors.Secondary
+    val context = androidx.compose.ui.platform.LocalContext.current
     val league = SportsCatalog.league(ev.leagueId)
     val sport = league?.sport ?: Sport.OTHER
     val sides = ev.ordered(sport)
@@ -595,11 +625,18 @@ private fun HeroCard(
     val look = if (sides.size != 2) eventLook(ev, league) else null
     val label = when {
         ev.state == GameState.LIVE -> "● " + sportsText(R.string.sportsui_live_now)
-        ev.state == GameState.POST -> sportsText(R.string.sportsui_final_day, dayWord(ev.startMs, now).uppercase())
-        mine != null -> sportsText(R.string.sportsui_next_for, mine.team.name.uppercase(), dayWord(ev.startMs, now).uppercase())
-        else -> sportsText(R.string.sportsui_coming_up_day, dayWord(ev.startMs, now).uppercase())
+        ev.state == GameState.POST -> sportsText(R.string.sportsui_final_day, dayWord(LocalContext.current, ev.startMs, now).uppercase())
+        mine != null -> sportsText(R.string.sportsui_next_for, mine.team.name.uppercase(), dayWord(LocalContext.current, ev.startMs, now).uppercase())
+        else -> sportsText(R.string.sportsui_coming_up_day, dayWord(LocalContext.current, ev.startMs, now).uppercase())
     }
     val (round, place) = remember(ev.subtitle) { splitSubtitle(ev) }
+    // The round or week in the language on screen, from the event's own number when the feed gave
+    // one; otherwise the part split out of the subtitle ("Matchday …" has no number to rebuild from).
+    val roundText = when {
+        ev.round != null -> context.getString(R.string.iptv_sports_round, ev.round)
+        ev.week != null -> context.getString(R.string.iptv_sports_week, ev.week)
+        else -> round
+    }
     Box(
         modifier
             .sportsFrame(focused, false, accent, radius = 16.dp)
@@ -613,6 +650,7 @@ private fun HeroCard(
                 }
             }
             .combinedClickable(
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
@@ -625,7 +663,7 @@ private fun HeroCard(
             val b = bandColor(teamColor(sides[1].team))
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight().background(Brush.horizontalGradient(0f to a.copy(alpha = 0.98f), 0.7f to a.copy(alpha = 0.75f), 1f to a.copy(alpha = 0.45f))))
-                Box(Modifier.width(2.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.35f)))
+                Box(Modifier.width(2.dp).fillMaxHeight().background(NuvioPrimitives.black.copy(alpha = 0.35f)))
                 Box(Modifier.weight(1f).fillMaxHeight().background(Brush.horizontalGradient(0f to b.copy(alpha = 0.45f), 0.3f to b.copy(alpha = 0.75f), 1f to b.copy(alpha = 0.98f))))
             }
         } else if (look != null) {
@@ -633,60 +671,63 @@ private fun HeroCard(
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to c.copy(alpha = 0.98f), 0.7f to c.copy(alpha = 0.55f), 1f to c.copy(alpha = 0.25f))))
         }
         // A soft dark fade at the bottom, for the details line.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(46.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(46.dp).background(Brush.verticalGradient(listOf(Color.Transparent, NuvioPrimitives.black.copy(alpha = 0.55f)))))
 
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LiveText(
                     label,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (ev.state == GameState.LIVE) SportsLook.Live else Color.Black.copy(alpha = 0.4f)).padding(horizontal = 8.dp, vertical = 2.dp),
-                    color = Color.White, size = 10.sp, weight = FontWeight.Black
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (ev.state == GameState.LIVE) SportsLook.Live else NuvioPrimitives.black.copy(alpha = 0.4f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = NuvioColors.TextPrimary, size = SportsType.Tiny, weight = FontWeight.Black
                 )
-                if (reminded) LiveText("  🔔", size = 11.sp)
+                if (reminded) LiveText("  🔔", size = SportsType.Small)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(NuvioPrimitives.black.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                     EventMark(ev, league, 22.dp)
                 }
             }
             Spacer(Modifier.weight(1f))
             if (sides.size == 2) {
                 val showScore = ev.hasScore && !hideScores
+                val upright = com.nuvio.tv.mobile.MobileMode.scaffoldShown
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (upright) HeroTeamUpright(sides[0], sport, ev.state == GameState.LIVE, hideScores, Modifier.weight(1f))
+                    else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         TeamLogo(sides[0].team, 50.dp)
                         Spacer(Modifier.width(10.dp))
                         HeroTeamName(sides[0], sport, ev.state == GameState.LIVE, hideScores, Alignment.Start, Modifier.weight(1f, fill = false))
                     }
                     Box(
-                        Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 12.dp, vertical = 4.dp),
+                        Modifier.clip(RoundedCornerShape(10.dp)).background(NuvioPrimitives.black.copy(alpha = 0.45f)).padding(horizontal = 12.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (showScore) ScoreLabel(ev.id, "${sides[0].score} – ${sides[1].score}", dim = false, size = 24.sp)
-                        else LiveText(if (sport.homeFirst) "VS" else "AT", color = Color.White, size = 14.sp, weight = FontWeight.Black)
+                        if (showScore) ScoreLabel(ev.id, "${sides[0].score} – ${sides[1].score}", dim = false, size = SportsType.Headline)
+                        else LiveText(if (sport.homeFirst) "VS" else "AT", color = NuvioColors.TextPrimary, size = SportsType.Body, weight = FontWeight.Black)
                     }
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                    if (upright) HeroTeamUpright(sides[1], sport, ev.state == GameState.LIVE, hideScores, Modifier.weight(1f))
+                    else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                         HeroTeamName(sides[1], sport, ev.state == GameState.LIVE, hideScores, Alignment.End, Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(10.dp))
                         TeamLogo(sides[1].team, 50.dp)
                     }
                 }
             } else if (look != null) {
-                look.label?.let { LiveText(it, color = if (look.premium) Color(0xFFFFCE54) else Color.White.copy(alpha = 0.75f), size = 10.sp, weight = FontWeight.Black) }
-                LiveText(look.headline, color = look.text, size = 30.sp, weight = FontWeight.Black, maxLines = 1, marquee = focused)
+                look.label?.let { LiveText(it, color = if (look.premium) SportsLook.Gold else NuvioColors.TextPrimary.copy(alpha = 0.75f), size = SportsType.Tiny, weight = FontWeight.Black) }
+                LiveText(look.headline, color = look.text, size = SportsType.Big, weight = FontWeight.Black, maxLines = 1, marquee = focused)
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OneLine(
-                    listOfNotNull(league?.name, round, whenLabel(ev, now, use24h, hideScores), place, channel).joinToString("  ·  "),
-                    Color.White, 12.sp, FontWeight.SemiBold, Modifier.weight(1f)
+                    listOfNotNull(league?.name, round, whenLabel(LocalContext.current, ev, now, use24h, hideScores), place, channel).joinToString("  ·  "),
+                    NuvioColors.TextPrimary, SportsType.Small, FontWeight.SemiBold, Modifier.weight(1f)
                 )
                 if (count > 1) {
                     Spacer(Modifier.width(10.dp))
-                    if (focused) LiveText("◀ ▶  ", color = Color.White.copy(alpha = 0.7f), size = 10.sp, weight = FontWeight.Bold)
+                    if (focused) LiveText("◀ ▶  ", color = NuvioColors.TextPrimary.copy(alpha = 0.7f), size = SportsType.Tiny, weight = FontWeight.Bold)
                     repeat(count) { i ->
                         Box(
                             Modifier.padding(horizontal = 2.dp).size(if (i == index) 8.dp else 6.dp).clip(RoundedCornerShape(4.dp))
-                                .background(if (i == index) Color.White else Color.White.copy(alpha = 0.35f))
+                                .background(if (i == index) NuvioColors.TextPrimary else NuvioColors.TextPrimary.copy(alpha = 0.35f))
                         )
                     }
                 }
@@ -695,36 +736,29 @@ private fun HeroCard(
     }
 }
 
+/** A team on the big card of an upright phone: its name under its logo, where the whole half is its own. */
+@Composable
+private fun HeroTeamUpright(side: Side, sport: Sport, live: Boolean, hideScores: Boolean, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        TeamLogo(side.team, 50.dp)
+        Spacer(Modifier.height(4.dp))
+        HeroTeamName(side, sport, live, hideScores, Alignment.CenterHorizontally, Modifier)
+    }
+}
+
 // ------------------------------------------------------------------ the top bar
 
 /** A league's own button on the top bar: its logo (or short name) and name. */
 @Composable
 internal fun LeagueChip(league: League, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
-    Row(
-        modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(
-                when {
-                    selected -> NuvioTheme.colors.Secondary
-                    focused -> SportsLook.CardRaised
-                    else -> SportsLook.Card
-                }
-            )
-            .border(if (focused) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, SportsLook.Border), shape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(start = 5.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
-            LeagueMark(league, 18.dp)
-        }
-        Spacer(Modifier.width(6.dp))
-        LiveText(league.short.takeIf { it.length <= 8 } ?: league.name, color = if (selected) NuvioTheme.colors.OnSecondary else Color.White, size = 12.sp, weight = FontWeight.ExtraBold, maxLines = 1)
-    }
+    // Nuvio's tab (ui/components/NuvioTabs.kt), with the league's logo before its name.
+    com.nuvio.tv.ui.components.NuvioTab(
+        text = league.short.takeIf { it.length <= 8 } ?: league.name,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        leading = { LeagueMark(league, 20.dp) }
+    )
 }
 
 /** The thin line between groups of buttons on the top bar. */

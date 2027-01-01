@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">Nuvio</string>
     <string name="tv_channel_continue_watching">متابعة المشاهدة</string>
     <string name="type_movies">أفلام</string>
     <string name="type_movie">فيلم</string>
@@ -110,8 +109,8 @@
     <string name="error_state_possible_fix">حل محتمل: %1$s</string>
     <string name="error_state_fix_retry_soon">حاول مجددًا بعد قليل.</string>
     <string name="error_state_issue_no_metadata_any_addon">تعذر تحميل تفاصيل هذا المُعرِّف لأن أيًّا من الإضافات المثبتة لم توفر بيانات وصفية.</string>
-    <string name="error_state_fix_no_metadata_any_addon">جرب إضافة أخرى، أو عطّل تفضيل جلب بيانات الإضافات الخارجية في إعدادات التخطيط، أو تأكد أن هناك إضافة مثبتة تدعم هذا المُعرِّف.</string>
-    <string name="error_state_prefix_no_supported_metadata">لا توجد إضافة مثبتة تدعم البيانات الوصفية لـ </string>
+    <string name="error_state_fix_no_metadata_any_addon">جرب إضافة أخرى، أو عطّل تفضيل جلب بيانات الإضافات الخارجية في إعدادات محتوى الرئيسية، أو تأكد أن هناك إضافة مثبتة تدعم هذا المُعرِّف.</string>
+    <string name="error_state_prefix_no_supported_metadata">"لا توجد إضافة مثبتة تدعم البيانات الوصفية لـ "</string>
     <string name="error_state_prefix_no_addon_for_id">لا توجد إضافة مثبتة قادرة على توفير بيانات وصفية للمُعرِّف=</string>
     <string name="error_state_fix_no_supported_metadata">ثبت أو حدث إضافة تدعم هذا النوع من المحتوى، ثم أعد المحاولة.</string>
     <string name="error_state_prefix_tried_meta_addons">تمت تجربة إضافات البيانات الوصفية:</string>
@@ -225,7 +224,9 @@
 
     <!-- MetaDetailsViewModel -->
     <string name="detail_added_to_library">تمت الإضافة للمكتبة</string>
+    <string name="cd_in_library">في المكتبة</string>
     <string name="detail_removed_from_library">تمت الإزالة من المكتبة</string>
+    <string name="library_added_to_status">تمت الإضافة إلى %1$s</string>
     <string name="detail_episode_marked_watched">تم تعليم الحلقة كمشاهَدة</string>
     <string name="detail_episode_marked_unwatched">تم تعليم الحلقة كغير مشاهَدة</string>
     <string name="detail_episode_marked_rewatched">تم تعليم الحلقة كمُعاد مشاهدتها</string>
@@ -346,8 +347,8 @@
     <string name="appearance_font_dialog_title">اختيار الخط</string>
 
     <!-- ThemeSettingsScreen -->
-    <string name="appearance_title">المظهر</string>
-    <string name="appearance_subtitle">اختر مظهر الألوان واللغة والخط</string>
+    <string name="appearance_title">السمات والمظهر</string>
+    <string name="appearance_subtitle">سمتك، وشكل كل جزء من التطبيق</string>
     <string name="appearance_color_theme">سمة الألوان</string>
     <string name="appearance_color_theme_subtitle">اختر لون التمييز للتطبيق</string>
     <string name="theme_color_crimson">القرمزي</string>
@@ -378,14 +379,10 @@
     <string name="custom_theme_remote_hint">← → ضبط   ·   ↑ ↓ تنقّل   ·   اضغط مطولًا لضبط أسرع</string>
     <string name="custom_theme_preview">معاينة</string>
     <string name="custom_theme_preview_ring">العنصر المُركَّز عليه</string>
-    <string name="appearance_amoled_mode">وضع AMOLED</string>
     <string name="appearance_amoled_mode_subtitle">استخدام اللون الأسود الخالص لخلفيات التطبيق</string>
-    <string name="appearance_amoled_surfaces_mode">أسطح سوداء حالكة</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">جعل البطاقات، والألواح، والحاويات باللون الأسود الحالك أيضًا</string>
     <string name="appearance_startup_splash">شاشة البداية</string>
     <string name="appearance_startup_splash_subtitle">إظهار الشعار ومؤشر التحميل بعد اختيار الملف الشخصي</string>
-    <string name="appearance_font_and_language">الخط واللغة</string>
-    <string name="appearance_font_and_language_subtitle">اختر نوع الخط واللغة المستخدمَين في التطبيق</string>
     <string name="cd_selected">محدد</string>
 
     <!-- AboutScreen -->
@@ -406,7 +403,7 @@
     <string name="about_licenses_attributions">التراخيص والإسناد</string>
     <string name="about_licenses_attributions_subtitle">مصادر البيانات وشكر المساهمين وتراخيص Android</string>
     <string name="licenses_attributions_title">التراخيص والإسناد</string>
-    <string name="licenses_attributions_subtitle">مزودو البيانات وإسناد الخدمات وتراخيص تشغيل Android التي يستخدمها Nuvio TV.</string>
+    <string name="licenses_attributions_subtitle">مزودو البيانات وإسناد الخدمات وتراخيص تشغيل Android التي يستخدمها Nuvio Launcher.</string>
     <string name="licenses_attributions_section_app">ترخيص التطبيق</string>
     <string name="licenses_attributions_section_data">البيانات والخدمات</string>
     <string name="licenses_attributions_section_playback">تراخيص تشغيل Android</string>
@@ -435,7 +432,6 @@
     <string name="settings_account">الحساب</string>
     <string name="settings_profiles">الملفات الشخصية</string>
     <string name="settings_layout">التخطيط</string>
-    <string name="settings_integration">الخدمات المرتبطة</string>
     <string name="settings_playback">التشغيل</string>
     <string name="settings_advanced">متقدم</string>
     <string name="settings_advanced_subtitle">الأداء، التنقل، ذاكرة التخزين المؤقت، والتشخيصات</string>
@@ -539,14 +535,12 @@
     <string name="advanced_remember_last_profile_subtitle">تذكر آخر ملف شخصي تم اختياره عند بدء التشغيل</string>
     <string name="confirm_exit_toast">اضغط زر الرجوع مرة أخرى للخروج</string>
     <string name="settings_debug">تصحيح الأخطاء</string>
-    <string name="settings_account_section_subtitle">الحساب وحالة المزامنة</string>
     <string name="account_stat_addons">إضافات</string>
     <string name="account_stat_plugins">ملحقات</string>
     <string name="account_stat_library">مكتبة</string>
     <string name="account_stat_progress">التقدم</string>
     <string name="account_stat_watched">المشاهَد</string>
     <string name="settings_integrations_section">الخدمات المرتبطة</string>
-    <string name="settings_integrations_section_subtitle">إدارة الخدمات المرتبطة المتاحة</string>
     <string name="settings_tmdb_subtitle">عناصر التحكم في إثراء البيانات الوصفية</string>
     <string name="settings_mdblist_subtitle">مزوّدو التقييمات الخارجية</string>
     <string name="settings_animeskip_subtitle">أوقات تخطي مقدمة الأنمي والخاتمة</string>
@@ -623,7 +617,6 @@
     <string name="playback_mpv_decoding_label">فك ترميز MPV</string>
     <string name="playback_network_label">الشبكة</string>
     <string name="sub_languages_label">اللغات</string>
-    <string name="sub_style_label">النمط</string>
     <string name="autoplay_selected_count">تم تحديد %1$d</string>
     <!-- PlaybackSettingsSections -->
     <string name="playback_loading_overlay">شاشة التحميل</string>
@@ -704,6 +697,7 @@
     <string name="playback_chapter_title_sub">إظهار اسم الفصل الحالي فوق شريط التقدم.</string>
     <string name="audio_autoplay_trailers">تشغيل الإعلانات تلقائيًا</string>
     <string name="audio_autoplay_trailers_sub">تشغيل الإعلانات تلقائيًا في شاشتي التفاصيل وما بعد التشغيل.</string>
+    <string name="audio_autoplay_trailers_sub_direct_only">تشغيل الإعلانات تلقائيًا في شاشتي التفاصيل وما بعد التشغيل. يتطلب استخدام إضافة للبيانات الوصفية توفّر بثًا مباشرًا للإعلانات، ولا يمكن تشغيل إعلانات YouTube في هذه النسخة.</string>
     <string name="audio_trailer_delay">تأخير بدء الإعلان</string>
     <string name="audio_section">الصوت</string>
     <string name="audio_lang_default">الافتراضي (من ملف الوسائط)</string>
@@ -823,7 +817,7 @@
     <string name="sub_font_serif">Serif</string>
     <string name="sub_font_mono">Monospace</string>
     <string name="sub_font_import">استيراد من الهاتف</string>
-    <string name="sub_font_import_desc">أضف خطًا بصيغة .ttf أو .otf حتى 10 م.ب. الخطوط المستوردة تبقى على هذا التلفاز.</string>
+    <string name="sub_font_import_desc">أضف خطًا بصيغة .ttf أو .otf حتى 10 م.ب. الخطوط المستوردة تبقى على هذا الجهاز.</string>
     <string name="sub_font_import_qr">امسح بهاتفك لإضافة خط بصيغة .ttf أو .otf</string>
     <string name="sub_font_missing">الخط غير متاح على هذا الجهاز. يُستخدم الخط الافتراضي.</string>
     <string name="sub_font_remove">إزالة %1$s</string>
@@ -907,8 +901,6 @@
     <string name="autoplay_invalid_regex">نمط Regex غير صالح</string>
 
     <!-- LayoutSettingsScreen -->
-    <string name="layout_title">إعدادات التخطيط</string>
-    <string name="layout_subtitle">ضبط تخطيط الصفحة الرئيسية وظهور المحتوى وسلوك البطاقات.</string>
     <string name="layout_classic">عرض كلاسيكي</string>
     <string name="layout_grid">عرض شبكي</string>
     <string name="layout_modern">عرض حديث</string>
@@ -916,25 +908,16 @@
     <string name="layout_grid_desc">تصفح كل شيء في شبكة رأسية مع قسم محتوى مميز</string>
     <string name="layout_modern_desc">قسم مميز ثابت مع صف نشط واحد لتصفح أسرع</string>
     <string name="layout_section_home">تخطيط الشاشة الرئيسية</string>
-    <string name="layout_section_home_desc">اختر بنية الصفحة ومصدر المحتوى المميز.</string>
     <string name="layout_landscape_posters">وضع البطاقات الأفقية</string>
     <string name="layout_landscape_posters_sub">استخدام البطاقات الأفقية في كل مكان.</string>
     <string name="layout_hero_catalogs">قوائم المحتوى المميز</string>
     <string name="layout_hero_catalogs_sub">اختر قائمة واحدة أو أكثر للمحتوى المميز.</string>
     <string name="layout_section_content">محتوى الرئيسية</string>
     <string name="layout_section_content_desc">التحكم في ما يظهر في الرئيسية والبحث.</string>
-    <string name="layout_section_sidebar">الشريط الجانبي والتنقل</string>
-    <string name="layout_section_sidebar_desc">نمط الشريط الجانبي وموضع ظهور استكشاف.</string>
-    <string name="layout_section_card_depth_desc">إضاءة الحواف واللمعان على بطاقات الصور.</string>
-    <string name="layout_section_custom_poster_desc">استخدام صور من خدمة ملصقات خارجية.</string>
-    <string name="layout_collapse_sidebar">طي الشريط الجانبي</string>
-    <string name="layout_collapse_sidebar_sub">إخفاء الشريط الجانبي تلقائيًا؛ وإظهاره عند التركيز.</string>
-    <string name="layout_hide_floating_pill">إخفاء مؤشر التنقل العائم</string>
-    <string name="layout_hide_floating_pill_sub">إخفاء مؤشر التنقل العائم على الشاشة الرئيسية.</string>
+    <string name="layout_hide_calendar_sub">إزالة التقويم من الشريط الجانبي.</string>
+    <string name="layout_hide_calendar">إخفاء التقويم</string>
     <string name="layout_modern_sidebar">شريط جانبي حديث</string>
-    <string name="layout_modern_sidebar_sub">تفعيل التنقل عبر شريط جانبي عائم.</string>
     <string name="layout_modern_sidebar_blur">تمويه الشريط الجانبي الحديث</string>
-    <string name="layout_modern_sidebar_blur_sub">تفعيل تأثير التمويه على أسطح الشريط الجانبي الحديث.</string>
     <string name="layout_fullscreen_hero_backdrop">خلفية المحتوى المميز بملء الشاشة</string>
     <string name="layout_fullscreen_hero_backdrop_sub">توسيع خلفية المحتوى المميز لتملأ الشاشة بأكملها.</string>
     <string name="layout_classic_focus_gradient">تدرج لوني للعنصر المُركَّز عليه</string>
@@ -956,12 +939,13 @@
     <string name="layout_addon_name_sub">إظهار اسم المصدر تحت عناوين القوائم.</string>
     <string name="layout_catalog_type">إظهار نوع القوائم</string>
     <string name="layout_catalog_type_sub">إظهار لاحقة النوع بجانب اسم القائمة (فيلم/مسلسل).</string>
+    <string name="layout_collection_item_preview">معاينة عناصر المجموعة</string>
+    <string name="layout_collection_item_preview_sub">عرض معلومات العنوان المحدد بجانب الشبكة عند استخدام علامات التبويب في المجموعة.</string>
     <string name="layout_hide_unreleased">إخفاء المحتوى الذي لم يصدر بعد</string>
     <string name="layout_hide_unreleased_sub">إخفاء الأفلام والمسلسلات التي لم تُصدر بعد.</string>
     <string name="layout_section_detail">صفحة التفاصيل</string>
     <string name="layout_section_detail_desc">إعدادات شاشات التفاصيل والحلقات.</string>
     <string name="layout_section_streams">المصادر</string>
-    <string name="layout_section_streams_desc">إعدادات عرض نتائج المصادر ولوحات مصادر المشغّل.</string>
     <string name="layout_section_continue_watching">متابعة المشاهدة</string>
     <string name="layout_section_continue_watching_desc">إعدادات قسم متابعة المشاهدة.</string>
     <string name="layout_use_episode_thumbnails_cw">استخدام صور الحلقات المصغرة في متابعة المشاهدة</string>
@@ -972,8 +956,8 @@
     <string name="layout_season_posters_sub">اعرض المواسم كملصقات بدل تبويبات نصية عند توفرها.</string>
     <string name="layout_blur_unwatched">تمويه الحلقات غير المشاهدة</string>
     <string name="layout_blur_unwatched_sub">تمويه صور الحلقات حتى تشاهدها لتجنب حرق الأحداث.</string>
-    <string name="layout_episode_options_overlay">نافذة خيارات الحلقة</string>
-    <string name="layout_episode_options_overlay_sub">اختر المظهر المعروض عند الضغط مطولًا على حلقة.</string>
+    <string name="layout_episode_options_overlay">"خلفية قائمة الحلقة"</string>
+    <string name="layout_episode_options_overlay_sub">"ما يظهر خلف القائمة عند الضغط مطولًا على حلقة"</string>
     <string name="layout_episode_options_overlay_none">بدون</string>
     <string name="layout_episode_options_overlay_none_desc">استخدام التدرج بملء الشاشة دون صورة الحلقة.</string>
     <string name="layout_episode_options_overlay_artwork">صورة</string>
@@ -988,6 +972,8 @@
     <string name="layout_next_up_furthest_episode_sub">يحدد الحلقة التالية بناءً على أبعد حلقة شاهدتها. أوقف هذا الخيار عند إعادة مشاهدة المسلسل ليعتمد على آخر حلقة شاهدتها.</string>
     <string name="layout_show_unaired_next_up">إظهار الحلقات غير المعروضة بعد</string>
     <string name="layout_show_unaired_next_up_sub">إظهار الحلقات القادمة في متابعة المشاهدة قبل موعد عرضها.</string>
+    <string name="layout_show_premieres_in_cw_sub">إظهار الحلقة الأولى من المسلسلات الجديدة في مكتبتك ضمن متابعة المشاهدة.</string>
+    <string name="layout_show_premieres_in_cw">إظهار العروض الأولى في متابعة المشاهدة</string>
     <string name="layout_cw_sort_mode">طريقة الترتيب</string>
     <string name="layout_cw_sort_mode_sub">كيفية ترتيب عناصر متابعة المشاهدة</string>
     <string name="layout_cw_sort_default">الافتراضي</string>
@@ -1020,14 +1006,14 @@
     <string name="layout_autoplay_trailer">تشغيل الإعلان تلقائيًا</string>
     <string name="layout_autoplay_trailer_expanded">تشغيل الإعلان تلقائيًا في البطاقة الممتدة</string>
     <string name="layout_autoplay_trailer_sub">تشغيل الإعلان تلقائيًا للمحتوى المُركَّز عليه عند توفره.</string>
+    <string name="layout_autoplay_trailer_sub_direct_only">تشغيل معاينة الإعلان للمحتوى المُركَّز عليه عند توفره. يتطلب استخدام إضافة للبيانات الوصفية توفّر بثًا مباشرًا للإعلانات، ولا يمكن تشغيل إعلانات YouTube في هذه النسخة.</string>
     <string name="layout_autoplay_trailer_expanded_sub">تشغيل الإعلان داخل البطاقة الممتدة عند توفره.</string>
+    <string name="layout_autoplay_trailer_expanded_sub_direct_only">تشغيل الإعلان داخل البطاقة الممتدة عند توفره. يتطلب استخدام إضافة للبيانات الوصفية توفّر بثًا مباشرًا للإعلانات، ولا يمكن تشغيل إعلانات YouTube في هذه النسخة.</string>
     <string name="layout_trailer_muted">تشغيل الإعلان بدون صوت</string>
     <string name="layout_trailer_muted_sub_preview">كتم صوت الإعلان أثناء المعاينة التلقائية.</string>
     <string name="layout_trailer_muted_sub_expanded">كتم صوت الإعلان في البطاقات الممتدة.</string>
     <string name="layout_trailer_continue_in_details">متابعة الإعلان في التفاصيل</string>
     <string name="layout_trailer_continue_in_details_sub">أبقِ الإعلان مشغّلًا عند فتح صفحة التفاصيل.</string>
-    <string name="layout_section_card_style">بطاقة الملصق</string>
-    <string name="layout_section_card_style_desc">ضبط عرض البطاقة وانحناء زواياها.</string>
     <string name="layout_open">مفتوح</string>
     <string name="layout_closed">مغلق</string>
     <string name="layout_trailer_location">موقع تشغيل الإعلان في الواجهة الحديثة</string>
@@ -1048,7 +1034,7 @@
     <string name="layout_preset_pill">كبسولة</string>
     <string name="layout_card_width">العرض</string>
     <string name="layout_card_radius">نصف قطر الزاوية</string>
-    <string name="layout_reset_default">استعادة الإعدادات الافتراضية</string>
+    <string name="layout_reset_default">استعادة الافتراضي</string>
     <string name="layout_custom">مخصص</string>
     <string name="layout_custom_poster_title">مصدر الملصقات المخصصة</string>
     <string name="layout_custom_poster_description">قدّم نمط رابط ملصق من خدمة خارجية. وإذا لم تتوفر قيمة لأي عنصر نائب لعنوان معيّن، يُستخدم الملصق الأصلي.</string>
@@ -1065,6 +1051,8 @@
     <string name="layout_custom_poster_screen_tv_recommendations">توصيات التلفاز</string>
     <string name="layout_always_show_landscape_clearlogo">إظهار الخلفية مع الشعار دائمًا للملصقات الأفقية</string>
     <string name="layout_always_show_landscape_clearlogo_sub">تجاهل الملصق الأفقي من الإضافة واستخدام الخلفية مع الشعار الشفاف بدلًا منه.</string>
+    <string name="layout_show_library_badge_sub">وضع شارة على شكل إشارة مرجعية على ملصقات العناوين الموجودة في مكتبتك.</string>
+    <string name="layout_show_library_badge">إظهار شارة \"في المكتبة\"</string>
     <string name="layout_hero_description_auto_scroll">التمرير التلقائي للأوصاف</string>
     <string name="layout_hero_description_auto_scroll_sub">تمرير الأوصاف الطويلة ببطء في الشاشة الرئيسية بدلًا من قصّها.</string>
     <string name="web_custom_poster_title">مصدر الملصقات المخصصة</string>
@@ -1302,7 +1290,7 @@
     <!-- TraktScreen -->
     <string name="trakt_description">مزامنة قائمة المشاهدة وتقدّم المشاهدة ومتابعة المشاهدة وتسجيلات المشاهدة وقوائمك الشخصية مع Trakt.</string>
     <string name="trakt_connected_as">متصل باسم %1$s</string>
-    <string name="trakt_awaiting_instruction">اذهب إلى trakt.tv/activate وأدخل هذا الرمز:</string>
+    <string name="trakt_awaiting_instruction">اذهب إلى auth.trakt.tv/activate وأدخل هذا الرمز:</string>
     <string name="trakt_waiting_approval">بانتظار الموافقة…</string>
     <string name="qr_login_approved">تمت الموافقة على الدخول. جارٍ إنهاء تسجيل الدخول…</string>
     <string name="qr_login_pending">بانتظار الموافقة على هاتفك…</string>
@@ -1364,13 +1352,6 @@
     <string name="debug_sync_code_subtitle">إظهار أزرار إنشاء/إدخال رمز المزامنة في إعدادات الحساب</string>
     <string name="debug_buffer_logs_title">تفعيل سجلات BUFFER</string>
     <string name="debug_buffer_logs_subtitle">إرسال تشخيصات دورية للمخزن المؤقت في المشغل إلى logcat (معطّل افتراضيًا)</string>
-    <string name="debug_section_account">الحساب</string>
-    <string name="debug_manual_signin_title">تسجيل دخول يدوي</string>
-    <string name="debug_manual_signin_subtitle">تسجيل الدخول بالبريد الإلكتروني وكلمة المرور (Supabase auth)</string>
-    <string name="debug_email_placeholder">البريد الإلكتروني</string>
-    <string name="debug_password_placeholder">كلمة المرور</string>
-    <string name="debug_signing_in">جارٍ تسجيل الدخول\u2026</string>
-    <string name="debug_sign_in">تسجيل الدخول</string>
     <string name="debug_error_dialog_title">خطأ في التشغيل</string>
     <string name="debug_error_dialog_subtitle">حدث خطأ أثناء التشغيل.\n\nخطأ: خطأ تجريبي محاكًى - هذا ليس فشلًا حقيقيًا. المصدر أعاد رمز HTTP 503 (الخدمة غير متوفرة).</string>
     <string name="debug_dismiss">إغلاق</string>
@@ -1382,8 +1363,6 @@
     <string name="debug_generating_library">جارٍ الإنشاء\u2026</string>
 
     <!-- ProfileSettingsContent -->
-    <string name="profile_title">الملفات الشخصية</string>
-    <string name="profile_subtitle">إدارة ملفات المستخدمين لهذا الحساب</string>
     <string name="profile_manage_button">إدارة الملفات الشخصية</string>
     <string name="profile_manage_title">إدارة الملفات الشخصية</string>
     <string name="profile_manage_subtitle">حدد ملفًا شخصيًا لتعديله أو التبديل إليه أو إنشاء ملف جديد</string>
@@ -1623,6 +1602,8 @@
     <string name="player_error_title">خطأ في التشغيل</string>
     <string name="player_go_back">رجوع</string>
     <string name="player_switch_to_mpv">التبديل إلى مشغّل MPV</string>
+    <string name="player_play_without_audio">تشغيل الفيديو بلا صوت</string>
+    <string name="player_audio_unavailable_hint">تعذّر فك تشفير المسار الصوتي لهذا البث لأن مفتاح DRM مفقود. ما زال بإمكانك مشاهدة الفيديو بلا صوت.</string>
     <string name="player_speed_title">سرعة التشغيل</string>
     <string name="player_more_actions_title">إجراءات إضافية</string>
     <string name="player_more_speed">سرعة التشغيل</string>
@@ -1639,6 +1620,7 @@
     <string name="stream_info_filename">اسم الملف</string>
     <string name="stream_info_size">الحجم</string>
     <string name="stream_info_codec">الترميز</string>
+    <string name="stream_info_dolby_vision">Dolby Vision</string>
     <string name="stream_info_resolution">الدقة</string>
     <string name="stream_info_frame_rate">معدل الإطارات</string>
     <string name="stream_info_bitrate">معدل البت</string>
@@ -1891,7 +1873,6 @@
     <string name="library_type_all">الكل</string>
     <string name="library_empty_local_hint">غيّر الفلاتر أو ابدأ بحفظ مفضّلاتك لتظهر هنا</string>
     <string name="library_empty_simkl_hint">غيّر الفلاتر أو استخدم + في التفاصيل لإضافة عناصر إلى حالة Simkl</string>
-    <string name="library_empty_title">لا توجد عناصر للعرض</string>
     <string name="library_empty_trakt_hint">غيّر الفلاتر أو استخدم + في التفاصيل لإضافة عناصر إلى قائمة المشاهدة أو القوائم</string>
     <string name="library_empty_trakt_not_auth_title">حساب Trakt غير متصل</string>
     <string name="library_empty_trakt_not_auth_subtitle">اربط حساب Trakt في الإعدادات لعرض مكتبة Trakt</string>
@@ -1938,18 +1919,8 @@
     <string name="account_loading_sync">جارٍ تحميل بيانات المزامنة…</string>
     <string name="account_sign_out">تسجيل الخروج</string>
     <string name="account_error_signin_required">سجّل الدخول بحساب أولًا.</string>
-    <string name="account_signin_create_title">تسجيل الدخول / إنشاء حساب</string>
-    <string name="account_signin_create_desc">أنشئ حسابًا أو سجّل الدخول باستخدام البريد الإلكتروني وكلمة المرور.</string>
-    <string name="account_generate_sync_desc">إنشاء رمز لربط الأجهزة الأخرى بهذا الجهاز.</string>
-    <string name="account_enter_sync_desc">ربط هذا الجهاز بجهاز آخر عبر رمز المزامنة.</string>
-    <string name="account_signed_in_as">مسجَّل الدخول باسم</string>
-    <string name="account_generate_sync_signed_in_desc">إنشاء رمز لمزامنة الأجهزة الأخرى مع هذا الحساب.</string>
-    <string name="account_unknown_device">جهاز غير معروف</string>
 
     <!-- AuthSignInScreen -->
-    <string name="auth_signin_title">تسجيل الدخول</string>
-    <string name="auth_signin_tv_disabled">إدخال البريد الإلكتروني وكلمة المرور على التلفاز معطّل. تابع عبر رمز QR.</string>
-    <string name="auth_signin_qr_btn">المتابعة عبر QR</string>
 
     <!-- AuthQrSignInScreen -->
     <string name="auth_qr_finishing">جارٍ إنهاء تسجيل الدخول…</string>
@@ -1958,7 +1929,7 @@
     <string name="auth_qr_manual_instruction">أو انتقل إلى %1$s وأدخل</string>
     <string name="auth_qr_refresh">تحديث الرمز</string>
     <string name="auth_qr_continue_without_account">المتابعة بدون حساب</string>
-    <string name="auth_qr_connected">حسابك متصل على هذا التلفاز.</string>
+    <string name="auth_qr_connected">حسابك متصل على هذا الجهاز.</string>
     <string name="auth_qr_synced_data">بياناتك المتزامنة</string>
     <string name="auth_qr_generating">جارٍ إنشاء رمز QR…</string>
     <string name="auth_qr_unavailable">رمز QR غير متاح. حدِّث لإعادة المحاولة.</string>
@@ -1967,26 +1938,8 @@
     <string name="auth_qr_back">رجوع</string>
 
     <!-- SyncCodeGenerateScreen -->
-    <string name="sync_generate_title">إنشاء رمز مزامنة</string>
-    <string name="sync_generate_subtitle">أنشئ رمز حماية لرمز المزامنة، وشارك الرمز مع أجهزتك الأخرى.</string>
-    <string name="sync_generate_code_label">رمز المزامنة</string>
-    <string name="sync_generate_instruction">أدخل هذا الرمز ورمز الحماية على جهازك الآخر لربطهما.</string>
-    <string name="sync_generate_done">تم</string>
-    <string name="sync_generate_pin_label">اختر رمز حماية (من 4 إلى 8 خانات)</string>
-    <string name="sync_generate_pin_placeholder">أدخل رمز الحماية</string>
-    <string name="sync_generate_generating">جارٍ إنشاء الرمز…</string>
-    <string name="sync_generate_code_btn">إنشاء الرمز</string>
 
     <!-- SyncCodeClaimScreen -->
-    <string name="sync_claim_title">ربط الجهاز</string>
-    <string name="sync_claim_subtitle">أدخل رمز المزامنة ورمز الحماية من جهازك الآخر لربط هذا الجهاز.</string>
-    <string name="sync_claim_success">تم ربط الجهاز بنجاح! ستتم الآن مزامنة إضافاتك وملحقاتك.</string>
-    <string name="sync_claim_done">تم</string>
-    <string name="sync_claim_code_label">رمز المزامنة</string>
-    <string name="sync_claim_code_placeholder">XXXX-XXXX-XXXX-XXXX-XXXX</string>
-    <string name="sync_claim_pin_label">رمز حماية</string>
-    <string name="sync_claim_pin_placeholder">أدخل رمز حماية</string>
-    <string name="sync_claim_linking">جارٍ الربط…</string>
 
     <!-- PluginScreen -->
     <string name="plugin_readonly_notice">تُستخدم ملحقات الملف الرئيسي ولا يمكن تغييرها</string>
@@ -2070,13 +2023,6 @@
     <string name="update_downloading_ellipsis">جارٍ التنزيل…</string>
     <string name="update_unknown_sources">اسمح بتثبيت التطبيقات من مصادر غير معروفة للمتابعة.</string>
     <!-- AccountScreen -->
-    <string name="account_title">الحساب</string>
-    <string name="account_sign_in_description">سجّل دخولك لمزامنة مكتبتك وتقدّم مشاهدتك وإضافاتك وملحقاتك عبر أجهزتك. تعتمد مزامنة المكتبة على Nuvio Sync عند عدم اتصال Trakt، بينما يمكن مزامنة تقدّم المشاهدة عبر Trakt أو Nuvio Sync.</string>
-    <string name="account_sync_code_title">رمز المزامنة</string>
-    <string name="account_sync_code_description">المزامنة عبر الأجهزة دون إنشاء حساب.</string>
-    <string name="account_linked_devices">الأجهزة المرتبطة (%1$d)</string>
-    <string name="account_no_linked_devices">لا توجد أجهزة مرتبطة</string>
-    <string name="account_unlink">إلغاء الارتباط</string>
 
     <!-- EpisodeRatingsSection -->
     <string name="ratings_loading">جارٍ تحميل تقييمات الحلقة…</string>
@@ -2085,18 +2031,6 @@
     <string name="ratings_season_summary">الموسم %1$d - %2$d حلقة</string>
 
     <!-- SearchDiscoverSection -->
-    <string name="discover_title">استكشاف</string>
-    <string name="discover_load_more">تحميل المزيد</string>
-    <string name="discover_loading">جارٍ التحميل…</string>
-    <string name="discover_filter_type">النوع</string>
-    <string name="discover_filter_catalog">القائمة</string>
-    <string name="discover_filter_genre">التصنيف</string>
-    <string name="discover_select_catalog">اختر</string>
-    <string name="discover_genre_default">افتراضي</string>
-    <string name="discover_empty_no_catalog_title">اختر قائمة</string>
-    <string name="discover_empty_no_catalog_subtitle">اختر قائمة للتصفح</string>
-    <string name="discover_empty_no_content_title">لا يوجد محتوى</string>
-    <string name="discover_empty_no_content_subtitle">جرّب تصنيفًا أو قائمة أخرى</string>
 
     <!-- ProfileSettingsContent -->
 
@@ -2114,7 +2048,6 @@
     <string name="nav_series">مسلسلات</string>
     <string name="nav_settings">الإعدادات</string>
     <string name="action_select">اختيار</string>
-    <string name="settings_rounded_ui">واجهة مستديرة</string>
 
     <string name="update_waiting_for_stable">ستتلقى الإصدار المستقر التالي عندما يتوفر</string>
     <string name="update_download_complete">اكتمل التنزيل. جاهز للتثبيت.</string>
@@ -2144,8 +2077,6 @@
     <string name="profile_pin_current_required">الملف الشخصي محمي برمز PIN. أدخل الرمز الحالي لتغييره.</string>
 
     <!-- Search -->
-    <string name="discover_disabled_title">ميزة استكشاف معطّلة</string>
-    <string name="discover_disabled_subtitle">فعِّل استكشاف من إعدادات التخطيط</string>
 
     <!-- Error messages (shared) -->
     <string name="error_network_required">اتصل بشبكة Wi-Fi أو Ethernet لاستخدام هذه الميزة</string>
@@ -2175,7 +2106,7 @@
     <string name="trakt_error_public_request_failed">فشل طلب Trakt</string>
     <string name="trakt_error_list_not_found_or_private">قائمة Trakt غير موجودة أو خاصة</string>
     <string name="trakt_error_rate_limit_reached">تم الوصول إلى الحد الأقصى لطلبات Trakt</string>
-    <string name="trakt_status_enter_activation_code">أدخل الرمز في: trakt.tv/activate</string>
+    <string name="trakt_status_enter_activation_code">أدخل الرمز في: auth.trakt.tv/activate</string>
     <string name="trakt_status_syncing">جارٍ المزامنة…</string>
     <string name="trakt_status_sync_completed">تمت المزامنة</string>
     <string name="trakt_status_disconnected">مفصول عن Trakt</string>
@@ -2239,8 +2170,7 @@
     <string name="cd_emoji_option">إيموجي %1$s</string>
     <string name="cd_trailer_controls">عناصر تحكم الإعلان</string>
     <string name="cd_seek_bar">شريط التقدم</string>
-    <string name="cd_unlink">إلغاء الارتباط</string>
-    <string name="cd_nuvio_logo">NuvioTV</string>
+    <string name="cd_nuvio_logo">Nuvio Launcher</string>
     <string name="cd_trakt_logo">شعار Trakt</string>
     <string name="cd_trakt_qr">رمز QR لتفعيل Trakt</string>
     <string name="cd_imdb">IMDb</string>
@@ -2250,10 +2180,8 @@
     <string name="cd_expand">توسيع %1$s</string>
     <string name="cd_collapse">طي %1$s</string>
     <string name="cd_qr_login">رمز QR لتسجيل الدخول</string>
-    <string name="cd_nuvio">Nuvio</string>
 
     <!-- Debug -->
-    <string name="debug_signin_success">تم تسجيل الدخول بنجاح</string>
     <string name="debug_generate_description">عنصر %1$s مُنشأ للتصحيح #%2$d</string>
     <string name="debug_generate_result_failed">فشل: %1$s</string>
     <string name="debug_generate_library_result_added">تمت إضافة %1$d عنصر إلى المكتبة</string>
@@ -2575,7 +2503,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">بدون REMUX/HDR</string>
 
     <!-- Playback settings sections -->
-    <string name="playback_player_internal_desc">استخدام مشغل NuvioTV المدمج</string>
+    <string name="playback_player_internal_desc">استخدام مشغل Nuvio Launcher المدمج</string>
 
     <!-- Player runtime: torrent overlay + tracks -->
     <string name="player_torrent_peer_info">%1$d بذور · %2$d أقران</string>
@@ -2835,10 +2763,7 @@
     <string name="advanced_sentry_reports_subtitle">إرسال تقارير الأعطال وحالات عدم استجابة التطبيق (ANR) مع سياق آمن. مفعّل افتراضيًا.</string>
     <string name="appearance_settings_style">نمط الإعدادات</string>
     <string name="appearance_settings_style_subtitle">اختر طريقة عرض شاشات الإعدادات</string>
-    <string name="appearance_launcher_artwork">صورة التطبيق في المشغّل</string>
-    <string name="appearance_launcher_artwork_subtitle">اختر شكل ظهور Nuvio على الشاشة الرئيسية للتلفاز</string>
     <string name="ambient_mode_title">الوضع المحيطي</string>
-    <string name="ambient_mode_subtitle">عرض صور من قوائمك عندما لا يُستخدم التلفاز</string>
     <string name="ambient_mode_enabled_subtitle">ملء الشاشة بالخلفيات بعد فترة من عدم استخدام جهاز التحكم</string>
     <string name="ambient_mode_timeout">البدء بعد</string>
     <string name="ambient_mode_timeout_subtitle">مدة الانتظار قبل بدء الوضع المحيطي</string>
@@ -2854,6 +2779,18 @@
     <string name="ambient_mode_catalogs_dialog_subtitle">اختر حتى 3 قوائم</string>
     <string name="ambient_mode_catalogs_default">كما في المحتوى المميز</string>
     <string name="ambient_mode_catalogs_count">%1$d من %2$d</string>
+    <string name="ambient_allow_tv_sleep">السماح للتلفزيون بالدخول في وضع السكون</string>
+    <string name="ambient_allow_tv_sleep_subtitle">استخدام مؤقتات شاشة التوقف والاستعداد المعتادة للتلفزيون</string>
+    <string name="ambient_slide_duration">مدة عرض كل خلفية</string>
+    <string name="ambient_slide_duration_subtitle">مدة بقاء كل خلفية على الشاشة قبل تلاشيها</string>
+    <string name="ambient_slide_seconds">"%1$d ث"</string>
+    <string name="ambient_artwork_from">الصور من</string>
+    <string name="ambient_artwork_from_subtitle">مصدر صور الأفلام والمسلسلات. يمكنك اختيار أكثر من مصدر.</string>
+    <string name="ambient_include_catalogs">صور القوائم</string>
+    <string name="ambient_continue_watching">صور متابعة المشاهدة</string>
+    <string name="ambient_watchlist">صور قائمة المشاهدة</string>
+    <string name="ambient_tmdb_movies">الأفلام الرائجة على TMDB</string>
+    <string name="ambient_tmdb_tv">المسلسلات الرائجة على TMDB</string>
     <string name="appearance_app_icon_and_banner">أيقونة التطبيق والبانر</string>
     <string name="appearance_app_icon_and_banner_subtitle">تغيير أيقونة التطبيق والبانر</string>
     <string name="appearance_app_icon_picker_title">اختر أيقونة التطبيق والبانر</string>
@@ -3145,25 +3082,11 @@
     <string name="server_options_content_description">خيارات الخادم</string>
     <string name="server_options_use_official">استخدام الخادم الرسمي</string>
     <string name="settings_card_depth_apply_to">يطبَّق على</string>
-    <string name="settings_card_depth_coverage_full">المحيط كاملًا</string>
-    <string name="settings_card_depth_coverage_half">نصف</string>
-    <string name="settings_card_depth_coverage_top">الأعلى فقط</string>
     <string name="settings_card_depth_coverage_value">تغطية الحواف</string>
     <string name="settings_card_depth_description">يضيف حافة علوية مضيئة ولمعة ناعمة لبطاقات الصور لإحساس خفيف بالعمق.</string>
-    <string name="settings_card_depth_edge">توهج الحواف</string>
-    <string name="settings_card_depth_edge_balanced">متوازن</string>
-    <string name="settings_card_depth_edge_bold">قوي</string>
-    <string name="settings_card_depth_edge_coverage">تغطية الحواف</string>
-    <string name="settings_card_depth_edge_subtle">خفيف</string>
     <string name="settings_card_depth_edge_value">توهج الحواف</string>
     <string name="settings_card_depth_enabled">تفعيل تأثير العمق</string>
-    <string name="settings_card_depth_fine_tune">ضبط دقيق</string>
     <string name="settings_card_depth_fine_tune_hint_tv">استخدم زري اليمين واليسار في جهاز التحكم لضبط كل قيمة.</string>
-    <string name="settings_card_depth_fine_tune_title">الضبط الدقيق للعمق</string>
-    <string name="settings_card_depth_sheen">لمعة علوية</string>
-    <string name="settings_card_depth_sheen_bright">ساطعة</string>
-    <string name="settings_card_depth_sheen_off">معطّل</string>
-    <string name="settings_card_depth_sheen_soft">ناعمة</string>
     <string name="settings_card_depth_sheen_value">اللمعة</string>
     <string name="settings_card_depth_surface_cast">طاقم العمل</string>
     <string name="settings_card_depth_surface_continue_watching">متابعة المشاهدة</string>
@@ -3171,10 +3094,11 @@
     <string name="settings_card_depth_surface_posters">الملصقات</string>
     <string name="settings_card_depth_surface_trailers">الإعلانات</string>
     <string name="settings_card_depth_title">تأثير عمق البطاقات</string>
-    <string name="settings_content_discovery">المحتوى والاكتشاف</string>
-    <string name="settings_content_discovery_addons_subtitle">إدارة الإضافات وترتيب القوائم والمجموعات</string>
+    <string name="settings_content_discovery">المحتوى &amp; الإضافات</string>
     <string name="settings_content_discovery_plugins_subtitle">إدارة المستودعات ومزوّدي البث</string>
     <string name="settings_content_discovery_subtitle">الإضافات والملحقات والقوائم ومصادر الاكتشاف</string>
+    <string name="settings_content_discovery_addons_list_subtitle">ثبّت إضافاتك وأزلها ورتّبها</string>
+    <string name="settings_content_discovery_section_sources">المصادر</string>
     <string name="settings_stream_addon_logo_description">إظهار شعار الإضافة واسمها بجانب مصادر البث.</string>
     <string name="settings_stream_addon_logo_title">شعار الإضافة</string>
     <string name="settings_stream_badge_position_bottom">أسفل</string>
@@ -3234,25 +3158,10 @@
     <string name="usenet_fallback">الرجوع التلقائي إلى Usenet</string>
     <string name="usenet_fallback_description">إذا فشل بث Usenet، جرّب مصادر Usenet التالية حتى حد المحاولات الذي ضبطته. بثوث التورنت وغيرها لا تتبدل تلقائيًا أبدًا.</string>
     <string name="random_episode_title">تشغيل عشوائي</string>
-    <string name="layout_random_episode_sub">تشغيل حلقات عشوائية من أي مسلسل. إيقاف هذا الخيار يوقف التشغيل العشوائي مؤقتًا.</string>
-    <string name="random_episode_unwatched">حلقات غير مشاهدة</string>
-    <string name="random_episode_include_watched">كل الحلقات</string>
-    <string name="random_episode_empty_subtitle">لا توجد حلقات متاحة للتشغيل العشوائي.</string>
-    <string name="random_episode_caught_up">شاهدت كل الحلقات. اختر كل الحلقات للمشاهدة مجددًا.</string>
-    <string name="random_episode_loading">جارٍ تحميل الحلقات…</string>
-    <string name="shuffle_starting">جارٍ بدء التشغيل العشوائي…</string>
-    <string name="shuffle_choose_episodes">اختر الحلقات التي تريد تشغيلها عشوائيًا.</string>
-    <string name="shuffle_preview_title">حلقتك</string>
-    <string name="shuffle_play_episode">تشغيل الحلقة</string>
-    <string name="shuffle_again">تشغيل عشوائي مجددًا</string>
-    <string name="shuffle_only_episode">هذه هي الحلقة الوحيدة في اختيارك.</string>
-    <string name="shuffle_artwork_hidden">أُخفيت الصورة الفنية لتجنب حرق الأحداث</string>
     <string name="shuffle_stop">إيقاف التشغيل العشوائي</string>
     <string name="shuffle_enabled_all">التشغيل العشوائي مفعّل · كل الحلقات</string>
     <string name="shuffle_enabled_unwatched">التشغيل العشوائي مفعّل · حلقات غير مشاهدة</string>
     <string name="shuffle_disabled">التشغيل العشوائي متوقف</string>
-    <string name="shuffle_save_failed">تعذّر تحديث التشغيل العشوائي. حاول مجددًا.</string>
-    <string name="shuffle_change_selection">اختيار الحلقات</string>
     <string name="shuffle_badge">التشغيل العشوائي للحلقات مفعّل</string>
     <string name="autosync_setting_title">المزامنة التلقائية للترجمة</string>
     <string name="autosync_setting_description">مطابقة الترجمة المحددة من الإضافة مع توقيت الترجمة المضمّنة في الفيديو.</string>
@@ -3264,11 +3173,33 @@
     <string name="autosync_thorough_description">يستمر في مقارنة الترجمات الأخرى والمسارات المضمّنة للعثور على تطابق أقرب قبل المزامنة. وعند إيقافه، يُستخدم أول تطابق قوي فورًا. ولا تُطبَّق إلا المطابقات المؤكدة.</string>
     <string name="autosync_label_synced">تمت المزامنة تلقائيًا</string>
     <string name="autosync_status_failed">فشلت المزامنة</string>
+    <string name="autosync_status_disabled">معطّل</string>
+    <string name="subtitle_sync_panel_title">مزامنة الترجمة</string>
+    <string name="subtitle_sync_force_audio">المزامنة مع الصوت</string>
+    <string name="subtitle_sync_force_audio_desc">تجاهل الترجمة المضمّنة ومطابقة هذه الترجمة مع الحوار</string>
+    <string name="subtitle_sync_use_embedded">المزامنة مع الترجمة المضمّنة</string>
+    <string name="subtitle_sync_use_embedded_desc">العودة إلى التوقيت المطابق للترجمة الموجودة في الفيديو</string>
+    <string name="subtitle_sync_disable">إيقاف المزامنة التلقائية</string>
+    <string name="subtitle_sync_disable_desc">عرض هذه الترجمة بتوقيتها الأصلي</string>
+    <string name="subtitle_sync_enable">تشغيل المزامنة التلقائية</string>
+    <string name="subtitle_sync_enable_desc">مزامنة هذه الترجمة مرة أخرى</string>
+    <string name="subtitle_sync_stat_source">تمت المزامنة مع</string>
+    <string name="subtitle_sync_source_embedded">الترجمة المضمّنة</string>
+    <string name="subtitle_sync_source_audio">الصوت</string>
+    <string name="subtitle_sync_stat_offset">الإزاحة الحالية</string>
+    <string name="subtitle_sync_stat_offset_kept">الإزاحة المقيسة (غير مطبّقة)</string>
+    <string name="subtitle_sync_stat_speed">تصحيح السرعة</string>
+    <string name="subtitle_sync_stat_segments">أجزاء بإزاحات مختلفة</string>
+    <string name="subtitle_sync_stat_coverage">الأسطر المتطابقة</string>
+    <string name="subtitle_sync_stat_user_delay">التأخير الذي حددته</string>
+    <string name="player_subtitles_turned_on">الترجمة مفعّلة</string>
+    <string name="player_subtitles_turned_off">الترجمة متوقفة</string>
     <string name="autosync_status_in_progress">جارٍ</string>
     <string name="autosync_status_no_fit">قد لا تتطابق</string>
     <string name="autosync_status_no_reference">لا توجد ترجمة مضمّنة</string>
     <string name="autosync_status_not_needed">غير مطلوب</string>
     <string name="autosync_status_synced">تمت المزامنة</string>
+    <string name="autosync_status_partial">تمت المزامنة جزئيًا</string>
     <string name="autosync_status_title">حالة المزامنة التلقائية</string>
     <string name="stream_resume_from_time">استئناف من %1$s</string>
     <string name="stream_resume_from_percent">استئناف من %1$d%%</string>
@@ -3308,7 +3239,6 @@
     <string name="theme_color_jade">يشمي</string>
     <string name="theme_color_rose_gold">ذهبي وردي</string>
     <string name="tracking_accounts_subtitle">ربط وإدارة خدمات التتبع</string>
-    <string name="tracking_accounts_title">الحسابات</string>
     <string name="tracking_connecting_provider">جارٍ بدء الاتصال بـ %1$s…</string>
     <string name="tracking_finish_connection">إتمام الموافقة على الاتصال</string>
     <string name="tracking_library_source_dialog_subtitle">اختر الخدمة التي يقرأ منها Nuvio مكتبتك. التشغيل يُسجل في كل خدمة متصلة.</string>
@@ -3404,4 +3334,76 @@
     <string name="settings_home_screen_rows_subtitle">اختر ترتيب الصفوف على شاشتك الرئيسية</string>
     <string name="music_downloads_channel_name">"تنزيلات الموسيقى"</string>
     <string name="music_party_channel_name">"حفلة موسيقية"</string>
+    <string name="appearance_app_icon_launcher_colour">"\"LAUNCHER\" يتبع لون الأيقونة"</string>
+    <string name="appearance_app_icon_launcher_colour_on">"مفعّل: كلمة LAUNCHER في حركة بدء التشغيل تأخذ ألوان الأيقونة"</string>
+    <string name="appearance_app_icon_launcher_colour_off">"متوقف: كلمة LAUNCHER في حركة بدء التشغيل بيضاء"</string>
+    <string name="search_placeholder_live">"ابحث في القنوات والبرامج"</string>
+    <string name="search_placeholder_on_demand">"ابحث في On Demand"</string>
+    <string name="search_placeholder_live_on_demand">"ابحث في القنوات والبرامج وOn Demand"</string>
+    <string name="search_start_subtitle_live">"اكتب اسم قناة أو رقمها أو اسم برنامج"</string>
+    <string name="search_start_subtitle_on_demand">"اكتب اسم فيلم أو مسلسل"</string>
+    <string name="search_no_results_live">"لم يتم العثور على قنوات أو برامج"</string>
+    <string name="search_no_results_on_demand">"لا توجد نتائج في On Demand"</string>
+    <string name="search_no_results_live_on_demand">"لم يتم العثور على قنوات أو برامج أو On Demand"</string>
+    <string name="music_settings_detail_hide_explicit">"تخطي الأغاني المصنفة على أنها صريحة في قوائم التشغيل والخلط والراديو وقائمة الانتظار. أما الأغاني التي لا يصنفها المصدر فتظل تُشغَّل."</string>
+    <string name="music_settings_hide_explicit">"إخفاء الأغاني الصريحة"</string>
+    <string name="player_zoom_both">"تكبير"</string>
+    <string name="player_zoom_height">"الارتفاع"</string>
+    <string name="player_zoom_position_horizontal">"الموضع الأفقي"</string>
+    <string name="player_zoom_position_vertical">"الموضع العمودي"</string>
+    <string name="player_zoom_remember">"تذكّر التكبير لكل مسلسل"</string>
+    <string name="player_zoom_remember_sub">"تُفتح الحلقة التالية بالتكبير الذي ضبطته. ويُحفظ تكبير الأفلام أيضًا."</string>
+    <string name="player_zoom_reset">"إعادة ضبط التكبير"</string>
+    <string name="player_zoom_title">"تكبير يدوي"</string>
+    <string name="player_zoom_unavailable_tunneling">"التكبير اليدوي غير متاح أثناء تفعيل الأنفاق (tunneling)"</string>
+    <string name="player_zoom_width">"العرض"</string>
+    <string name="vod_downloads_title">"التنزيلات"</string>
+    <string name="youtube_continue_unavailable">"تعذر فتح فيديو YouTube هذا الآن."</string>
+    <string name="youtube_settings_continue_watching_on_home">"متابعة المشاهدة في الرئيسية"</string>
+    <string name="youtube_settings_continue_watching_on_home_desc">"إظهار الفيديوهات التي بدأتها في صفحة YouTube في صف خاص على الشاشة الرئيسية لـ Nuvio."</string>
+    <string name="ambient_mode_music_subtitle">"السماح لشاشة التوقف بالبدء أثناء تشغيل الموسيقى في الخلفية"</string>
+    <string name="ambient_mode_music_title">"شاشة التوقف أثناء الموسيقى"</string>
+    <string name="youtube_continue_watching">"متابعة المشاهدة - nuTube"</string>
+    <string name="youtube_continue_watching_video">"فيديو YouTube"</string>
+    <string name="sub_libass_mode">"وضع العرض في Libass"</string>
+    <string name="debrid_dialog_title">"مفتاح Torbox API"</string>
+    <string name="debrid_stream_min_quality_title">"الحد الأدنى للجودة"</string>
+    <string name="player_mark_link_not_working">"وضع علامة رابط معطل"</string>
+    <string name="player_mark_dead_title">"وضع علامة على أنه رابط معطل؟"</string>
+    <string name="player_mark_dead_message">"سيُعلَّم هذا الرابط على أنه معطل على هذا الجهاز. سيختفي من قائمة المصادر، وسيتخطاه التشغيل التلقائي لأفضل جودة من الآن فصاعدًا. لا يمكن التراجع عن ذلك على هذا الجهاز."</string>
+    <string name="player_mark_dead_confirm">"تعليم كمعطل"</string>
+    <string name="dead_link_title">"هذا الرابط لا يعمل"</string>
+    <string name="dead_link_body">"هذا الفيديو أقصر بكثير مما ينبغي أن يكون عليه العنوان، لذا يبدو أنه فيديو بديل. لن يتم اختياره مرة أخرى."</string>
+    <string name="dead_link_play_next_best">"تشغيل أفضل تطابق تالٍ"</string>
+    <string name="dead_link_keep_watching">"متابعة المشاهدة"</string>
+    <string name="stream_play_best">أفضل مصدر  ·  %1$s</string>
+    <string name="stream_picked_for_tv">اختير لهذا الجهاز: يشغّل %1$s</string>
+    <string name="stream_picked_speed">%1$s · الإنترنت نحو %2$s Mbps</string>
+    <string name="stream_picked_up_to_1080p">حتى 1080p</string>
+    <string name="stream_picked_and">%1$s و%2$s</string>
+    <string name="detail_finding_best_source">جارٍ البحث عن أفضل مصدر…</string>
+    <string name="detail_ring_bell_long">تشغيل الجرس: حلقات جديدة في الرئيسية وفي تقويمك</string>
+    <string name="poster_menu_ring_bell">نبّهني بالحلقات الجديدة</string>
+    <string name="hero_view_details">عرض التفاصيل</string>
+    <string name="cw_dialog_not_today">ليس اليوم</string>
+    <string name="cw_dialog_not_today_desc">سيعود إلى الرئيسية غدًا.</string>
+    <string name="search_still_searching">ما زال البحث جاريًا…</string>
+    <string name="search_looking_on_demand">جارٍ البحث في أفلامك ومسلسلاتك في On Demand</string>
+    <string name="player_no_previous_video">لا يوجد فيديو سابق</string>
+    <string name="player_no_next_video">لا يوجد فيديو تالٍ</string>
+    <string name="setup_adb_connect_intro">استخدم عنوان الإقران ورمزه من خيارات المطوّرين ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران، ثم اتصل بالعنوان الظاهر في الشاشة الرئيسية لتصحيح الأخطاء اللاسلكي (منفذه مختلف). استبدل PORT أدناه بمنفذ الاتصال هذا.</string>
+    <string name="setup_adb_wireless">تصحيح الأخطاء اللاسلكي (Android 11 والأحدث)</string>
+    <string name="setup_adb_network">تصحيح الأخطاء عبر الشبكة (أجهزة التلفاز الأقدم، وكثير من أجهزة Fire TV)</string>
+    <string name="live_tv_list_channels_desc">قنوات من صفوف الرئيسية ومجلدات المجموعات وقوائم المكتبة: تشغّل عنوانًا تلو الآخر مثل البث المباشر</string>
+    <string name="discover_loading">جارٍ التحميل…</string>
+    <string name="home_poster_dialog_subtitle">إجراءات العنوان</string>
+    <string name="trakt_unaired_hidden">مخفي</string>
+    <string name="profile_pin_unlock_action">إلغاء القفل</string>
+    <string name="subtitle_on">تشغيل</string>
+    <string name="livetv_guide_filter_unknown_help">فعّل «تضمين اللغات غير المعروفة» في مرشحات القنوات لعرض البث دون تسمية لغة.</string>
+    <string name="settings_integrations_subtitle">حسابات التتبّع الخاصة بك والخدمات التي يعمل معها Nuvio</string>
+    <string name="playback_recognize_openings">التعرّف على المقدمات بالصوت</string>
+    <string name="playback_recognize_openings_sub">يعثر على المقدمة من موسيقاها في الملف الذي تشغّله، بمقارنة حلقات الموسم ببعضها ومع قاعدة البيانات المفتوحة nuvio-openings على GitHub. لا يغادر الصوت هذا الجهاز أبدًا.</string>
+    <string name="playback_share_openings">مشاركة المقدمات التي عُثر عليها</string>
+    <string name="playback_share_openings_sub">يرسل الأوقات وبصمة المقدمة إلى قاعدة البيانات العامة تلك، مع الحلقة وحجم الملف ومدته واسمه المشفّر. لا شيء عنك أو عن إضافاتك.</string>
 </resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Nummer corrigeren</string>
+    <string name="music_fix_match_pick">Kies het juiste nummer</string>
+    <string name="music_fix_match_search">Ander nummer zoeken</string>
+    <string name="music_fix_match_used">In gebruik</string>
+    <string name="music_fix_match_note">Je keuze geldt overal waar dit nummer staat, ook op je andere apparaten.</string>
+</resources>

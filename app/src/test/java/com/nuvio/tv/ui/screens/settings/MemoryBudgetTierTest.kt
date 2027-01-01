@@ -57,4 +57,13 @@ class MemoryBudgetTierTest {
         assertEquals(95, snapshot.conversionBudgetMb)
         assertEquals(16, snapshot.tierMaxChunkMb)
     }
+
+    @Test
+    fun `the player's own limit is lowered only where the app's memory can't spare it`() {
+        fun cap(heapMb: Long) = MemoryBudget.stockBufferCapBytes(MemoryBudget.snapshotFor(heapMb, twoGbRam).budgetMb)
+        assertEquals(100 * 1024 * 1024, cap(224L))
+        assertEquals(100 * 1024 * 1024, cap(256L))
+        assertEquals(null, cap(384L))
+        assertEquals(null, cap(512L))
+    }
 }

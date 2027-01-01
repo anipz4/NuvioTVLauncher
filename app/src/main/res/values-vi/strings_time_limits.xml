@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Giới hạn thời gian</string>
+    <string name="time_limits_description">Giới hạn hằng ngày và giờ khóa, mở bằng mã PIN của %1$s</string>
+    <string name="time_limits_off">Tắt</string>
+    <string name="time_limits_on">Bật</string>
+    <string name="time_limits_pin_support">Nhập mã PIN của hồ sơ chính để đổi giới hạn thời gian của hồ sơ này.</string>
+    <string name="time_limits_watched">Đã xem hôm nay: %1$s</string>
+    <string name="time_limits_watched_left">Đã xem hôm nay: %1$s · Còn lại: %2$s</string>
+    <string name="time_limits_nothing">chưa có gì</string>
+    <string name="time_limits_none_left">hết giờ</string>
+    <string name="time_limits_locked_now">Khóa đến %1$s</string>
+    <string name="time_limits_daily">Giới hạn hằng ngày</string>
+    <string name="time_limits_daily_subtitle">Tính cả phim, chương trình, Live TV và nuTube, gộp trên mọi thiết bị của bạn. Không tính nhạc.</string>
+    <string name="time_limits_locked_hours">Giờ khóa</string>
+    <string name="time_limits_locked_hours_subtitle">Trong những giờ này, hồ sơ chỉ mở bằng mã PIN của %1$s.</string>
+    <string name="time_limits_starts">Bắt đầu</string>
+    <string name="time_limits_ends">Kết thúc</string>
+    <string name="time_limits_next_day">%1$s hôm sau</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Dùng giờ này cho</string>
+    <string name="time_limits_every_day">Mỗi ngày</string>
+    <string name="time_limits_weekdays">Thứ Hai đến Thứ Sáu</string>
+    <string name="time_limits_weekend">Thứ Bảy và Chủ Nhật</string>
+    <string name="time_limits_add">Thêm thời gian</string>
+    <string name="time_limits_add_subtitle">%1$s được xem thêm bao lâu?</string>
+    <string name="time_limits_rest_of_day">Hết hôm nay</string>
+    <string name="time_limits_added">%1$s có thêm thời gian.</string>
+    <string name="time_limits_up_title">Hôm nay đến đây thôi</string>
+    <string name="time_limits_up_text">%1$s đã dùng hết %2$s của hôm nay. Mai lại xem tiếp nhé.</string>
+    <string name="time_limits_locked_title">Khóa đến %1$s</string>
+    <string name="time_limits_locked_text">Hồ sơ của %1$s hiện đang đóng.</string>
+    <string name="time_limits_up_hint">%1$s có thể thêm thời gian tại đây bằng mã PIN, hoặc từ thiết bị khác.</string>
+    <string name="time_limits_up_pin_support">Nhập mã PIN của hồ sơ chính để thêm thời gian.</string>
+    <string name="time_limits_switch">Đổi hồ sơ</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="other">Còn %1$d phút</item>
+    </plurals>
+</resources>

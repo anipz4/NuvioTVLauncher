@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.components.pageRowFade
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,11 @@ private data class TrailerListItem(
     val preview: MetaPreview
 )
 
+internal fun localizedTrailerType(type: String?, trailerLabel: String): String? {
+    val label = type?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return if (label.equals("Trailer", ignoreCase = true)) trailerLabel else label
+}
+
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun TrailerSection(
@@ -61,7 +67,7 @@ fun TrailerSection(
     sectionFocusRequester: FocusRequester? = null,
     restoreTrailerId: String? = null,
     restoreFocusToken: Int = 0,
-    lastFocusedTrailerId: String? = null,
+    lastFocusedTrailerId: () -> String? = { null },
     onLastFocusedTrailerIdChange: (String) -> Unit = {},
     onRestoreFocusHandled: () -> Unit = {},
     onTrailerFocused: (MetaTrailer) -> Unit = {},
@@ -81,10 +87,16 @@ fun TrailerSection(
             val key = trailer.playbackKey ?: return@mapNotNull null
             val ytId = trailer.ytId?.trim()?.takeIf { it.isNotBlank() }
             val title = trailer.name?.takeIf { it.isNotBlank() }
-                ?: trailer.type?.takeIf { it.isNotBlank() }
+                ?: localizedTrailerType(trailer.type, trailerFallbackTitle)
                 ?: trailerFallbackTitle
-            val subtitle = buildList {
-                trailer.type?.takeIf { it.isNotBlank() }?.let(::add)
+            val description = trailer.description
+                ?.lines()
+                ?.map(String::trim)
+                ?.filter(String::isNotBlank)
+                ?.joinToString(" • ")
+                ?.takeIf(String::isNotBlank)
+            val subtitle = description ?: buildList {
+                localizedTrailerType(trailer.type, trailerFallbackTitle)?.let(::add)
                 trailer.lang?.takeIf { it.isNotBlank() }?.uppercase()?.let(::add)
             }.joinToString(" • ")
 
@@ -126,12 +138,13 @@ fun TrailerSection(
     val firstItemFocusRequester = remember { FocusRequester() }
     val restoreFocusRequester = remember { FocusRequester() }
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    val lastFocusedRequester = remember(lastFocusedTrailerId, trailerItems, restoreTrailerId) {
-        when {
-            lastFocusedTrailerId == null -> firstItemFocusRequester
-            lastFocusedTrailerId == restoreTrailerId -> restoreFocusRequester
-            lastFocusedTrailerId == trailerItems.firstOrNull()?.preview?.id -> firstItemFocusRequester
-            else -> itemFocusRequesters.getOrPut(lastFocusedTrailerId) { FocusRequester() }
+    fun lastFocusedRequester(): FocusRequester {
+        val lastFocusedId = lastFocusedTrailerId()
+        return when {
+            lastFocusedId == null -> firstItemFocusRequester
+            lastFocusedId == restoreTrailerId -> restoreFocusRequester
+            lastFocusedId == trailerItems.firstOrNull()?.preview?.id -> firstItemFocusRequester
+            else -> itemFocusRequesters.getOrPut(lastFocusedId) { FocusRequester() }
         }
     }
 
@@ -162,10 +175,11 @@ fun TrailerSection(
         Modifier
     }
 
-    val landscapeStyle = remember(posterCardCornerRadius) {
+    val wideCard = com.nuvio.tv.livetv.ui.rememberHomeWideCardSize() // As big as Home's
+    val landscapeStyle = remember(posterCardCornerRadius, wideCard) {
         PosterCardStyle(
-            width = 260.dp,
-            height = 146.dp,
+            width = wideCard.width,
+            height = wideCard.height,
             cornerRadius = posterCardCornerRadius,
             focusedBorderWidth = NuvioTheme.spacing.xxs,
             focusedScale = 1.02f
@@ -179,13 +193,13 @@ fun TrailerSection(
     ) {
         LazyRow(
             state = listState,
-            modifier = Modifier
+            modifier = Modifier.pageRowFade(listState)
                 .fillMaxWidth()
                 .then(if (sectionFocusRequester != null) Modifier.focusRequester(sectionFocusRequester) else Modifier)
                 .focusRestorer {
                     when {
                         restorePending -> restoreFocusRequester
-                        else -> lastFocusedRequester
+                        else -> lastFocusedRequester()
                     }
                 }
                 .focusGroup(),

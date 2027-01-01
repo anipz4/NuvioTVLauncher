@@ -1,6 +1,9 @@
 package com.nuvio.tv.youtube
 
+import androidx.annotation.StringRes
+import com.nuvio.tv.R
 import android.content.Context
+import com.nuvio.tv.core.performance.PerformanceMode
 import java.util.Locale
 
 /** Country codes are identifiers; don't let the device's language rules rewrite them. */
@@ -14,13 +17,17 @@ object YouTubeSettings {
     private const val KEY_QUALITY = "preferred_height"
     private const val KEY_HIDDEN_TABS = "hidden_tabs"
     private const val KEY_AUTOPLAY = "autoplay_next"
+    private const val KEY_KEEP_ON_BACK = "keep_playing_on_back"
     private const val KEY_HIDE_SHORTS = "hide_shorts"
     private const val KEY_HIDDEN_WORDS = "hidden_keywords"
+    /** The name of the tab Subscriptions took over from. Always among the hidden ones once those are saved again. */
+    private const val CHANNELS_TAB = "CHANNELS"
     private const val KEY_HIDDEN_CHANNELS = "hidden_channels"
     private const val KEY_LAST_TAB = "last_tab"
     private const val KEY_TAB_ORDER = "tab_order"
     private const val KEY_REMEMBER_TAB = "remember_last_tab"
     private const val KEY_SPEED = "playback_speed"
+    private const val KEY_SHORTS_SPEED = "shorts_playback_speed"
     private const val KEY_VOLUME_OFFSET_DB = "volume_offset_db"
     private const val KEY_SPONSOR_NOTICE = "sponsorblock_notice"
     private const val KEY_SPONSOR_ASK = "sponsorblock_ask"
@@ -29,13 +36,13 @@ object YouTubeSettings {
     private const val KEY_HIDE_WATCHED = "hide_watched"
     private const val KEY_HIDE_UPCOMING = "hide_upcoming"
     private const val KEY_CODEC = "codec_preference"
+    private const val KEY_AUDIO_PREFERENCE = "audio_preference"
     private const val KEY_COMPATIBILITY = "compatibility_mode"
     private const val KEY_AUTO_SUBTITLES = "auto_subtitles"
     private const val KEY_VIDEO_PREVIEWS = "video_previews"
+    private const val KEY_CARD_SIZE = "card_size_dp"
     private const val KEY_PREVIEW_SOUND = "video_preview_sound"
     private const val KEY_CONTENT_REGION = "content_region"
-    private const val KEY_POSTER_COLUMNS = "poster_columns"
-    private const val KEY_SHOW_CLOCK = "show_clock"
     private const val KEY_CHAT_POSITION = "chat_position"
     private const val KEY_CHAT_SIZE = "chat_size"
     private const val KEY_CHAT_TEXT_COLOR = "chat_text_color"
@@ -49,7 +56,7 @@ object YouTubeSettings {
     val homeRowChanges: kotlinx.coroutines.flow.StateFlow<Int> = _homeRowChanges
 
     /** Show the videos you started on the YouTube page in their own row on Home. */
-    /** Settings Sync wrote this from another TV: Home's OneTube row is built again (the rest is read fresh each time). */
+    /** Settings Sync wrote this from another TV: Home's nuTube row is built again (the rest is read fresh each time). */
     fun reload() { _homeRowChanges.value = _homeRowChanges.value + 1 }
 
     fun continueWatchingOnHome(context: Context) =
@@ -60,30 +67,44 @@ object YouTubeSettings {
         _homeRowChanges.value = _homeRowChanges.value + 1
     }
 
-    fun videoPreviews(context: Context) = prefs(context).getBoolean(KEY_VIDEO_PREVIEWS, true)
-    fun setVideoPreviews(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_VIDEO_PREVIEWS, on).apply()
-    fun previewSound(context: Context) = prefs(context).getBoolean(KEY_PREVIEW_SOUND, true)
-    fun setPreviewSound(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_PREVIEW_SOUND, on).apply()
+    /** Off by default on low-memory TVs: a preview player per highlighted card slows browsing there. */
+    fun videoPreviews(context: Context) =
+        prefs(context).getBoolean(KEY_VIDEO_PREVIEWS, !(PerformanceMode.smallBox || com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier))
+
+    /** The poster width (dp) nuTube's cards are sized from, or 0 to follow Home's Continue Watching row. */
+    fun cardSizeDp(context: Context): Int = prefs(context).getInt(KEY_CARD_SIZE, 0)
+    fun setCardSizeDp(context: Context, widthDp: Int) = prefs(context).edit().putInt(KEY_CARD_SIZE, widthDp).apply()
+    /** Off by default: a highlighted card's preview plays muted until sound is turned on. */
+    fun previewSound(context: Context) = prefs(context).getBoolean(KEY_PREVIEW_SOUND, false)
+
+    /** Preview on Highlight, one setting over the two stored switches. */
+    enum class PreviewMode(@StringRes val labelRes: Int) {
+        SOUND(R.string.nutube_preview_with_sound), MUTED(R.string.nutube_preview_no_sound), OFF(R.string.launcher_settings_off);
+
+        fun next() = entries[(ordinal + 1) % entries.size]
+    }
+    fun previewMode(context: Context) = when {
+        !videoPreviews(context) -> PreviewMode.OFF
+        previewSound(context) -> PreviewMode.SOUND
+        else -> PreviewMode.MUTED
+    }
+    fun setPreviewMode(context: Context, mode: PreviewMode) = prefs(context).edit()
+        .putBoolean(KEY_VIDEO_PREVIEWS, mode != PreviewMode.OFF)
+        .putBoolean(KEY_PREVIEW_SOUND, mode == PreviewMode.SOUND)
+        .apply()
 
     fun autoSubtitles(context: Context) = prefs(context).getBoolean(KEY_AUTO_SUBTITLES, true)
     fun setAutoSubtitles(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_AUTO_SUBTITLES, on).apply()
+
+    /** Subtitles turned on or off in the player while [contentId] plays: nuTube's next videos start the same way. */
+    fun rememberSubtitles(context: Context, contentId: String?, on: Boolean) {
+        if (YouTubeProgress.isYouTubeId(contentId) && autoSubtitles(context) != on) setAutoSubtitles(context, on)
+    }
 
     /** The country whose videos show in News and Live; blank follows the device region. */
     fun contentRegion(context: Context): String = prefs(context).getString(KEY_CONTENT_REGION, "") ?: ""
     fun setContentRegion(context: Context, region: String) =
         prefs(context).edit().putString(KEY_CONTENT_REGION, normalizeYouTubeContentRegion(region)).apply()
-
-    /** How many posters fit across a row in the YouTube grids (3 to 5). */
-    fun posterColumns(context: Context): Int =
-        if (context.resources.configuration.screenWidthDp < 600) 2 // A phone's width fits two posters
-        else prefs(context).getInt(KEY_POSTER_COLUMNS, 5).coerceIn(3, 5)
-    fun setPosterColumns(context: Context, columns: Int) =
-        prefs(context).edit().putInt(KEY_POSTER_COLUMNS, columns.coerceIn(3, 5)).apply()
-
-    /** The time in the middle of the YouTube header. */
-    fun showClock(context: Context) = prefs(context).getBoolean(KEY_SHOW_CLOCK, true)
-    fun setShowClock(context: Context, on: Boolean) =
-        prefs(context).edit().putBoolean(KEY_SHOW_CLOCK, on).apply()
 
     /** Where the live chat sits: top/center/bottom combined with start/center/end. */
     fun chatPosition(context: Context): String =
@@ -114,16 +135,16 @@ object YouTubeSettings {
     fun setChatBackgroundOpacity(context: Context, percent: Int) =
         prefs(context).edit().putInt(KEY_CHAT_BACKGROUND, percent.coerceIn(0, 100)).apply()
 
-    /** SponsorBlock's segment types, in the order they're listed. */
-    val sponsorCategories: List<Pair<String, String>> = listOf(
-        "sponsor" to "Sponsor",
-        "selfpromo" to "Self-promotion",
-        "interaction" to "Like and subscribe reminders",
-        "intro" to "Intros",
-        "outro" to "Outros and end cards",
-        "preview" to "Previews and recaps",
-        "music_offtopic" to "Non-music parts",
-        "filler" to "Filler"
+    /** SponsorBlock's segment types and their names (string resources), in the order they're listed. */
+    val sponsorCategories: List<Pair<String, Int>> = listOf(
+        "sponsor" to R.string.nutube_skip_sponsor,
+        "selfpromo" to R.string.nutube_skip_selfpromo,
+        "interaction" to R.string.nutube_skip_interaction,
+        "intro" to R.string.nutube_skip_intro,
+        "outro" to R.string.nutube_skip_outro,
+        "preview" to R.string.nutube_skip_preview,
+        "music_offtopic" to R.string.nutube_skip_music_offtopic,
+        "filler" to R.string.nutube_skip_filler
     )
 
     private val defaultCategories = setOf("sponsor", "selfpromo", "interaction")
@@ -150,21 +171,34 @@ object YouTubeSettings {
 
     /** Names of the tabs you've turned off on the YouTube page. */
     fun hiddenTabs(context: Context): Set<String> =
-        prefs(context).getStringSet(KEY_HIDDEN_TABS, null)?.toSet() ?: emptySet()
+        prefs(context).getStringSet(KEY_HIDDEN_TABS, null)?.toSet().orEmpty().let {
+            // Saved while there was a Channels tab, which was still on: Subscriptions has the channels now, so it shows.
+            if (CHANNELS_TAB in it) it else it - YtTab.SUBSCRIPTIONS.name
+        }
 
     fun setTabVisible(context: Context, tab: YtTab, visible: Boolean) {
-        val next = hiddenTabs(context).toMutableSet().apply { if (visible) remove(tab.name) else add(tab.name) }
+        val next = hiddenTabs(context).toMutableSet().apply { if (visible) remove(tab.name) else add(tab.name); add(CHANNELS_TAB) }
         prefs(context).edit().putStringSet(KEY_HIDDEN_TABS, next).apply()
     }
 
-    /** Every tab in the order you've set. Tabs added in a later version go on the end. */
+    /** Every tab in the order you've set. A tab added in a later version comes after the one it follows by default. */
     fun tabOrder(context: Context): List<YtTab> {
         val saved = prefs(context).getString(KEY_TAB_ORDER, null)
             ?.split(',')
-            ?.mapNotNull { name -> YtTab.entries.firstOrNull { it.name == name } }
+            ?.mapNotNull(::tabNamed)
             .orEmpty()
             .distinct()
-        return saved + YtTab.entries.filter { it !in saved }
+        return YtTab.entries.filter { it !in saved }.fold(saved) { order, tab ->
+            val after = YtTab.entries.getOrNull(tab.ordinal - 1)?.let(order::indexOf) ?: -1
+            order.take(after + 1) + tab + order.drop(after + 1)
+        }
+    }
+
+    /** The tab saved as [name]. One that has gone since gives the tab that has its page now. */
+    private fun tabNamed(name: String): YtTab? = when (name) {
+        CHANNELS_TAB -> YtTab.SUBSCRIPTIONS
+        "HISTORY", "PLAYLISTS" -> YtTab.LIBRARY // theme-check: ok: names in the settings file
+        else -> YtTab.entries.firstOrNull { it.name == name }
     }
 
     fun setTabOrder(context: Context, order: List<YtTab>) =
@@ -180,8 +214,8 @@ object YouTubeSettings {
     fun lastTab(context: Context): YtTab {
         val visible = visibleTabs(context)
         if (!rememberLastTab(context)) return visible.first()
-        val saved = prefs(context).getString(KEY_LAST_TAB, null)
-        return visible.firstOrNull { it.name == saved } ?: visible.first()
+        val saved = prefs(context).getString(KEY_LAST_TAB, null)?.let(::tabNamed)
+        return saved?.takeIf { it in visible } ?: visible.first()
     }
 
     /** Open on the tab you were last on; off means the first tab each time. */
@@ -192,7 +226,11 @@ object YouTubeSettings {
     fun playbackSpeed(context: Context) = prefs(context).getFloat(KEY_SPEED, 1f)
     fun setPlaybackSpeed(context: Context, speed: Float) = prefs(context).edit().putFloat(KEY_SPEED, speed).apply()
 
-    /** How much louder or quieter OneTube sounds than the rest of the app, in dB. */
+    /** The same for Shorts, which keep their own. */
+    fun shortsSpeed(context: Context) = prefs(context).getFloat(KEY_SHORTS_SPEED, 1f)
+    fun setShortsSpeed(context: Context, speed: Float) = prefs(context).edit().putFloat(KEY_SHORTS_SPEED, speed).apply()
+
+    /** How much louder or quieter nuTube sounds than the rest of the app, in dB. */
     val volumeOffsetChoices = listOf(0, -3, -6, -9, -12, 3, 6)
 
     fun volumeOffsetDb(context: Context): Int =
@@ -290,6 +328,11 @@ object YouTubeSettings {
         prefs(context).edit().putBoolean(KEY_AUTOPLAY, on).apply()
     }
 
+    /** Settings › Music: backing out of a video keeps its sound playing (NuTubeBackground). Off by default. */
+    fun keepPlayingOnBack(context: Context) = prefs(context).getBoolean(KEY_KEEP_ON_BACK, false)
+
+    fun setKeepPlayingOnBack(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_KEEP_ON_BACK, on).apply()
+
     /** Which video format to prefer when YouTube offers the same size in several. */
     val codecChoices = listOf("auto", "avc", "vp9", "av1")
 
@@ -300,11 +343,11 @@ object YouTubeSettings {
         prefs(context).edit().putString(KEY_CODEC, codec).apply()
     }
 
-    fun codecLabel(codec: String) = when (codec) {
-        "avc" -> "H.264 (most compatible)"
+    fun codecLabel(context: Context, codec: String): String = when (codec) {
+        "avc" -> context.getString(R.string.nutube_codec_h264)
         "vp9" -> "VP9"
         "av1" -> "AV1"
-        else -> "Auto"
+        else -> context.getString(R.string.nutube_quality_auto)
     }
 
     /** Video MIME types in the order to try them. Auto leaves AV1 for last: few boxes decode it well. */
@@ -320,6 +363,43 @@ object YouTubeSettings {
         }
     }
 
+    /** Preferred audio track policy for nuTube videos (surround 5.1 / Dolby Digital Plus / Dolby Digital). */
+    const val AUDIO_AUTO = "auto"
+    const val AUDIO_SURROUND_51 = "surround_51"
+    const val AUDIO_DDP = "ddp"
+    const val AUDIO_DD = "dd"
+
+    val audioPreferenceChoices = listOf(AUDIO_AUTO, AUDIO_SURROUND_51, AUDIO_DDP, AUDIO_DD)
+
+    /** Incremented when [setAudioPreference] changes so cached stereo stream lookups are refreshed. */
+    @Volatile
+    var audioPreferenceVersion: Int = 0
+        private set
+
+    fun audioPreference(context: Context): String =
+        prefs(context).getString(KEY_AUDIO_PREFERENCE, AUDIO_AUTO)?.takeIf { it in audioPreferenceChoices } ?: AUDIO_AUTO
+
+    fun setAudioPreference(context: Context, preference: String) {
+        val safe = preference.takeIf { it in audioPreferenceChoices } ?: AUDIO_AUTO
+        prefs(context).edit().putString(KEY_AUDIO_PREFERENCE, safe).apply()
+        audioPreferenceVersion++
+        runCatching { PlaybackFormats.forgetLastFormat() }
+    }
+
+    fun audioPreferenceLabel(context: Context, preference: String): String = when (preference) {
+        AUDIO_SURROUND_51 -> context.getString(R.string.nutube_audio_pref_51)
+        AUDIO_DDP -> context.getString(R.string.nutube_audio_pref_ddp)
+        AUDIO_DD -> context.getString(R.string.nutube_audio_pref_dd)
+        else -> context.getString(R.string.nutube_quality_auto)
+    }
+
+    fun audioPreferenceDescription(context: Context, preference: String): String = when (preference) {
+        AUDIO_SURROUND_51 -> context.getString(R.string.nutube_audio_pref_51_sub)
+        AUDIO_DDP -> context.getString(R.string.nutube_audio_pref_ddp_sub)
+        AUDIO_DD -> context.getString(R.string.nutube_audio_pref_dd_sub)
+        else -> context.getString(R.string.nutube_audio_pref_auto_sub)
+    }
+
     /** The video height to start at; 0 lets the player choose. */
     fun preferredHeight(context: Context) = prefs(context).getInt(KEY_QUALITY, 0)
 
@@ -327,7 +407,7 @@ object YouTubeSettings {
         prefs(context).edit().putInt(KEY_QUALITY, height).apply()
     }
 
-    fun qualityLabel(height: Int) = if (height <= 0) "Auto" else "${height}p"
+    fun qualityLabel(context: Context, height: Int): String = if (height <= 0) context.getString(R.string.nutube_quality_auto) else "${height}p"
 
     /**
      * The order the settings row cycles through. On a device using compatibility, the safe
@@ -337,7 +417,8 @@ object YouTubeSettings {
         if (!compatibilityActive(context)) return qualityChoices
         val cap = compatibilityMaxHeight(context)
         val lower = qualityChoices.filter { it in 1 until cap }.sortedDescending()
-        val higher = qualityChoices.filter { it > cap }.sorted()
+        // The highest first: picking one ends compatibility, and the full list, which goes down, carries on from there.
+        val higher = qualityChoices.filter { it > cap }.sortedDescending()
         return listOf(0, cap) + lower + higher
     }
 
@@ -365,22 +446,22 @@ object YouTubeSettings {
         YouTubeCompatibility.deviceProfile(context).compatibilityHeight
 
     fun compatibilityLabel(context: Context, mode: String = compatibilityMode(context)): String = when (mode) {
-        COMPATIBILITY_ON -> "On"
-        COMPATIBILITY_OFF -> "Off"
-        else -> if (compatibilityActive(context)) "Auto (${compatibilityMaxHeight(context)}p)" else "Auto"
+        COMPATIBILITY_ON -> context.getString(R.string.nutube_compat_on)
+        COMPATIBILITY_OFF -> context.getString(R.string.nutube_compat_off)
+        else -> if (compatibilityActive(context)) context.getString(R.string.nutube_compat_auto, compatibilityMaxHeight(context)) else context.getString(R.string.nutube_quality_auto)
     }
 
     fun compatibilityDescription(context: Context, mode: String = compatibilityMode(context)): String = when (mode) {
         COMPATIBILITY_ON ->
-            "Always prefer H.264 and cap the starting quality for smoother playback."
+            context.getString(R.string.nutube_compat_on_sub)
         COMPATIBILITY_OFF ->
-            "Full codec and quality selection. Pick Automatic to let this device choose again."
+            context.getString(R.string.nutube_compat_off_sub)
         else -> {
             val profile = YouTubeCompatibility.deviceProfile(context)
             if (profile.needsCompatibility) {
-                "This device starts with H.264 and ${profile.compatibilityHeight}p (${profile.reason.lowercase()})."
+                context.getString(R.string.nutube_compat_auto_sub, profile.compatibilityHeight, profile.reason(context))
             } else {
-                "This device can use its best codecs and resolution."
+                context.getString(R.string.nutube_compat_best_sub)
             }
         }
     }
@@ -434,7 +515,7 @@ object YouTubeSettings {
         }
     }
 
-    private const val COMPATIBILITY_AUTO = "auto"
-    private const val COMPATIBILITY_ON = "on"
-    private const val COMPATIBILITY_OFF = "off"
+    const val COMPATIBILITY_AUTO = "auto"
+    const val COMPATIBILITY_ON = "on"
+    const val COMPATIBILITY_OFF = "off"
 }

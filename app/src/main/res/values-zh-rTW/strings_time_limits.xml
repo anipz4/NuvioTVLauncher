@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">時間限制</string>
+    <string name="time_limits_description">每日上限和鎖定時段，需用 %1$s 的 PIN 碼開啟</string>
+    <string name="time_limits_off">關閉</string>
+    <string name="time_limits_on">開啟</string>
+    <string name="time_limits_pin_support">輸入主要個人檔案的 PIN 碼以變更此個人檔案的時間限制。</string>
+    <string name="time_limits_watched">今日已觀看：%1$s</string>
+    <string name="time_limits_watched_left">今日已觀看：%1$s · 剩餘：%2$s</string>
+    <string name="time_limits_nothing">尚無</string>
+    <string name="time_limits_none_left">無</string>
+    <string name="time_limits_locked_now">鎖定至 %1$s</string>
+    <string name="time_limits_daily">每日上限</string>
+    <string name="time_limits_daily_subtitle">電影、影集、Live TV 和 nuTube 都會計入，所有裝置合併計算。音樂不計入。</string>
+    <string name="time_limits_locked_hours">鎖定時段</string>
+    <string name="time_limits_locked_hours_subtitle">在這些時段，只能用 %1$s 的 PIN 碼開啟此個人檔案。</string>
+    <string name="time_limits_starts">開始</string>
+    <string name="time_limits_ends">結束</string>
+    <string name="time_limits_next_day">隔天 %1$s</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">將此時段用於</string>
+    <string name="time_limits_every_day">每天</string>
+    <string name="time_limits_weekdays">週一至週五</string>
+    <string name="time_limits_weekend">週六和週日</string>
+    <string name="time_limits_add">增加時間</string>
+    <string name="time_limits_add_subtitle">%1$s 還可以看多久？</string>
+    <string name="time_limits_rest_of_day">今天剩餘時間</string>
+    <string name="time_limits_added">已為 %1$s 增加時間。</string>
+    <string name="time_limits_up_title">今天就到這裡</string>
+    <string name="time_limits_up_text">%1$s 已用完今天的 %2$s。明天可以繼續看。</string>
+    <string name="time_limits_locked_title">鎖定至 %1$s</string>
+    <string name="time_limits_locked_text">%1$s 的個人檔案暫時關閉。</string>
+    <string name="time_limits_up_hint">%1$s 可以在這裡用 PIN 碼增加時間，也可以從其他裝置增加。</string>
+    <string name="time_limits_up_pin_support">輸入主要個人檔案的 PIN 碼以增加時間。</string>
+    <string name="time_limits_switch">切換個人資料</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="other">還剩 %1$d 分鐘</item>
+    </plurals>
+</resources>

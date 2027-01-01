@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED черно</string>
+    <string name="look_fine_tune">Фина настройка</string>
+    <string name="look_one_theme">Една тема навсякъде</string>
+    <string name="look_same_as_theme">Като основната тема</string>
+    <string name="look_posters">Постери и карти</string>
+    <string name="look_title_pages">Страници на заглавия</string>
+    <string name="look_live">Телевизия на живо и спорт</string>
+    <string name="look_player">Плейър и субтитри</string>
+    <string name="look_text">Текст и размер</string>
+    <string name="look_modern">Модерен</string>
+    <string name="look_hide_until_opened">Скриване на страничната лента</string>
+    <string name="look_hide_until_opened_sub">Натиснете Наляво, за да я отворите</string>
+    <string name="look_divider_lines">Разделителни линии</string>
+    <string name="look_divider_lines_sub">Тънки линии между групите страници</string>
+    <string name="look_reset">Нулиране: %1$s</string>
+    <string name="look_reset_sub">Връща тези настройки към първоначалните</string>
+    <string name="look_darkness_sub">Колко тъмни са програмата и лентата за възпроизвеждане</string>
+    <string name="look_phone_tablet">Телефон и таблет</string>
+    <string name="look_same_as_tv">Като на телевизора</string>
+    <string name="look_same_as_tv_sub">Изключете, за да имат телефоните и таблетите своя тема</string>
+    <string name="look_black_about">Плътно черно за AMOLED и OLED екрани</string>
+    <string name="look_theme">Тема</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Странична лента: Тема</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Лента с менюто: Тема</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Бързи настройки: Тема</string>
+    <string name="look_about_classic">Плътни тъмни панели</string>
+    <string name="look_about_glass">Прозрачни панели с леко размазване</string>
+    <string name="look_about_material">Меки пастелни цветове и по-заоблени форми</string>
+</resources>

@@ -4,6 +4,8 @@ import android.content.Context
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.domain.model.UserProfile
 import com.nuvio.tv.livetv.sports.SportsSettings
+import com.nuvio.tv.mobile.OwnMenu
+import com.nuvio.tv.mobile.PhoneOwnMenu
 import com.nuvio.vpn.android.VpnBackup
 import io.mockk.Runs
 import io.mockk.every
@@ -11,9 +13,14 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,7 +30,7 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 
-/** Menu & Features choices are kept per profile: one profile's menu never changes another's. */
+/** Sidebar choices are kept per profile: one profile's menu never changes another's. */
 class LiveTvMenuProfilePreferencesTest {
     private lateinit var tempDir: File
     private lateinit var preferences: LiveTvPreferences
@@ -35,10 +42,11 @@ class LiveTvMenuProfilePreferencesTest {
         val context = mockk<Context>(relaxed = true) {
             every { applicationContext } returns this
             every { filesDir } returns tempDir
+            every { getExternalFilesDir(any()) } returns null
         }
         activeProfile = MutableStateFlow(1)
         val profileManager = mockk<ProfileManager> {
-            every { activeProfileId } returns activeProfile
+            every { activeProfileId } returns this@LiveTvMenuProfilePreferencesTest.activeProfile
             every { profiles } returns MutableStateFlow(
                 listOf(
                     UserProfile(1, "Primary", "#1E88E5"),
@@ -54,10 +62,161 @@ class LiveTvMenuProfilePreferencesTest {
         every { VpnBackup.restoreSetup(any<Context>(), any<String>()) } just Runs
     }
 
+    @Test
+    fun sportsOnlySyncAndHistory() = runTest {
+        val source = com.nuvio.tv.livetv.model.PlaylistSource("evt", "Events", "https://example.invalid/events", sportsOnly = true)
+        preferences.updatePlaylists { listOf(source) }
+        assertTrue(preferences.currentPlaylists().single().sportsOnly)
+        preferences.recordWatched("main|abc|ABC")
+        preferences.recordWatched("evt|espn|ESPN")
+        assertEquals("main|abc|ABC", preferences.userState.first().lastChannelKey)
+        val saved = preferences.exportForSync()
+        assertTrue(org.json.JSONArray(saved.getJSONObject("playlists").getString("v")).getJSONObject(0).getBoolean("sportsOnly"))
+        preferences.updatePlaylists { listOf(source.copy(sportsOnly = false)) }
+        assertFalse(preferences.currentPlaylists().single().sportsOnly)
+        preferences.importFromSync(saved)
+        assertTrue(preferences.currentPlaylists().single().sportsOnly)
+    }
+
+    @Test
+    fun `a backup does not become the channel to go back to`() = runTest {
+        preferences.recordWatched("main|x|X")
+        preferences.recordWatched("main|a|A")
+        // A won't play and its backup B takes over, then B's own backup C.
+        preferences.recordWatched("main|b|B", backupOf = "main|a|A")
+        preferences.recordWatched("main|c|C", backupOf = "main|b|B")
+        var state = preferences.userState.first()
+        assertEquals("main|c|C", state.lastChannelKey)
+        assertEquals("main|x|X", state.previousChannelKey)
+        // A channel picked by hand is a change of channel as before.
+        preferences.recordWatched("main|d|D")
+        state = preferences.userState.first()
+        assertEquals("main|d|D", state.lastChannelKey)
+        assertEquals("main|c|C", state.previousChannelKey)
+    }
+
     @After
     fun tearDown() {
+        // Stop its stores and background jobs first: left running, they kept its files open (Windows can't delete
+        // or replace an open file) and slowed the next test.
+        kotlinx.coroutines.runBlocking { preferences.close() }
         unmockkStatic(VpnBackup::class)
+        (1..3).forEach(PhoneOwnMenu::drop)
+        PhoneOwnMenu.shown = null
         tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun `a phone's own menu never reaches the launcher, and switching back takes the launcher's`() = runTest {
+        preferences.updateSettings { it.copy(sideMenuOrder = "HOME,SPORTS", openOn = "HOME", showChannelLogos = true) }
+        val launcher = preferences.exportForSync().toString()
+        PhoneOwnMenu.start(1, OwnMenu(sports = true).from(preferences.currentSettings()))
+        assertEquals("HOME,SPORTS", preferences.currentSettings().sideMenuOrder)
+
+        preferences.updateSettings { it.copy(openOn = "YOUTUBE", sideMenuOrder = "YOUTUBE,HOME", showInSidebar = false, onDemandEnabled = false) }
+        preferences.setSportsShowInSidebar(false)
+        assertEquals("YOUTUBE", preferences.currentSettings().openOn)
+        assertFalse(preferences.currentSettings().showInSidebar)
+        assertFalse(preferences.sportsShowInSidebarNow())
+        assertEquals(launcher, preferences.exportForSync().toString())
+
+        // Other settings are still shared, and leave both menus alone.
+        preferences.updateSettings { it.copy(showChannelLogos = false) }
+        preferences.editSportsSettings { SportsSettings.fromJson(it).copy(hideScores = true, showInSidebar = false).toJson() }
+        val shared = preferences.exportForSync()
+        assertFalse(shared.getJSONObject("show_channel_logos").getBoolean("v"))
+        assertEquals("HOME", shared.getJSONObject("open_on").getString("v"))
+        val sports = SportsSettings.fromJson(shared.getJSONObject("sports").getString("v"))
+        assertTrue(sports.hideScores && sports.showInSidebar)
+        assertEquals("YOUTUBE", preferences.currentSettings().openOn)
+
+        // The launcher changes its menu: the phone keeps its own until it is switched back.
+        shared.getJSONObject("open_on").put("v", "MUSIC")
+        preferences.importFromSync(shared)
+        assertEquals("YOUTUBE", preferences.currentSettings().openOn)
+        activeProfile.value = 2
+        assertEquals("MUSIC", preferences.currentSettings().openOn)
+        activeProfile.value = 1
+        PhoneOwnMenu.follow(1)
+        assertEquals("MUSIC", preferences.currentSettings().openOn)
+        assertEquals("HOME,SPORTS", preferences.currentSettings().sideMenuOrder)
+        assertTrue(preferences.currentSettings().showInSidebar && preferences.currentSettings().onDemandEnabled)
+        assertTrue(preferences.sportsShowInSidebarNow())
+    }
+
+    @Test
+    fun `a phone's first change to its menu stays on the phone, other settings don't`() = runTest {
+        preferences.updateSettings { it.copy(sideMenuOrder = "HOME,SPORTS") }
+        PhoneOwnMenu.shown = 1 to OwnMenu(sports = true).from(preferences.currentSettings())
+        preferences.updateSettings { it.copy(showChannelLogos = !it.showChannelLogos) }
+        assertEquals(null, PhoneOwnMenu.of(1))
+        val launcher = preferences.exportForSync().toString()
+
+        preferences.updateSettings { it.copy(sideMenuOrder = "SPORTS,HOME") }
+        assertEquals("SPORTS,HOME", preferences.currentSettings().sideMenuOrder)
+        assertEquals("SPORTS,HOME", PhoneOwnMenu.of(1)?.order)
+        assertEquals(launcher, preferences.exportForSync().toString())
+    }
+
+    @Test
+    fun `a phone set to follow the launcher shares its changes`() = runTest {
+        PhoneOwnMenu.shown = 1 to OwnMenu()
+        PhoneOwnMenu.follow(1)
+        PhoneOwnMenu.startNew(1, OwnMenu())
+        preferences.updateSettings { it.copy(openOn = "MUSIC") }
+        assertEquals(null, PhoneOwnMenu.of(1))
+        assertEquals("MUSIC", preferences.exportForSync().getJSONObject("open_on").getString("v"))
+    }
+
+    @Test
+    fun `a new phone takes the synced menu once, then keeps its own`() = runTest {
+        preferences.updateSettings { it.copy(openOn = "MUSIC") }
+        val synced = MutableStateFlow(false)
+        val layout = io.mockk.mockk<com.nuvio.tv.data.local.LayoutPreferenceDataStore> {
+            every { discoverLocation } returns MutableStateFlow(com.nuvio.tv.domain.model.DiscoverLocation.IN_SIDEBAR)
+        }
+        val watch = launch { com.nuvio.tv.mobile.watchNewMenus(preferences, layout, MutableStateFlow(emptyList()), synced) }
+        withContext(Dispatchers.Default) { withTimeout(10_000) { while (PhoneOwnMenu.shown == null) delay(20) } }
+        assertEquals(null, PhoneOwnMenu.of(1))
+
+        preferences.updateSettings { it.copy(sideMenuLine = false) } // On this phone, before any sync
+        assertEquals(false, PhoneOwnMenu.of(1)?.line)
+        PhoneOwnMenu.drop(1)
+
+        val tv = preferences.exportForSync()
+        tv.put("side_menu_order", org.json.JSONObject(tv.getJSONObject("open_on").toString()).put("v", "MUSIC,HOME"))
+        preferences.importFromSync(tv)
+        synced.value = true
+        withContext(Dispatchers.Default) { withTimeout(10_000) { while (PhoneOwnMenu.of(1) == null) delay(20) } }
+        assertEquals("MUSIC,HOME", PhoneOwnMenu.of(1)?.order)
+        assertEquals("IN_SIDEBAR", PhoneOwnMenu.of(1)?.discover)
+
+        tv.getJSONObject("side_menu_order").put("v", "HOME,MUSIC")
+        preferences.importFromSync(tv)
+        assertEquals("MUSIC,HOME", preferences.currentSettings().sideMenuOrder)
+        watch.cancel()
+    }
+
+    @Test
+    fun `a phone's own menu is read back as it was saved`() {
+        val menu = OwnMenu("YOUTUBE,HOME", "APPS", "YOUTUBE", false, false, false, false, true, false, false, "OFF", "a.b\nc.d")
+        assertEquals(menu, OwnMenu.decode(menu.encode()))
+        assertEquals(null, OwnMenu.decode("not json"))
+    }
+
+    @Test
+    fun `a profile follows the first profile's menu choice until it has its own`() = runTest {
+        assertTrue(preferences.currentSettings().sideMenuLine)
+        preferences.updateSettings { it.copy(sideMenuLine = false) }
+        activeProfile.value = 2
+        assertFalse(preferences.currentSettings().sideMenuLine)
+        preferences.updateSettings { it.copy(sideMenuLine = true) }
+        assertTrue(preferences.currentSettings().sideMenuLine)
+        activeProfile.value = 1
+        assertFalse(preferences.currentSettings().sideMenuLine)
+        preferences.copyProfileChoices(sourceId = 1, targetId = 2)
+        activeProfile.value = 2
+        assertFalse(preferences.currentSettings().sideMenuLine)
     }
 
     @Test
@@ -115,7 +274,7 @@ class LiveTvMenuProfilePreferencesTest {
             it.copy(
                 showInSidebar = false, onDemandEnabled = false, recordingsInSidebar = false,
                 sideMenuOrder = "HOME,SPORTS", openOn = "SPORTS", sideMenuHidden = "SEARCH",
-                calendarInMenu = true, sideMenuLine = false, sideMenuFit = false
+                calendarInMenu = true, sideMenuLine = false
             )
         }
         preferences.setSportsShowInSidebar(false)
@@ -132,7 +291,6 @@ class LiveTvMenuProfilePreferencesTest {
         assertEquals("SEARCH", copied.sideMenuHidden)
         assertTrue(copied.calendarInMenu)
         assertFalse(copied.sideMenuLine)
-        assertFalse(copied.sideMenuFit)
         assertFalse(preferences.sportsShowInSidebarNow())
 
         // The copy is the second profile's own from then on.

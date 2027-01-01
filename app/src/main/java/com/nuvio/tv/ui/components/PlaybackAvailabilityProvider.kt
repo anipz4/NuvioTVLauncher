@@ -8,6 +8,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.tv.core.appsources.AppSources
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.core.streams.PlaybackAvailability
 import com.nuvio.tv.core.usenet.UsenetSourceSettings
@@ -37,11 +38,18 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
     metaRepository: MetaRepository,
     usenetSettings: UsenetSourceSettings,
     serverRepository: ServerRepository,
-    serverStreams: ServerStreams
+    serverStreams: ServerStreams,
+    appSources: AppSources
 ) : ViewModel() {
     private val enabledScrapers = if (AppFeaturePolicy.pluginsEnabled) {
-        combine(pluginDataStore.scrapers, pluginDataStore.pluginsEnabled) { scrapers, enabled ->
-            if (enabled) scrapers.filter { it.enabled } else emptyList()
+        combine(
+            pluginDataStore.scrapers,
+            pluginDataStore.repositories,
+            pluginDataStore.pluginsEnabled
+        ) { scrapers, repos, enabled ->
+            if (!enabled) return@combine emptyList()
+            val repoIds = repos.mapTo(HashSet(repos.size)) { it.id }
+            scrapers.filter { it.enabled && it.repositoryId in repoIds }
         }
     } else {
         flowOf(emptyList())
@@ -55,13 +63,15 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
         addonRepository.getInstalledAddons(),
         enabledScrapers,
         serverRepository.uiState,
-        usenetReady
-    ) { addons, scrapers, _, usenet ->
+        usenetReady,
+        appSources.ready
+    ) { addons, scrapers, _, usenet, apps ->
         PlaybackAvailability(
             addons,
             scrapers,
             isLoaded = true,
             usenetReady = usenet,
+            appSourcesReady = apps,
             cachedMeta = metaRepository::getCachedMeta,
             serverStreams = serverStreams::canServe
         )

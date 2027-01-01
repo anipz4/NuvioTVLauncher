@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,8 +38,10 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.mobile.rememberIsMobileView
 import com.nuvio.tv.data.local.SubtitleStyleSettings
 import com.nuvio.tv.ui.components.NuvioDialog
+import com.nuvio.tv.ui.components.rowEdgeFade
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.player.SUBTITLE_BASE_TEXT_SP
 import com.nuvio.tv.ui.screens.player.StyledSubtitleText
@@ -75,19 +78,25 @@ internal fun SubtitleAppearanceDialog(
         usePlatformDefaultWidth = false,
         suppressFirstKeyUp = false
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
-        ) {
+        val controls = @Composable { modifier: Modifier ->
             SubtitleAppearanceControls(
                 style = style,
                 onUpdate = onUpdate,
                 onOpenFontPicker = { showFontPicker = true },
                 firstFocusRequester = firstFocusRequester,
-                modifier = Modifier.weight(1f)
+                modifier = modifier
             )
+        }
+        if (rememberIsMobileView()) { // Side by side they would be a word wide
+            SubtitleAppearancePreview(style, Modifier.fillMaxWidth().height(PHONE_PREVIEW))
+            controls(Modifier.fillMaxWidth().weight(1f, fill = false))
+        } else Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
+        ) {
+            controls(Modifier.weight(1f))
             SubtitleAppearancePreview(
                 style = style,
                 modifier = Modifier
@@ -124,7 +133,7 @@ private fun SubtitleAppearanceControls(
 
     Box(modifier = modifier) {
         LazyColumn(
-            state = listState,
+            state = listState, modifier = Modifier.settingsArrowRoom(listState),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
             contentPadding = PaddingValues(vertical = NuvioTheme.spacing.xs)
         ) {
@@ -318,10 +327,12 @@ private fun SubtitleColorSwatchRow(
             color = NuvioTheme.colors.TextPrimary,
             modifier = Modifier.padding(horizontal = SettingsRowContentInset)
         )
+        val swatchRow = rememberLazyListState()
         LazyRow(
-            modifier = Modifier
+            modifier = Modifier.rowEdgeFade(swatchRow)
                 .fillMaxWidth()
                 .focusRestorer(firstSwatchFocusRequester),
+            state = swatchRow,
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
             contentPadding = PaddingValues(horizontal = SettingsRowContentInset, vertical = NuvioTheme.spacing.sm)
         ) {
@@ -360,10 +371,12 @@ private fun SubtitleAppearancePreview(
             text = AnnotatedString(stringResource(R.string.sub_preview_text)),
             style = style,
             textSizePx = textSizePx,
-            fontFamily = rememberSubtitleFontFamily(style.fontId),
+            fontFamily = rememberSubtitleFontFamily(style.fontId), // theme-check: ok: a preview in the chosen font
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.xl)
         )
     }
 }
+
+private val PHONE_PREVIEW = 150.dp

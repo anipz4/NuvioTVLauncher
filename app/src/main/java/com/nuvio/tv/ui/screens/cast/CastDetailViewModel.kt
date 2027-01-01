@@ -8,6 +8,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
+import com.nuvio.tv.livetv.ui.plainError
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nuvio.tv.core.tmdb.fetchPersonDetail
 
 @HiltViewModel
 class CastDetailViewModel @Inject constructor(
@@ -93,7 +95,7 @@ class CastDetailViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _uiState.value = CastDetailUiState.Error(
-                    e.message ?: context.getString(R.string.error_unknown)
+                    plainError(context, e, context.getString(R.string.error_unknown))
                 )
             }
         }

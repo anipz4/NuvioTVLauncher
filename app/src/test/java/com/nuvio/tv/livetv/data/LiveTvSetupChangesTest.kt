@@ -49,6 +49,8 @@ class LiveTvSetupChangesTest {
     private lateinit var directory: File
     private lateinit var preferences: LiveTvPreferences
     private lateinit var store: DataStore<Preferences>
+    /** Only a change that never comes waits this long: 5 s was too short when other tests kept the machine busy. */
+    private val BUSY_MACHINE_MS = 30_000L
     private val listeners = CopyOnWriteArrayList<Runnable>()
     private val exports = AtomicInteger()
     private var vpnSetup = "{\"version\":1,\"profiles\":[]}"
@@ -58,6 +60,7 @@ class LiveTvSetupChangesTest {
         val context = mockk<Context>(relaxed = true) {
             every { applicationContext } returns this
             every { filesDir } returns directory
+            every { getExternalFilesDir(any()) } returns null
         }
         val profileManager = mockk<ProfileManager> {
             every { activeProfileId } returns MutableStateFlow(1)
@@ -82,14 +85,29 @@ class LiveTvSetupChangesTest {
         val deviceField = LiveTvPreferences::class.java.getDeclaredField("deviceStore").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         val deviceStore = deviceField.get(preferences) as DataStore<Preferences>
-        // Finish the constructor's one-time migration before assertions start observing changes.
-        withTimeout(5_000) { deviceStore.data.first { it[booleanPreferencesKey("group_playlist_turned_on_once")] == true } }
+        // Finish the constructor's one-time migration before assertions start observing changes. Run it here rather
+        // than wait for the background copy: that one sometimes missed a 5 s wait on a busy machine. It is safe twice
+        // (it stops once the flag is set, and the same values written again change nothing).
+        preferences.turnOnPlaylistGroupsOnce()
+        assertEquals(true, deviceStore.data.first()[booleanPreferencesKey("group_playlist_turned_on_once")])
         Unit
     }
 
     @After fun tearDown() {
+        runBlocking { preferences.close() } // Its stores and background jobs, before the folder goes
         unmockkStatic(VpnBackup::class, VpnPlaybackProtection::class)
         directory.deleteRecursively()
+    }
+
+    /**
+     * As sync does: an export asked for while a restore or copy holds its transaction is refused
+     * ("Sync will retry"), so try again once it has finished.
+     */
+    private suspend fun exportWhenSettled(): JSONObject {
+        repeat(500) {
+            try { return preferences.exportForSync() } catch (e: IllegalStateException) { delay(10) }
+        }
+        return preferences.exportForSync()
     }
 
     private suspend fun CoroutineScope.observe(block: suspend (Channel<JSONObject>) -> Unit) {
@@ -99,18 +117,18 @@ class LiveTvSetupChangesTest {
             var initial = true
             preferences.changes.collect {
                 if (initial) { initial = false; ready.complete(Unit) }
-                else snapshots.send(preferences.exportForSync())
+                else snapshots.send(exportWhenSettled())
             }
         }
         try {
-            withTimeout(5_000) { ready.await(); while (listeners.isEmpty()) delay(1) }
+            withTimeout(BUSY_MACHINE_MS) { ready.await(); while (listeners.isEmpty()) delay(1) }
             exports.set(0)
             block(snapshots)
         } finally { job.cancelAndJoin(); snapshots.close() }
         assertTrue(listeners.isEmpty())
     }
 
-    private suspend fun Channel<JSONObject>.next(): JSONObject = withTimeout(5_000) { receive() }
+    private suspend fun Channel<JSONObject>.next(): JSONObject = withTimeout(BUSY_MACHINE_MS) { receive() }
 
     @Test fun `recording compression edits and profile aliases never trigger automatic upload`() = runBlocking {
         val keys = listOf("recording_optimization_p2", "tv_setting_v1_live_recording_optimization",
@@ -232,7 +250,7 @@ class LiveTvSetupChangesTest {
             listener.run() // Before the DataStore baseline is available.
             AutoCloseable { listeners -= listener }
         }
-        assertEquals(2, withTimeout(5_000) { preferences.changes.take(2).toList().size })
+        assertEquals(2, withTimeout(BUSY_MACHINE_MS) { preferences.changes.take(2).toList().size })
         assertTrue(listeners.isEmpty())
     }
 
@@ -249,5 +267,15 @@ class LiveTvSetupChangesTest {
             store.edit { it[stringPreferencesKey(VpnBackup.KEY)] = "legacy-fixture" }
             assertEquals(vpnSetup, snapshots.next().getJSONObject(VpnBackup.KEY).getString("v"))
         }
+    }
+
+    @Test fun `a synced Hold Left for Groups reaches a guide that is already open`() = runBlocking {
+        val open = Channel<Boolean>(Channel.UNLIMITED)
+        val guide = launch(Dispatchers.Default) { preferences.settings.collect { open.send(it.groupsOnHoldLeft) } }
+        withTimeout(BUSY_MACHINE_MS) { assertFalse(open.receive()) }
+        preferences.importFromSync(exportWhenSettled().put("groups_on_hold_left", JSONObject().put("t", "b").put("v", true)))
+        withTimeout(BUSY_MACHINE_MS) { while (!open.receive()) Unit }
+        assertTrue(preferences.currentSettings().groupsOnHoldLeft)
+        guide.cancelAndJoin()
     }
 }

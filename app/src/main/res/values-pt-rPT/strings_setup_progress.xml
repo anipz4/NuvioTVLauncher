@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">Inicia sessão no Nuvio no telemóvel. Entretanto, a TV trata do resto.</string>
+    <string name="setup_check_phone">Vê o teu telemóvel</string>
+    <string name="setup_waiting_login">A aguardar o início de sessão no Nuvio</string>
+</resources>

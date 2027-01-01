@@ -19,6 +19,12 @@
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>
+        <!-- The person's browser, for sign-in pages on phones (mobile/SignInPage). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -61,6 +67,10 @@
     <!-- The Apps row wallpaper picture browser. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
+    <!-- Brought in by the YouTube library; nothing here needs them. -->
+    <uses-feature android:name="android.hardware.usb.host" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -88,6 +98,11 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locale_config"
         android:theme="@style/Theme.MyApplication">
+        <!-- Android 16 ignores an app turning the screen on a tablet, and a video's full screen is a turn: nothing left it (OnePlus Pad 3). -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+            android:value="true" />
+
         <meta-data
             android:name="io.sentry.auto-init"
             android:value="false" />
@@ -106,6 +121,14 @@
         </provider>
 
         <!-- Brings the launcher's home screen rows up to date (a new show, a new score). -->
+        <!-- Starts the app again after it started afresh in standby. -->
+        <receiver
+            android:name=".core.launcher.StandbyRestartReceiver"
+            android:exported="false" />
+        <!-- The alarm that ends the sleep timer. -->
+        <receiver
+            android:name=".core.media.SleepTimerReceiver"
+            android:exported="false" />
         <receiver
             android:name=".livetv.home.LauncherRowsReceiver"
             android:exported="false">
@@ -143,6 +166,22 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- Phones and tablets: notifications (alerts/). The alarm for the next one, and a look for news every few hours. -->
+        <receiver
+            android:name=".alerts.AlertReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.nuvio.tv.alerts.DUE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".alerts.AlertCheckJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Keeps recordings going while the app is in the background. -->
         <service
@@ -196,6 +235,13 @@
 
                 <data android:scheme="nuvio" />
             </intent-filter>
+            <!-- A search, or "play …" for Music, sent by an assistant or an automation (AreaLink). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEARCH" />
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -239,8 +285,8 @@
             android:name=".music.SpotifyLoginActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
-            android:screenOrientation="landscape"
-            android:theme="@style/Theme.MyApplication" />
+            android:theme="@style/Theme.MyApplication"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity-alias
             android:name=".launcher.AppIconDefault"
@@ -333,6 +379,12 @@
         </activity-alias>
 
         <profileable android:shell="true" />
+        <!-- A guide update carries on when the app leaves the screen. -->
+        <service
+            android:name=".livetv.data.GuideUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
     </application>
 
 </manifest>

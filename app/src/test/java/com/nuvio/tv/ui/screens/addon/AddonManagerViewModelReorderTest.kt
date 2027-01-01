@@ -61,13 +61,13 @@ class AddonManagerViewModelReorderTest {
         addonsFlow: MutableStateFlow<List<Addon>>,
         addonRepository: AddonRepository = mockk(relaxed = true),
         usenetSettings: UsenetSourceSettings = mockUsenetSettings(),
-    ): Pair<AddonManagerViewModel, AddonRepository> {
-        every { addonRepository.getInstalledAddons() } returns addonsFlow
-        val layoutPrefs = mockk<LayoutPreferenceDataStore>(relaxed = true) {
+        layoutPrefs: LayoutPreferenceDataStore = mockk(relaxed = true) {
             every { homeCatalogOrderKeys } returns flowOf(emptyList())
             every { disabledHomeCatalogKeys } returns flowOf(emptyList())
             every { followAddonsOrder } returns flowOf(false)
-        }
+        },
+    ): Pair<AddonManagerViewModel, AddonRepository> {
+        every { addonRepository.getInstalledAddons() } returns addonsFlow
         val experiencePrefs = mockk<ExperienceModeDataStore>(relaxed = true) {
             every { mode } returns flowOf(ExperienceMode.ADVANCED)
         }
@@ -117,6 +117,33 @@ class AddonManagerViewModelReorderTest {
         indexers = listOf(UsenetIndexer(name = "Indexer", apiUrl = "https://indexer.example")),
         addonsAbove = listOf("a")
     )
+
+    @Test
+    fun `a change from the phone page leaves the rows it doesn't list turned off and in place`() = runTest {
+        val heists = "builtin.discover_discover_saved_theme_heist"
+        val tiles = "collection_discover_tiles"
+        val order = MutableStateFlow(listOf("gone_movie_top", heists))
+        val off = MutableStateFlow(listOf("gone_movie_top", heists, tiles))
+        val prefs = mockk<LayoutPreferenceDataStore>(relaxed = true) {
+            every { homeCatalogOrderKeys } returns order
+            every { disabledHomeCatalogKeys } returns off
+            every { followAddonsOrder } returns flowOf(false)
+            coEvery { setHomeCatalogOrderKeys(any()) } answers { order.value = firstArg() }
+            coEvery { setDisabledHomeCatalogKeys(any()) } answers { off.value = firstArg() }
+        }
+        val (vm, _) = createViewModel(MutableStateFlow(listOf(testAddon("a"))), layoutPrefs = prefs)
+        runCurrent()
+        val state = AddonManagerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (state.get(vm) as MutableStateFlow<AddonManagerUiState>).value =
+            vm.uiState.value.copy(pendingChange = PendingChangeInfo(changeId = "1", proposedUrls = listOf("a"), addedUrls = emptyList(), removedUrls = emptyList()))
+
+        vm.confirmPendingChange()
+        runCurrent()
+
+        assertEquals(listOf(heists), order.value)
+        assertEquals(listOf(heists, tiles), off.value)
+    }
 
     @Test
     fun `enterAddonMoveMode ignores single-addon list`() = runTest {

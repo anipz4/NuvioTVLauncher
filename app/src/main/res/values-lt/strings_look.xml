@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED juoda</string>
+    <string name="look_fine_tune">Tiksliai reguliuoti</string>
+    <string name="look_one_theme">Visur naudoti vieną temą</string>
+    <string name="look_same_as_theme">Kaip pagrindinė tema</string>
+    <string name="look_posters">Plakatai ir kortelės</string>
+    <string name="look_title_pages">Kūrinių puslapiai</string>
+    <string name="look_live">Tiesioginė TV ir sportas</string>
+    <string name="look_player">Grotuvas ir subtitrai</string>
+    <string name="look_text">Tekstas ir dydis</string>
+    <string name="look_modern">Modernus</string>
+    <string name="look_hide_until_opened">Slėpti šoninę juostą</string>
+    <string name="look_hide_until_opened_sub">Paspauskite Kairėn, kad atidarytumėte</string>
+    <string name="look_divider_lines">Skiriamosios linijos</string>
+    <string name="look_divider_lines_sub">Plonos linijos tarp puslapių grupių</string>
+    <string name="look_reset">Atkurti: %1$s</string>
+    <string name="look_reset_sub">Grąžina šiuos nustatymus į pradinius</string>
+    <string name="look_darkness_sub">Kiek tamsūs yra programų gidas ir leidimo juosta</string>
+    <string name="look_phone_tablet">Telefonas ir planšetė</string>
+    <string name="look_same_as_tv">Kaip televizoriuje</string>
+    <string name="look_same_as_tv_sub">Išjunkite, kad telefonai ir planšetės turėtų savo temą</string>
+    <string name="look_black_about">Visiškai juoda AMOLED ir OLED ekranams</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Šoninė juosta: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Meniu juosta: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Spartieji nustatymai: Tema</string>
+    <string name="look_about_classic">Vientisi, tamsūs skydeliai</string>
+    <string name="look_about_glass">Permatomi skydeliai su švelniu suliejimu</string>
+    <string name="look_about_material">Švelnios pastelinės spalvos ir apvalesnės formos</string>
+</resources>

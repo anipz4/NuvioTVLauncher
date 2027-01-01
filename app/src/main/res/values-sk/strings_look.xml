@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">AMOLED čierna</string>
+    <string name="look_fine_tune">Doladiť</string>
+    <string name="look_one_theme">Použiť všade jeden motív</string>
+    <string name="look_same_as_theme">Rovnaké ako hlavný motív</string>
+    <string name="look_posters">Plagáty a karty</string>
+    <string name="look_title_pages">Stránky titulov</string>
+    <string name="look_live">Živá TV a šport</string>
+    <string name="look_player">Prehrávač a titulky</string>
+    <string name="look_text">Text a veľkosť</string>
+    <string name="look_modern">Moderné</string>
+    <string name="look_hide_until_opened">Skryť bočný panel</string>
+    <string name="look_hide_until_opened_sub">Otvoríte ho stlačením Vľavo</string>
+    <string name="look_divider_lines">Deliace čiary</string>
+    <string name="look_divider_lines_sub">Tenké čiary medzi skupinami stránok</string>
+    <string name="look_reset">Obnoviť: %1$s</string>
+    <string name="look_reset_sub">Vráti tieto nastavenia do pôvodného stavu</string>
+    <string name="look_darkness_sub">Aký tmavý je programový sprievodca a lišta prehrávania</string>
+    <string name="look_phone_tablet">Telefón a tablet</string>
+    <string name="look_same_as_tv">Rovnaké ako na TV</string>
+    <string name="look_same_as_tv_sub">Vypnite, aby telefóny a tablety mali vlastný motív</string>
+    <string name="look_black_about">Úplne čierna pre obrazovky AMOLED a OLED</string>
+    <string name="look_theme">Motív</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Bočný panel: Motív</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Lišta ponuky: Motív</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Rýchle nastavenia: Motív</string>
+    <string name="look_about_classic">Plné tmavé panely</string>
+    <string name="look_about_glass">Priehľadné panely s jemným rozostrením</string>
+    <string name="look_about_material">Jemné pastelové farby a oblejšie tvary</string>
+</resources>

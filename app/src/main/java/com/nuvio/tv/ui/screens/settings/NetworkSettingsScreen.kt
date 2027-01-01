@@ -6,6 +6,7 @@ package com.nuvio.tv.ui.screens.settings
 import com.nuvio.tv.core.network.NetworkConnectionKind
 import com.nuvio.tv.core.network.NetworkTransport
 import com.nuvio.tv.core.network.networkConnectionKind
+import com.nuvio.tv.livetv.ui.plainError
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.keepLtr
 
@@ -84,6 +85,7 @@ import java.net.URL
 private interface ClearCwCacheEntryPoint {
     fun cwEnrichmentCache(): com.nuvio.tv.data.local.ContinueWatchingEnrichmentCache
     fun calendarRepository(): com.nuvio.tv.core.calendar.CalendarRepository
+    fun profileManager(): com.nuvio.tv.core.profile.ProfileManager
 }
 
 @dagger.hilt.EntryPoint
@@ -132,7 +134,7 @@ private fun ConnectionStatusBadge(type: NetworkConnectionKind) {
     }
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(NuvioTheme.radii.full))
             .background(color.copy(alpha = 0.12f))
             .padding(horizontal = NuvioTheme.spacing.md, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -323,7 +325,7 @@ fun AdvancedSettingsContent(
 
                 streamTestState = "Done"
             } catch (e: java.lang.Exception) {
-                streamErrorMessage = e.localizedMessage ?: unknownError
+                streamErrorMessage = plainError(context, e, unknownError)
                 streamTestState = "Error"
             }
         }
@@ -398,7 +400,7 @@ fun AdvancedSettingsContent(
                 testState = NetworkTestState.Done
 
             } catch (e: Exception) {
-                errorMessage = e.localizedMessage ?: unknownError
+                errorMessage = plainError(context, e, unknownError)
                 testState = NetworkTestState.Error
             }
         }
@@ -410,7 +412,7 @@ fun AdvancedSettingsContent(
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = networkListState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.settingsArrowRoom(networkListState).fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "header") {
@@ -453,35 +455,39 @@ fun AdvancedSettingsContent(
             }
         }
 
+        item(key = "language") { SettingsGroupCard(modifier = Modifier.fillMaxWidth()) { AppLanguageRow() } }
         item(key = "performance_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_performance)
             ) {
-                SettingsToggleRow(
-                    title = stringResource(R.string.advanced_fast_horizontal_navigation),
-                    subtitle = stringResource(R.string.advanced_fast_horizontal_navigation_subtitle),
-                    checked = uiState.fastHorizontalNavigationEnabled,
-                    onToggle = {
-                        viewModel.onEvent(
-                            AdvancedSettingsEvent.SetFastHorizontalNavigationEnabled(
-                                !uiState.fastHorizontalNavigationEnabled
+                PerformanceModeRow()
+                if (!com.nuvio.tv.mobile.rememberIsPhoneDevice()) { // Both are about moving with a remote
+                    SettingsToggleRow(
+                        title = stringResource(R.string.advanced_fast_horizontal_navigation),
+                        subtitle = stringResource(R.string.advanced_fast_horizontal_navigation_subtitle),
+                        checked = uiState.fastHorizontalNavigationEnabled,
+                        onToggle = {
+                            viewModel.onEvent(
+                                AdvancedSettingsEvent.SetFastHorizontalNavigationEnabled(
+                                    !uiState.fastHorizontalNavigationEnabled
+                                )
                             )
-                        )
-                    }
-                )
-                SettingsToggleRow(
-                    title = stringResource(R.string.advanced_nuvio_focus_scroll),
-                    subtitle = stringResource(R.string.advanced_nuvio_focus_scroll_subtitle),
-                    checked = uiState.smoothBringIntoViewEnabled,
-                    onToggle = {
-                        viewModel.onEvent(
-                            AdvancedSettingsEvent.SetSmoothBringIntoViewEnabled(
-                                !uiState.smoothBringIntoViewEnabled
+                        }
+                    )
+                    SettingsToggleRow(
+                        title = stringResource(R.string.advanced_nuvio_focus_scroll),
+                        subtitle = stringResource(R.string.advanced_nuvio_focus_scroll_subtitle),
+                        checked = uiState.smoothBringIntoViewEnabled,
+                        onToggle = {
+                            viewModel.onEvent(
+                                AdvancedSettingsEvent.SetSmoothBringIntoViewEnabled(
+                                    !uiState.smoothBringIntoViewEnabled
+                                )
                             )
-                        )
-                    }
-                )
+                        }
+                    )
+                }
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_rgb565),
                     subtitle = stringResource(R.string.advanced_rgb565_subtitle),
@@ -534,7 +540,7 @@ fun AdvancedSettingsContent(
                 val rememberLastProfileEnabled by profileManager.rememberLastProfileEnabled.collectAsState()
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_remember_last_profile),
-                    subtitle = stringResource(R.string.advanced_remember_last_profile_subtitle),
+                    subtitle = stringResource(if (com.nuvio.tv.mobile.rememberIsPhoneDevice()) R.string.phone_last_profile_sub else R.string.advanced_remember_last_profile_subtitle),
                     checked = rememberLastProfileEnabled,
                     onToggle = {
                         scope.launch {
@@ -557,7 +563,7 @@ fun AdvancedSettingsContent(
                     checked = uiState.sentryEnabled,
                     onToggle = { showSentryDialog = true }
                 )
-                SettingsToggleRow(
+                if (com.nuvio.tv.data.repository.playbackReportsAvailable) SettingsToggleRow(
                     title = stringResource(R.string.advanced_playback_issue_reports),
                     subtitle = stringResource(R.string.advanced_playback_issue_reports_subtitle),
                     checked = uiState.playbackIssueReportsEnabled,
@@ -683,7 +689,7 @@ fun AdvancedSettingsContent(
                         Text(
                             text = stringResource(R.string.network_powered_by_fast),
                             style = MaterialTheme.typography.labelSmall,
-                            color = NuvioTheme.colors.TextSecondary.copy(alpha = 0.45f)
+                            color = NuvioTheme.colors.TextTertiary
                         )
                     }
                 }
@@ -775,13 +781,15 @@ fun AdvancedSettingsContent(
                     },
                     onClick = {
                         if (!cleared) {
+                            val entryPoint = dagger.hilt.android.EntryPointAccessors
+                                .fromApplication(
+                                    context.applicationContext,
+                                    ClearCwCacheEntryPoint::class.java
+                                )
+                            // The profile the user cleared from, before any switch can land.
+                            val profileId = entryPoint.profileManager().activeProfileId.value
                             scope.launch {
-                                val entryPoint = dagger.hilt.android.EntryPointAccessors
-                                    .fromApplication(
-                                        context.applicationContext,
-                                        ClearCwCacheEntryPoint::class.java
-                                    )
-                                entryPoint.cwEnrichmentCache().clearAll()
+                                entryPoint.cwEnrichmentCache().clearAll(profileId)
                                 entryPoint.calendarRepository().expireAll()
                                 cleared = true
                             }

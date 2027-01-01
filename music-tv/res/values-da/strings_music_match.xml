@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Ret sangmatch</string>
+    <string name="music_fix_match_pick">Vælg den rigtige sang</string>
+    <string name="music_fix_match_search">Søg efter en anden</string>
+    <string name="music_fix_match_used">Bruges nu</string>
+    <string name="music_fix_match_note">Dit valg bruges overalt, hvor sangen er, og på dine andre enheder.</string>
+</resources>

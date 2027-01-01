@@ -88,6 +88,20 @@ internal fun PlaybackSkipSegmentsSection(
         onToggle = { onUpdate { setSkipIntroEnabled(!settings.skipIntroEnabled) } },
         enabled = internalPlayer
     )
+    SettingsToggleRow(
+        title = stringResource(R.string.playback_recognize_openings),
+        subtitle = stringResource(R.string.playback_recognize_openings_sub),
+        checked = settings.recognizeOpenings,
+        onToggle = { onUpdate { setRecognizeOpenings(!settings.recognizeOpenings) } },
+        enabled = autoSkipEnabled
+    )
+    SettingsToggleRow(
+        title = stringResource(R.string.playback_share_openings),
+        subtitle = stringResource(R.string.playback_share_openings_sub),
+        checked = settings.shareOpenings,
+        onToggle = { onUpdate { setShareOpenings(!settings.shareOpenings) } },
+        enabled = autoSkipEnabled && settings.recognizeOpenings
+    )
 
     SettingsSectionLabel(
         text = stringResource(R.string.playback_auto_skip_segments),
@@ -146,11 +160,9 @@ private fun AutoSkipToggle(
     )
 }
 
+/** Themes & Look > Player & Subtitles: what the player draws over the video. */
 @Composable
-internal fun PlaybackPlayerInterfaceSection(
-    settings: PlayerSettings,
-    onUpdate: PlaybackSettingsUpdate
-) {
+internal fun PlaybackOverlaySection(settings: PlayerSettings, onUpdate: PlaybackSettingsUpdate) {
     val internalPlayer = settings.playerPreference != PlayerPreference.EXTERNAL
 
     SettingsToggleRow(
@@ -180,6 +192,15 @@ internal fun PlaybackPlayerInterfaceSection(
         onToggle = { onUpdate { setOsdClockEnabled(!settings.osdClockEnabled) } },
         enabled = internalPlayer
     )
+}
+
+@Composable
+internal fun PlaybackPlayerInterfaceSection(
+    settings: PlayerSettings,
+    onUpdate: PlaybackSettingsUpdate
+) {
+    val internalPlayer = settings.playerPreference != PlayerPreference.EXTERNAL
+
     SettingsToggleRow(
         title = stringResource(R.string.playback_parental_guide),
         subtitle = stringResource(R.string.playback_parental_guide_sub),
@@ -236,7 +257,6 @@ internal fun PlayerPreferenceDialog(
         selectedValue = currentPreference,
         onOptionSelected = onPreferenceSelected,
         onDismiss = onDismiss,
-        width = 420.dp,
         maxHeight = 320.dp
     )
 }
@@ -271,7 +291,6 @@ internal fun InternalPlayerEngineDialog(
         selectedValue = currentEngine,
         onOptionSelected = onEngineSelected,
         onDismiss = onDismiss,
-        width = 420.dp,
         maxHeight = 320.dp
     )
 }

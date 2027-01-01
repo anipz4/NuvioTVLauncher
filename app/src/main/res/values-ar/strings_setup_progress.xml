@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">سجّل الدخول إلى Nuvio على هاتفك. يتولى التلفاز الباقي في هذه الأثناء.</string>
+    <string name="setup_check_phone">تحقق من هاتفك</string>
+    <string name="setup_waiting_login">في انتظار تسجيل الدخول إلى Nuvio</string>
+</resources>

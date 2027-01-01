@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Χρονικά όρια</string>
+    <string name="time_limits_description">Ημερήσιο όριο και κλειδωμένες ώρες, με το PIN του προφίλ %1$s</string>
+    <string name="time_limits_off">Ανενεργό</string>
+    <string name="time_limits_on">Ενεργό</string>
+    <string name="time_limits_pin_support">Πληκτρολογήστε το PIN του κύριου προφίλ για να αλλάξετε τα χρονικά όρια αυτού του προφίλ.</string>
+    <string name="time_limits_watched">Προβολή σήμερα: %1$s</string>
+    <string name="time_limits_watched_left">Προβολή σήμερα: %1$s · Απομένουν: %2$s</string>
+    <string name="time_limits_nothing">τίποτα ακόμα</string>
+    <string name="time_limits_none_left">τίποτα</string>
+    <string name="time_limits_locked_now">Κλειδωμένο έως %1$s</string>
+    <string name="time_limits_daily">Ημερήσιο όριο</string>
+    <string name="time_limits_daily_subtitle">Μετράνε οι ταινίες, οι σειρές, το Live TV και το nuTube, σε όλες τις συσκευές σας μαζί. Η μουσική δεν μετράει.</string>
+    <string name="time_limits_locked_hours">Κλειδωμένες ώρες</string>
+    <string name="time_limits_locked_hours_subtitle">Αυτές τις ώρες το προφίλ ανοίγει μόνο με το PIN του προφίλ %1$s.</string>
+    <string name="time_limits_starts">Έναρξη</string>
+    <string name="time_limits_ends">Λήξη</string>
+    <string name="time_limits_next_day">%1$s την επόμενη μέρα</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Χρήση αυτών των ωρών για</string>
+    <string name="time_limits_every_day">Κάθε μέρα</string>
+    <string name="time_limits_weekdays">Δευτέρα έως Παρασκευή</string>
+    <string name="time_limits_weekend">Σάββατο και Κυριακή</string>
+    <string name="time_limits_add">Προσθήκη χρόνου</string>
+    <string name="time_limits_add_subtitle">Πόση ώρα ακόμα για το προφίλ %1$s;</string>
+    <string name="time_limits_rest_of_day">Υπόλοιπο της ημέρας</string>
+    <string name="time_limits_added">Το προφίλ %1$s έχει περισσότερο χρόνο.</string>
+    <string name="time_limits_up_title">Αυτά για σήμερα</string>
+    <string name="time_limits_up_text">Ο σημερινός χρόνος του προφίλ %1$s τελείωσε (%2$s). Αύριο έχει κι άλλο.</string>
+    <string name="time_limits_locked_title">Κλειδωμένο έως %1$s</string>
+    <string name="time_limits_locked_text">Το προφίλ %1$s είναι κλειστό προς το παρόν.</string>
+    <string name="time_limits_up_hint">Με το PIN του προφίλ %1$s μπορεί να προστεθεί χρόνος εδώ ή από άλλη συσκευή.</string>
+    <string name="time_limits_up_pin_support">Πληκτρολογήστε το PIN του κύριου προφίλ για να προσθέσετε χρόνο.</string>
+    <string name="time_limits_switch">Αλλαγή προφίλ</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Απομένει %1$d λεπτό</item>
+        <item quantity="other">Απομένουν %1$d λεπτά</item>
+    </plurals>
+</resources>

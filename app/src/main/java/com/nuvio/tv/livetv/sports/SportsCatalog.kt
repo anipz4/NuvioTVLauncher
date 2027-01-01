@@ -24,9 +24,9 @@ object SportsCatalog {
             schoolNames = true, espnQuery = "&groups=80", color = 0xFF1E3A5F),
         // ---- Basketball
         League("basketball/nba", Sport.BASKETBALL, "NBA", "NBA", "basketball/nba", guideWords = listOf("NBA"),
-            regions = NA, minutes = 150, color = 0xFF1D428A),
+            regions = EVERYWHERE, minutes = 150, color = 0xFF1D428A),
         League("basketball/wnba", Sport.BASKETBALL, "WNBA", "WNBA", "basketball/wnba", guideWords = listOf("WNBA"),
-            regions = NA, minutes = 120, color = 0xFFC8102E),
+            regions = EVERYWHERE, minutes = 120, color = 0xFFC8102E),
         League("basketball/mens-college-basketball", Sport.BASKETBALL, "Men's College Basketball", "NCAAM",
             "basketball/mens-college-basketball", guideWords = listOf("College Basketball", "NCAA Basketball", "NCAAM"),
             regions = US, minutes = 125, schoolNames = true, espnQuery = "&groups=50", color = 0xFF2B4C7E),
@@ -189,7 +189,8 @@ object SportsCatalog {
         soc("aus.1", "A-League Men", "ALM", listOf("A-League"), setOf("AU"), 0xFF0E2D5A),
         soc("aus.w.1", "A-League Women", "ALW", listOf("A-League Women"), setOf("AU"), 0xFF0E2D5A),
         soc("afc.champions", "AFC Champions League Elite", "ACL", listOf("AFC Champions League"), color = 0xFF003876),
-        soc("caf.champions", "CAF Champions League", "CAF CL", listOf("CAF Champions League"), color = 0xFF006233),
+        soc("caf.champions", "CAF Champions League", "CAF CL", listOf("CAF Champions League"), setOf("OTHER"), 0xFF006233),
+        soc("alg.1", "Algerian Ligue 1", "DZ L1", listOf("Ligue 1 Mobilis", "Algerian Ligue 1", "Algerian League", "Championnat d'Algérie", "Ligue Professionnelle 1"), setOf("OTHER"), 0xFF006233),
         soc("rsa.1", "South African Premiership", "PSL", listOf("Betway Premiership", "South African Premiership"), color = 0xFF007A4D),
         // Women's internationals: their own countries list (the Lionesses, the USWNT…)
         soc("fifa.wwc", "Women's World Cup", "WWC", listOf("Women's World Cup"), color = 0xFF56042C, women = true, national = true),
@@ -208,7 +209,7 @@ object SportsCatalog {
         soc("fifa.worldq.afc", "World Cup Qualifying (Asia)", "WCQ AS", listOf("World Cup Qualifier", "World Cup Qualifying"), color = 0xFF1A3C6E, national = true),
         soc("fifa.worldq.caf", "World Cup Qualifying (Africa)", "WCQ AF", listOf("World Cup Qualifier", "World Cup Qualifying"), color = 0xFF006233, national = true),
         soc("fifa.worldq.ofc", "World Cup Qualifying (Oceania)", "WCQ OC", listOf("World Cup Qualifier", "World Cup Qualifying"), color = 0xFF1B4F72, national = true),
-        soc("caf.nations", "Africa Cup of Nations", "AFCON", listOf("Africa Cup of Nations", "AFCON"), color = 0xFF006233, national = true),
+        soc("caf.nations", "Africa Cup of Nations", "AFCON", listOf("Africa Cup of Nations", "AFCON", "Coupe d'Afrique des Nations", "CAN 2025"), setOf("OTHER"), 0xFF006233, national = true),
         soc("caf.nations_qual", "AFCON Qualifying", "AFCON Q", listOf("AFCON Qualifier", "AFCON Qualifying", "Africa Cup of Nations Qualifier", "Africa Cup of Nations Qualifying"), color = 0xFF006233, national = true),
         soc("afc.asian.cup", "AFC Asian Cup", "ASIAN", listOf("Asian Cup"), color = 0xFF1A3C6E, national = true),
         soc("fifa.olympics", "Olympic Football", "OLY", listOf("Olympic Football", "Olympics Football"), color = 0xFF0081C8),
@@ -324,6 +325,16 @@ object SportsCatalog {
             regions = emptySet(), minutes = 150, color = 0xFF003DA5),
         League("hockeytech/ushl", Sport.HOCKEY, "USHL", "USHL", "hockeytech/ushl", guideWords = listOf("USHL"),
             regions = emptySet(), minutes = 150, color = 0xFF002868),
+        // ---- Swedish hockey (our own backend, from the league's site)
+        League("ours/shl", Sport.HOCKEY, "Swedish Hockey League", "SHL", "ours/shl", guideWords = listOf("Swedish Hockey League", "SHL", "Svenska Hockeyligan"),
+            regions = setOf("OTHER"), minutes = 150, color = 0xFF0B2A5B),
+        // ---- European basketball (our own backend, from the leagues' sites)
+        League("ours/euroleague", Sport.BASKETBALL, "EuroLeague", "EUROLEAGUE", "ours/euroleague", guideWords = listOf("EuroLeague", "Euroleague Basketball"),
+            regions = setOf("OTHER"), minutes = 125, color = 0xFFF05A28),
+        League("ours/eurocup", Sport.BASKETBALL, "EuroCup", "EUROCUP", "ours/eurocup", guideWords = listOf("EuroCup", "EuroCup Basketball"),
+            regions = setOf("OTHER"), minutes = 125, color = 0xFF0067B1),
+        League("ours/plk", Sport.BASKETBALL, "Polish Basketball League", "PLK", "ours/plk",
+            guideWords = listOf("Polish Basketball League", "Basket Liga", "Polska Liga Koszykówki", "PLK"), regions = setOf("OTHER"), minutes = 125, color = 0xFFD4213D),
         // ---- Minor League Baseball (MLB's own live scores)
         League("milb/11", Sport.BASEBALL, "Triple-A", "AAA", "milb/11", guideWords = listOf("Triple-A", "MiLB", "Minor League Baseball"),
             regions = emptySet(), minutes = 170, color = 0xFF0A2240),
@@ -509,11 +520,22 @@ object SportsCatalog {
 
     fun regionName(code: String): String = regions.firstOrNull { it.first == code }?.second ?: code
 
+    /** [regionName] as a resource (the codes are closed: [deviceRegion] maps the rest to OTHER). */
+    @androidx.annotation.StringRes
+    fun regionNameRes(code: String): Int = when (code) {
+        "US" -> com.nuvio.tv.R.string.iptv_sports_region_us
+        "UK" -> com.nuvio.tv.R.string.iptv_sports_region_uk
+        "IE" -> com.nuvio.tv.R.string.iptv_sports_region_ie
+        "CA" -> com.nuvio.tv.R.string.iptv_sports_region_ca
+        "AU" -> com.nuvio.tv.R.string.iptv_sports_region_au
+        else -> com.nuvio.tv.R.string.iptv_sports_region_other
+    }
+
     /**
      * In All Events: the region's leagues, with your own choices from the Leagues dialog applied
      * on top (anything you follow is added separately, see SportsRepository.activeLeagues).
      * [SportsSettings.hiddenLeagues] holds a plain league id for one taken off that's normally
-     * shown in your region, and "+id" for one added from outside it.
+     * shown in your region, and "+id" for one added from outside it or switched on by hand.
      */
     fun shown(league: League, s: SportsSettings): Boolean {
         val inRegion = regionOf(s) in league.regions
@@ -525,10 +547,18 @@ object SportsCatalog {
     }
 
     /**
-     * Turns a league on or off for All Events: in-region ones are taken off by id; ones from
-     * elsewhere are added with "+id" (see [shown]).
+     * Whether [leagueId] was taken off in Edit League List, either way it can be stored (see [shown]):
+     * for the places that only have the settings (Home's sports row, the watch list, channel checks).
      */
-    fun toggleShown(l: League, s: SportsSettings): SportsSettings {
+    fun takenOff(leagueId: String, s: SportsSettings): Boolean =
+        leagueId in s.hiddenLeagues || "-$leagueId" in s.hiddenLeagues
+
+    /**
+     * Turns a league on or off for All Events: in-region ones are taken off by id; ones from
+     * elsewhere are added with "+id" (see [shown]). One switched on by hand always gets its "+id": the Football page
+     * puts those first ([SportsLeagueRow]).
+     */
+    fun toggleShown(l: League, s: SportsSettings, byHand: Boolean = true): SportsSettings {
         val inRegion = regionOf(s) in l.regions
         val set = s.hiddenLeagues.toMutableSet()
         if (shown(l, s)) {
@@ -536,7 +566,7 @@ object SportsCatalog {
             if (inRegion) set.add(l.id)
         } else {
             set.remove(l.id)
-            if (!inRegion) set.add("+${l.id}")
+            if (!inRegion || byHand) set.add("+${l.id}")
         }
         return s.copy(hiddenLeagues = set)
     }
@@ -547,7 +577,7 @@ object SportsCatalog {
      */
     fun setShown(leagues: Collection<League>, on: Boolean, followed: Set<String>, s: SportsSettings): SportsSettings {
         var out = s
-        for (l in leagues) if (l.id !in followed && shown(l, out) != on) out = toggleShown(l, out)
+        for (l in leagues) if (l.id !in followed && shown(l, out) != on) out = toggleShown(l, out, byHand = false)
         return out
     }
 
@@ -560,7 +590,26 @@ object SportsCatalog {
             "CA" -> listOf(Sport.HOCKEY, Sport.AMERICAN_FOOTBALL, Sport.BASKETBALL, Sport.BASEBALL)
             else -> listOf(Sport.AMERICAN_FOOTBALL, Sport.BASKETBALL, Sport.BASEBALL, Sport.HOCKEY, Sport.FOOTBALL)
         }
-        return all.sortedBy { l -> first.indexOf(l.sport).let { if (it < 0) 100 + l.sport.ordinal else it } }
+        // Inside each sport, the leagues you moved (Edit League List) come in your order; the rest keep theirs after them.
+        val mine = s.leagueOrder.withIndex().associate { (i, id) -> id to i }
+        return all.sortedWith(compareBy(
+            { l: League -> first.indexOf(l.sport).let { if (it < 0) 100 + l.sport.ordinal else it } },
+            { l: League -> mine[l.id] ?: Int.MAX_VALUE },
+        ))
+    }
+
+    /**
+     * Moves [league] one place up ([by] -1) or down (+1) among [list] (its sport's leagues as shown in Edit League List),
+     * saving that sport's whole order so the move sticks. Leagues of other sports keep their saved places.
+     */
+    fun moveLeague(league: League, by: Int, list: List<League>, s: SportsSettings): SportsSettings {
+        val ids = list.map { it.id }.toMutableList()
+        val i = ids.indexOf(league.id)
+        val j = i + by
+        if (i < 0 || j !in ids.indices) return s
+        ids.add(j, ids.removeAt(i))
+        val sport = list.map { it.id }.toSet()
+        return s.copy(leagueOrder = s.leagueOrder.filter { it !in sport } + ids)
     }
 
     /** The sports in the region's order. */
@@ -597,13 +646,74 @@ object SportsCatalog {
         else s.replace(SMALL_RUN) { m -> if (plainOf(m.value).split(' ').filter { it.isNotBlank() }.all { it in SMALL_MARKS }) " " else m.value }
             .replace(Regex("\\s+"), " ").trim()
 
-    fun norm(s: String): String {
+    fun norm(raw: String): String {
+        val s = joinInitials(raw)
         // Plain English text (nearly every guide title and description): the same result in one
         // quick pass. The full way below, for letters with accents and the like, is much slower,
         // and Sports runs this for every show in the guide.
         if (s.all { it.code < 128 }) return asciiNorm(s)
-        val plain = Normalizer.normalize(plainSmall(s), Normalizer.Form.NFD).replace(MARKS, "")
-        return " " + plain.lowercase(Locale.ROOT).replace("&", " and ").replace(NOT_WORD, " ").trim().replace(SPACES, " ") + " "
+        return fullNorm(s)
+    }
+
+    private fun fullNorm(s: String): String {
+        val small = plainSmall(s)
+        val words = if (small.none(SportsScripts::isForeign)) latinWords(small) else {
+            // Other alphabets keep their letters; the Latin stretches between them are cleaned up as ever.
+            val out = StringBuilder(small.length + 8)
+            var from = 0
+            for (i in small.indices) {
+                val c = small[i]
+                if (!SportsScripts.isForeign(c)) continue
+                if (i > from) out.append(latinWords(small.substring(from, i)))
+                val to = SportsScripts.fold(c)
+                if (to != 0.toChar()) {
+                    if (to != ' ' && SportsScripts.isAlone(c)) out.append(' ').append(to).append(' ') else out.append(to)
+                }
+                from = i + 1
+            }
+            out.append(latinWords(small.substring(from))).toString()
+        }
+        return " " + words.trim().replace(SPACES, " ") + " "
+    }
+
+    private fun latinWords(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "")
+        .lowercase(Locale.ROOT).replace("&", " and ").replace(NOT_WORD, " ")
+
+    /**
+     * [s] with letters written with dots between them joined up ("N.E.C." -> "NEC", "U.S.A." ->
+     * "USA"), so they match the plain spelling. Only runs of two or more single letters, each with a
+     * dot after it (the last dot may be left off); "St. Louis" or "A. Smith" stay as they are.
+     * The native guide-text scan (sports_text.c) does the same: keep the two alike.
+     */
+    internal fun joinInitials(s: String): String {
+        if ('.' !in s) return s
+        val n = s.length
+        var sb: StringBuilder? = null
+        var i = 0
+        while (i < n) {
+            val c = s[i]
+            if (c.isLetter() && (i == 0 || !s[i - 1].isLetterOrDigit())) {
+                var j = i
+                var last = i
+                var count = 0
+                while (j < n && s[j].isLetter() && (j + 1 == n || !s[j + 1].isLetterOrDigit())) {
+                    count++
+                    last = j
+                    if (j + 2 < n && s[j + 1] == '.' && s[j + 2].isLetter()) j += 2 else break
+                }
+                j = last
+                if (count >= 2) {
+                    val out = sb ?: StringBuilder(n).append(s, 0, i).also { sb = it }
+                    var k = i
+                    while (k <= j) { out.append(s[k]); k += 2 }
+                    i = j + 1
+                    continue
+                }
+            }
+            sb?.append(c)
+            i++
+        }
+        return sb?.toString() ?: s
     }
 
     /** [norm] for text with no letters outside plain ASCII: the same result, without the slow steps. */
@@ -648,17 +758,23 @@ object SportsCatalog {
     /** [term] (already normalized, no padding) as whole words in [normText] (from [norm]). */
     fun hasWord(normText: String, term: String): Boolean {
         if (term.isBlank()) return false
+        val prefixable = SportsScripts.takesPrefix(term[0])
         // Check the same literal space boundaries without allocating a padded term on every lookup.
         var at = normText.indexOf(term)
         while (at >= 0) {
             val end = at + term.length
-            if (at > 0 && end < normText.length && normText[at - 1] == ' ' && normText[end] == ' ') return true
+            if (at > 0 && end < normText.length && normText[end] == ' ' &&
+                (normText[at - 1] == ' ' || prefixable && SportsScripts.afterPrefix(normText, at))) return true
+            if (prefixable) {
+                at = normText.indexOf(term, at + 1)
+                continue
+            }
             // A later whole-word match must begin after an ASCII space.
             val boundary = normText.indexOf(' ', at)
             if (boundary < 0) return false
             at = normText.indexOf(term, boundary + 1)
         }
-        return false
+        return prefixable && SportsScripts.hasContracted(normText, term)
     }
 
     private val MARKS = Regex("\\p{M}+")
@@ -698,7 +814,27 @@ object SportsCatalog {
             (WRESTLING_SHOWS + PREMIUM_EVENTS).any { hasWord(normTitle, norm(it).trim()) }
 
     /** Words that make a show a replay or a highlights show rather than the game itself. */
-    val NOT_LIVE_WORDS = listOf(
+    val NOT_LIVE_WORDS: List<String> by lazy { ENGLISH_NOT_LIVE_WORDS + clean(FOREIGN_NOT_LIVE_WORDS) }
+
+    /** "Live" in other alphabets. */
+    val FOREIGN_LIVE_WORDS: List<String> by lazy {
+        clean(listOf("שידור חי", "שידור ישיר", "בשידור חי", "مباشر", "بث مباشر", "پخش زنده", "прямая трансляция",
+            "прямой эфир", "пряма трансляція", "наживо", "на живо", "директно", "уживо", "директан пренос", "ζωντανα",
+            "απευθειασ", "直播", "生中継", "생중계", "ถ่ายทอดสด", "პირდაპირი", "ուղիղ", "लाइव", "सीधा प्रसारण"))
+    }
+
+    private fun clean(words: List<String>) = words.map { norm(it).trim() }.filter { it.isNotEmpty() }.distinct()
+
+    private val FOREIGN_NOT_LIVE_WORDS = listOf(
+        "תקציר", "תקצירים", "שידור חוזר", "היילייטס",
+        "ملخص", "ملخصات", "إعادة", "خلاصه", "تکرار", "بازپخش",
+        "повтор", "обзор", "лучшие моменты", "хайлайты", "огляд", "повторение", "реприза", "преглед",
+        "επαναληψη", "στιγμιοτυπα",
+        "重播", "集锦", "集錦", "回放", "精华", "再放送", "ハイライト", "録画", "재방송", "하이라이트",
+        "ไฮไลท์", "ย้อนหลัง", "გამეორება", "მიმოხილვა", "կրկնություն", "हाइलाइट्स", "पुनः प्रसारण",
+    )
+
+    private val ENGLISH_NOT_LIVE_WORDS = listOf(
         "highlights", "replay", "classic", "classics", "rewind", "recap", "review", "reaction",
         "condensed", "mini match", "extended", "best of", "in 60", "in 90", "encore", "re air", "reair",
         "magazine", "preview show", "goals", "match of the day", "motd", "uncut", "repeat",
@@ -741,7 +877,10 @@ object SportsCatalog {
         "la galaxy" to listOf("galaxy"),
         "los angeles fc" to listOf("lafc"),
         "new york red bulls" to listOf("red bulls", "ny red bulls"),
-        "new york city fc" to listOf("nycfc", "nyc fc")
+        "new york city fc" to listOf("nycfc", "nyc fc"),
+        // World Juniors teams: guides write these countries both ways.
+        "usa" to listOf("united states"),
+        "czechia" to listOf("czech republic")
     )
 
     /** "FC", "AFC" and similar on the end or start of names: guides often leave them off. */
@@ -752,7 +891,7 @@ object SportsCatalog {
 
     /**
      * How a guide might name [team]: strong names (enough on their own, with the other team) and
-     * weak ones (a city: Detroit plays four sports). College teams go by their school.
+     * weak ones (a city: Detroit plays four sports). College teams go by their school, however it's written.
      */
     fun teamNames(team: TeamInfo, league: League): Pair<List<String>, List<String>> {
         val strong = LinkedHashSet<String>()
@@ -763,8 +902,8 @@ object SportsCatalog {
         val nick = n(team.name)
         val loc = n(team.location)
         if (league.schoolNames) {
-            loc?.let { strong += it }
-            nick?.let { if (loc == null || nick != loc) weak += it }
+            strong += SportsSchools.names(team)
+            nick?.let { weak += it }
         } else if (league.sport == Sport.FOOTBALL) {
             nick?.let { strong += it; strong += it.replace(CLUB_BITS, "").trim() }
             loc?.let { if (loc != nick) weak += it }

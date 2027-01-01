@@ -1,6 +1,10 @@
 package com.nuvio.tv.livetv.player
 
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.webhook.MediaKind
+import com.nuvio.tv.core.webhook.PlaybackEvents
+import com.nuvio.tv.core.webhook.PlaybackHooks
+import com.nuvio.tv.core.webhook.PlayingItem
 import com.nuvio.tv.data.watchstats.WatchStatsRepository
 import com.nuvio.tv.data.watchstats.WatchStatsSession
 import com.nuvio.tv.livetv.data.LiveTvPreferences
@@ -8,9 +12,13 @@ import com.nuvio.tv.livetv.data.LiveTvRepository
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.ui.LiveTvFullscreen
 import com.nuvio.tv.livetv.ui.backupName
+import com.nuvio.tv.livetv.ui.backupNameNormalizer
+import com.nuvio.tv.livetv.ui.plainStationLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -20,6 +28,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.nuvio.tv.livetv.data.catchupLinkForms
+import com.nuvio.tv.livetv.data.playlistAccountKey
+import kotlinx.coroutines.flow.first
+import com.nuvio.tv.livetv.data.forgetLearnedCatchupHlsOnce
+import com.nuvio.tv.livetv.data.setCatchupLinkForm
+import com.nuvio.tv.livetv.data.setChannelAudio
+import com.nuvio.tv.livetv.data.setChannelCaptions
 
 /**
  * What the Live TV player asks of the rest of the app (remember an audio track, switch to a
@@ -48,12 +63,30 @@ class LiveTvPlayerHooks @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val owners = ArrayList<Owner>()
 
-    /** Channels by backup name (see [backupName]), worked out once for every screen; null until first worked out. */
-    @Volatile var backupIndex: Map<String, List<LiveChannel>>? = null
-        private set
+    @Volatile private var backupIndex: BackupIndex? = null
+
+    /** Your own backup picks and wrong matches, and the locks they have to respect. */
+    @Volatile internal var ownBackups = com.nuvio.tv.livetv.model.OwnBackups()
+    @Volatile private var lockedGroups: Set<String> = emptySet()
+    @Volatile private var settingsNow = com.nuvio.tv.livetv.model.LiveTvSettings()
+
+    /** [automatic] (the copies found by name) with your own picks in front and the wrong matches left out. */
+    internal fun withOwnBackups(ch: LiveChannel, automatic: List<LiveChannel>): List<LiveChannel> =
+        ownBackups.apply(ch.key, automatic) { key ->
+            channelStore.displayedChannel(key)
+                ?.takeIf { !com.nuvio.tv.livetv.parental.ParentalControls.isLocked(it.groupId, it.group, settingsNow, lockedGroups) }
+        }
+
+    internal fun backupCandidates(channelName: String): List<LiveChannel> {
+        val index = backupIndex?.takeIf { it.source === repository.guideChannels.value } ?: return emptyList()
+        val name = backupName(channelName)
+        if (name.length < 2) return emptyList()
+        // Match the last entry for duplicate keys, as the old display map did.
+        return index.find(name).map { channelStore.displayedChannel(it.key, last = true) ?: it }
+    }
 
     /** Playlist id -> the kind of catch-up link that last worked there (this session only). */
-    val catchupForms = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val catchupForms: java.util.concurrent.ConcurrentMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
     private val playlistNoHls: StateFlow<Map<String, Long>> = prefs.playlists
         .map { l -> l.associate { it.id to it.catchupNoHlsSince } }
@@ -100,7 +133,32 @@ class LiveTvPlayerHooks @Inject constructor(
         }
     }
 
+    // Never send guide previews, catch-up, restricted channels or Multiview panes.
+    private fun watchLiveWebhooks() {
+        scope.launch {
+            PlaybackHooks.liveEnabled.collectLatest { enabled ->
+                if (!enabled) return@collectLatest
+                val events = PlaybackEvents(PlaybackHooks::enqueue)
+                combine(playback.state, LiveTvFullscreen.active, profileManager.activeProfileId) { state, full, profile ->
+                    val channel = playback.playingChannel?.takeIf {
+                        full && it.key == state.channelKey && state.catchupTitle == null &&
+                            it.watchStatsActivity(profile) != null
+                    }
+                    if (channel == null || state.error != null) {
+                        events.stop()
+                    } else {
+                        events.update(
+                            PlaybackHooks.options, PlayingItem(MediaKind.LIVE, channel.key, channel.name),
+                            state.isPlaying && !state.isBuffering, state.userPaused && !state.isBuffering
+                        )
+                    }
+                }.collect {}
+            }
+        }
+    }
+
     init {
+        watchLiveWebhooks()
         watchFullscreenActivity()
         playback.onLiveFailure = { key, canTry -> newestOwner()?.onLiveFailure(key, canTry) ?: false }
         playback.dispatcharrSources = { dispatcharrIds.value }
@@ -109,6 +167,7 @@ class LiveTvPlayerHooks @Inject constructor(
         playback.onAudioChosen = { key, audio -> scope.launch { prefs.setChannelAudio(key, audio) } }
         // Same for captions: on or off, as you left them on that channel.
         playback.onCaptionsChosen = { key, captions -> scope.launch { prefs.setChannelCaptions(key, captions) } }
+        playback.onCaptionsRemembered = { on -> scope.launch { prefs.updateSettings { it.copy(captionsByDefault = on) } } }
         // A provider whose catch-up only works as TS: ask for TS for a day (saves a failed HLS
         // try, about a second, on every replay), then try HLS again. Only after HLS failed on two
         // different shows: one failure (a hiccup, the provider turning away a second connection
@@ -160,23 +219,38 @@ class LiveTvPlayerHooks @Inject constructor(
                 prefs.updatePlaylists { l -> l.map { if (it.id == sourceId) it.copy(catchupNoHlsSince = 0L) else it } }
             }
         }
-        // Channels by their "backup name", worked out away from the screen whenever the list
-        // changes: looking through every channel when one failed ran on the main thread and,
-        // with a big playlist, froze the app until Android closed it.
-        scope.launch(Dispatchers.Default) {
-            // Matched by the provider's own names (so the same copies are found as before), then
-            // each shown as it is everywhere else: the logo setting (playlist or EPG), picked
-            // logos and your names.
-            kotlinx.coroutines.flow.combine(repository.channels, channelStore.displayChannels) { raw, shown -> raw to shown }
-                .collectLatest { (raw, shown) ->
-                    val byKey = shown.associateBy { it.key }
-                    backupIndex = raw.groupBy { backupName(it.name) }
-                        .mapValues { (_, list) -> list.map { byKey[it.key] ?: it } }
+        // Index provider names once per playlist snapshot. A rename, number or logo change
+        // only changes how the handful of matching channels are shown.
+        scope.launch(com.nuvio.tv.livetv.data.BackgroundWork.channelIndexing) {
+            repository.guideChannels.collectLatest { channels ->
+                val context = currentCoroutineContext()
+                val normalize = backupNameNormalizer()
+                val index = BackupIndex(channels)
+                // Prepending in reverse keeps the original playlist order within each bucket.
+                for (position in channels.indices.reversed()) {
+                    if (position % 64 == 0) context.ensureActive()
+                    index.add(position, normalize)
                 }
+                context.ensureActive()
+                backupIndex = index
+            }
         }
-        scope.launch { prefs.userState.collect { playback.channelAudio = it.channelAudio; playback.channelCaptions = it.channelCaptions } }
+        ChannelAhead.room = { channel, playing ->
+            val lists = prefs.playlists.first()
+            val account = lists.firstOrNull { it.id == channel.sourceId }
+            val key = account?.playlistAccountKey()
+            val usage = account?.let { repository.readPlaylistConnectionUsage(it) }
+            // The provider may not have counted the channel being watched yet: count it anyway.
+            val watched = if (lists.firstOrNull { it.id == playing.sourceId }?.playlistAccountKey() == key) 1 else 0
+            // A plain link has no login to ask with: the number chosen in Settings is what there is.
+            if (key == null) channel.sourceId?.let { ChannelAhead.Room(it, ChannelAhead.howMany) }
+            else if (usage == null) null
+            else ChannelAhead.Room(key, usage.maxConnections - maxOf(watched, usage.activeConnections))
+        }
+        scope.launch { prefs.userState.collect { ownBackups = it.ownBackups; lockedGroups = it.lockedGroups; playback.channelAudio = it.channelAudio; playback.channelCaptions = it.channelCaptions } }
         scope.launch {
             prefs.settings.collect {
+                settingsNow = it
                 playback.autoReconnect = it.autoReconnect
                 playback.catchupCache = it.catchupCache
                 playback.audioPassthrough = it.audioPassthrough
@@ -185,9 +259,55 @@ class LiveTvPlayerHooks @Inject constructor(
                 playback.timeshiftEnabled = it.timeshiftEnabled
                 playback.timeshiftMinutes = it.timeshiftMinutes
                 playback.rewindAlways = it.timeshiftEnabled && it.rewindAlways
+                ChannelAhead.howMany = it.channelsAhead
+                if (it.channelsAhead == 0) ChannelAhead.letGo()
                 playback.setBufferStorage(it.recordingStorage)
                 playback.captionsByDefault = it.captionsByDefault
+                playback.replaySpeed = it.replaySpeedPercent / 100f
             }
+        }
+    }
+}
+
+// Backup lookup contributed by ghbarker (2026) for Nuvio + IPTV.
+// https://github.com/homelessbrian/NuvioPlusIPTV
+/**
+ * Keep two integers per feed instead of retaining every normalized name and singleton list.
+ * Zero means no link. A bucket narrows the lookup, but only a full name match is a backup.
+ */
+internal class BackupIndex(val source: List<LiveChannel>) {
+    private val heads = IntArray(source.size.coerceAtLeast(1))
+    private val next = IntArray(source.size)
+
+    private fun bucket(hash: Int) = (hash and Int.MAX_VALUE) % heads.size
+
+    fun add(position: Int, normalize: (String) -> String) {
+        val name = source[position].name
+        // For plain ASCII labels the normalized key is lowercase with spaces removed.
+        // Compute its String hash directly, without creating two strings per channel.
+        // A number in front may be the provider's channel number, which the full way leaves out.
+        val hash = if (plainStationLabel(name) && name[0] !in '0'..'9') {
+            if (name.length < 2) return
+            var value = 0
+            for (c in name) if (c != ' ') value = 31 * value + c.lowercaseChar().code
+            value
+        } else {
+            val key = normalize(name)
+            if (key.length < 2) return
+            key.hashCode()
+        }
+        val slot = bucket(hash)
+        next[position] = heads[slot]
+        heads[slot] = position + 1
+    }
+
+    fun find(name: String): List<LiveChannel> = buildList {
+        var link = heads[bucket(name.hashCode())]
+        while (link != 0) {
+            val position = link - 1
+            val channel = source[position]
+            if (backupName(channel.name) == name) add(channel)
+            link = next[position]
         }
     }
 }

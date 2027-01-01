@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Streamingalkalmazások a forrásoldalakon</string>
+    <string name="app_sources_sub">A többi forrás után megmutatja az eszközön lévő streamingalkalmazásokat, amelyekben megvan a film vagy epizód, például a Netflixet vagy a Prime Videót, és ott nyitja meg. A JustWatch megkapja a cím nevét és az országodat.</string>
+    <string name="app_sources_group">Streamingalkalmazások</string>
+    <string name="app_sources_watch_on">Megnézem itt: %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Ellenőrizd az epizódot az alkalmazásban</string>
+    <string name="app_sources_subscription">Előfizetés</string>
+    <string name="app_sources_free">Ingyenes</string>
+    <string name="app_sources_free_with_ads">Ingyenes, reklámokkal</string>
+    <string name="app_sources_rent">Kölcsönzés</string>
+    <string name="app_sources_buy">Vásárlás</string>
+</resources>

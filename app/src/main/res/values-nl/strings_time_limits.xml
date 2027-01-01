@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Tijdslimieten</string>
+    <string name="time_limits_description">Een daglimiet en vergrendelde uren, met de pincode van %1$s</string>
+    <string name="time_limits_off">Uit</string>
+    <string name="time_limits_on">Aan</string>
+    <string name="time_limits_pin_support">Voer de pincode van het hoofdprofiel in om de tijdslimieten van dit profiel te wijzigen.</string>
+    <string name="time_limits_watched">Vandaag gekeken: %1$s</string>
+    <string name="time_limits_watched_left">Vandaag gekeken: %1$s · Over: %2$s</string>
+    <string name="time_limits_nothing">nog niets</string>
+    <string name="time_limits_none_left">niets</string>
+    <string name="time_limits_locked_now">Vergrendeld tot %1$s</string>
+    <string name="time_limits_daily">Daglimiet</string>
+    <string name="time_limits_daily_subtitle">Films, series, Live TV en nuTube tellen mee, op al je apparaten samen. Muziek niet.</string>
+    <string name="time_limits_locked_hours">Vergrendelde uren</string>
+    <string name="time_limits_locked_hours_subtitle">In deze uren gaat het profiel alleen open met de pincode van %1$s.</string>
+    <string name="time_limits_starts">Begint</string>
+    <string name="time_limits_ends">Eindigt</string>
+    <string name="time_limits_next_day">%1$s de volgende dag</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Deze uren gebruiken voor</string>
+    <string name="time_limits_every_day">Elke dag</string>
+    <string name="time_limits_weekdays">Maandag tot en met vrijdag</string>
+    <string name="time_limits_weekend">Zaterdag en zondag</string>
+    <string name="time_limits_add">Tijd toevoegen</string>
+    <string name="time_limits_add_subtitle">Hoeveel langer mag %1$s kijken?</string>
+    <string name="time_limits_rest_of_day">Rest van vandaag</string>
+    <string name="time_limits_added">%1$s heeft meer tijd.</string>
+    <string name="time_limits_up_title">Dat was het voor vandaag</string>
+    <string name="time_limits_up_text">%1$s heeft de tijd van vandaag gebruikt (%2$s). Morgen is er meer.</string>
+    <string name="time_limits_locked_title">Vergrendeld tot %1$s</string>
+    <string name="time_limits_locked_text">Het profiel van %1$s is nu gesloten.</string>
+    <string name="time_limits_up_hint">%1$s kan hier met een pincode tijd toevoegen, of vanaf een ander apparaat.</string>
+    <string name="time_limits_up_pin_support">Voer de pincode van het hoofdprofiel in om tijd toe te voegen.</string>
+    <string name="time_limits_switch">Profiel wisselen</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Nog %1$d minuut</item>
+        <item quantity="other">Nog %1$d minuten</item>
+    </plurals>
+</resources>

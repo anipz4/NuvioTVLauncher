@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">來源頁面上的串流應用程式</string>
+    <string name="app_sources_sub">在其他來源之後列出此裝置上有該影片或影集的串流應用程式（如 Netflix 或 Prime Video），並在應用程式中開啟。會向 JustWatch 傳送片名和您所在的國家/地區。</string>
+    <string name="app_sources_group">串流應用程式</string>
+    <string name="app_sources_watch_on">在 %1$s 上觀看</string>
+    <string name="app_sources_check_episode">第 %1$d 季第 %2$d 集 · 請在應用程式中確認集數</string>
+    <string name="app_sources_subscription">訂閱</string>
+    <string name="app_sources_free">免費</string>
+    <string name="app_sources_free_with_ads">免費（含廣告）</string>
+    <string name="app_sources_rent">租借</string>
+    <string name="app_sources_buy">購買</string>
+</resources>

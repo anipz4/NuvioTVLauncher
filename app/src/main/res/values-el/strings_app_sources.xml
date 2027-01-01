@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Εφαρμογές streaming στις σελίδες πηγών</string>
+    <string name="app_sources_sub">Εμφανίζει τις εφαρμογές streaming αυτής της συσκευής που έχουν την ταινία ή το επεισόδιο, όπως Netflix ή Prime Video, μετά τις άλλες πηγές και το ανοίγει εκεί. Το JustWatch λαμβάνει το όνομα του τίτλου και τη χώρα σας.</string>
+    <string name="app_sources_group">Εφαρμογές streaming</string>
+    <string name="app_sources_watch_on">Δείτε στο %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Ελέγξτε το επεισόδιο στην εφαρμογή</string>
+    <string name="app_sources_subscription">Συνδρομή</string>
+    <string name="app_sources_free">Δωρεάν</string>
+    <string name="app_sources_free_with_ads">Δωρεάν με διαφημίσεις</string>
+    <string name="app_sources_rent">Ενοικίαση</string>
+    <string name="app_sources_buy">Αγορά</string>
+</resources>

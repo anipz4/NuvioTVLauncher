@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_crash_no_details">Nessun dettaglio del crash salvato.</string>
+    <string name="iptv_crash_freeze_recovered">Blocco all\'avvio del film recuperato</string>
+    <string name="iptv_crash_slow_start">Avvio lento del film</string>
+    <string name="iptv_crash_stopped">Nuvio Launcher si è fermato</string>
+    <string name="iptv_crash_restart">Riavvia app</string>
+    <string name="iptv_crash_close">Chiudi</string>
+    <string name="iptv_crash_how_to_send">"Per inviare questo rapporto: collega il telefono allo stesso Wi-Fi di questa TV, scansiona il codice con la fotocamera, tocca Copia rapporto breve e incollalo nel messaggio. Niente Wi-Fi? Fai una foto a questa schermata. Usa su/giù per scorrere."</string>
+</resources>

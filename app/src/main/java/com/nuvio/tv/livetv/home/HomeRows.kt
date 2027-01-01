@@ -4,6 +4,7 @@ package com.nuvio.tv.livetv.home
 
 import androidx.compose.runtime.Immutable
 import com.nuvio.tv.livetv.data.LiveTvPreferences
+import com.nuvio.tv.livetv.data.staysOnHome
 import com.nuvio.tv.livetv.model.ChannelGroup
 import com.nuvio.tv.livetv.ondemand.OnDemandRepository
 import com.nuvio.tv.livetv.ondemand.VodKind
@@ -27,6 +28,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.nuvio.tv.livetv.data.editHomeRows
 
 /**
  * A Live TV, Sports or On Demand row on Nuvio's home screen, added from Reorder Home Catalogs (Add a row).
@@ -36,11 +38,11 @@ import javax.inject.Singleton
 @Immutable
 data class HomeLiveRow(
     val id: String,
-    /** [KIND_CHANNELS], [KIND_SPORTS], [KIND_VOD], [KIND_DOWNLOADS] or [KIND_RECORDINGS]. */
+    /** [KIND_CHANNELS], [KIND_SPORTS], [KIND_VOD], [KIND_DOWNLOADS], [KIND_RECORDINGS], [KIND_NUTUBE] or [KIND_MUSIC]. */
     val kind: String,
     /**
      * Channels: the group (Favorites, Recently watched, a playlist group or one of your own).
-     * Sports: "" for every sport, "sport:<SPORT>" or "league:<league id>".
+     * Sports: "" for every sport, "sport:<SPORT>", "league:<league id>" or several ("mix:…", [SportsRowSource]).
      * On Demand: "recent:movie", "recent:series" or "group:<category uid>".
      */
     val source: String,
@@ -67,7 +69,7 @@ data class HomeLiveRow(
      * the same place. Home's own row order isn't part of Live TV's sync.
      */
     val after: String = "",
-    /** On Demand: the category's own name when it was added (shown until you rename the row). */
+    /** On Demand or Music: the category's, playlist's or collection's own name when it was added (shown until you rename the row). */
     val label: String = ""
 ) {
     val key: String get() = KEY_PREFIX + id
@@ -75,8 +77,11 @@ data class HomeLiveRow(
     /** Drawn by Home itself as a row of posters (On Demand, Downloaded, Recordings). */
     val isPosterRow: Boolean get() = kind == KIND_VOD || isSavedRow
 
-    /** Downloaded or Recordings: what you've saved, shown whatever's on the side menu. */
-    val isSavedRow: Boolean get() = kind == KIND_DOWNLOADS || kind == KIND_RECORDINGS
+    /**
+     * Downloaded, Recordings, nuTube or Music: drawn by Home as poster rows from the app's own data, shown whatever's
+     * on the side menu.
+     */
+    val isSavedRow: Boolean get() = kind == KIND_DOWNLOADS || kind == KIND_RECORDINGS || kind == KIND_NUTUBE || kind == KIND_MUSIC
 
     /** A kind this app knows how to show (a newer device's kinds are kept, not shown). */
     val isKnown: Boolean get() = kind in KINDS
@@ -93,6 +98,10 @@ data class HomeLiveRow(
         const val KIND_DOWNLOADS = "downloads"
         /** What you've recorded from Live TV (a recording, or a folder per show). */
         const val KIND_RECORDINGS = "recordings"
+        /** Videos from nuTube: [source] is NuTubeHomeFeed's RECOMMENDED or SUBSCRIPTIONS. */
+        const val KIND_NUTUBE = "nutube"
+        /** A Music row: [source] is one of [MusicHomeFeed]'s (OK plays from that card). */
+        const val KIND_MUSIC = "music"
         const val VOD_RECENT_MOVIES = "recent:movie"
         const val VOD_RECENT_SERIES = "recent:series"
         /** The On Demand titles you started and haven't finished, last watched first. */
@@ -105,7 +114,7 @@ data class HomeLiveRow(
         const val MAX_LIMIT = 500
         const val ALL = 0
 
-        private val KINDS = setOf(KIND_CHANNELS, KIND_SPORTS, KIND_VOD, KIND_DOWNLOADS, KIND_RECORDINGS)
+        private val KINDS = setOf(KIND_CHANNELS, KIND_SPORTS, KIND_VOD, KIND_DOWNLOADS, KIND_RECORDINGS, KIND_NUTUBE, KIND_MUSIC)
 
         fun isKey(key: String): Boolean = key.startsWith(KEY_PREFIX)
         fun idOf(key: String): String? = key.takeIf(::isKey)?.removePrefix(KEY_PREFIX)
@@ -115,6 +124,8 @@ data class HomeLiveRow(
         fun vod(source: String, label: String = "") = HomeLiveRow(newId(), KIND_VOD, source, label = label)
         fun downloads() = HomeLiveRow(newId(), KIND_DOWNLOADS, "")
         fun recordings() = HomeLiveRow(newId(), KIND_RECORDINGS, "")
+        fun nuTube(source: String) = HomeLiveRow(newId(), KIND_NUTUBE, source, shape = SHAPE_LANDSCAPE)
+        fun music(source: String = MusicHomeFeed.PLAYLISTS, name: String = "") = HomeLiveRow(newId(), KIND_MUSIC, source, label = name)
 
         private fun newId(): String =
             java.lang.Long.toString(System.currentTimeMillis(), 36) +
@@ -194,12 +205,11 @@ class HomeLiveRows @Inject constructor(
         .distinctUntilChanged()
 
     /**
-     * The rows as Home needs them: while Live TV is hidden from the side menu, only Downloaded
-     * and Recordings (what you've saved stays reachable; the rest goes, like the tucked-away
-     * Live TV row).
+     * The rows as Home needs them. Each was added by hand, so a page taken off the menu leaves its
+     * rows alone; only Live TV and On Demand switched off take theirs (saved, and back with the page).
      */
     val shownRows: Flow<List<HomeLiveRow>> = combine(rows, prefs.settings) { r, s ->
-        if (s.showInSidebar) r else r.filter { it.isSavedRow }
+        r.filter { it.staysOnHome(s) }
     }.distinctUntilChanged()
 
     // Resolve current provider labels, including rows added by an older client that saved a
@@ -242,6 +252,8 @@ class HomeLiveRows @Inject constructor(
                     HomeLiveRow.KIND_SPORTS -> sportsTitle(ctx, row.source)
                     HomeLiveRow.KIND_DOWNLOADS -> ctx.getString(R.string.home_rows_downloads_title)
                     HomeLiveRow.KIND_RECORDINGS -> ctx.getString(R.string.home_rows_recordings_title)
+                    HomeLiveRow.KIND_NUTUBE -> ctx.getString(NuTubeHomeRows.titleRes(row.source))
+                    HomeLiveRow.KIND_MUSIC -> MusicHomeFeed.title(ctx, row)
                     HomeLiveRow.KIND_VOD -> when (row.source) {
                         HomeLiveRow.VOD_RECENT_MOVIES -> ctx.getString(R.string.home_rows_vod_recent_movies_title)
                         HomeLiveRow.VOD_RECENT_SERIES -> ctx.getString(R.string.home_rows_vod_recent_series_title)
@@ -374,9 +386,10 @@ class HomeLiveRows @Inject constructor(
     companion object {
         /** A Sports row's own name: every sport, one sport or one league. */
         fun sportsTitle(ctx: android.content.Context, source: String): String = when {
+            SportsRowSource.isMix(source) -> SportsRowSource.mixTitle(ctx, source)
             source.startsWith("sport:") -> com.nuvio.tv.livetv.sports.Sport.entries
                 .firstOrNull { it.name == source.removePrefix("sport:") }
-                ?.let { ctx.getString(R.string.home_rows_sports_one_title, it.label) }
+                ?.let { ctx.getString(R.string.home_rows_sports_one_title, ctx.getString(it.labelRes)) }
                 ?: ctx.getString(R.string.home_rows_sports_title)
             source.startsWith("league:") -> com.nuvio.tv.livetv.sports.SportsCatalog.league(source.removePrefix("league:"))
                 ?.let { ctx.getString(R.string.home_rows_sports_one_title, it.name) }

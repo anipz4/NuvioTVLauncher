@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Round button on Discover, and the title of the page it opens: every catalog of every add-on -->
+    <string name="discover_all_catalogs">All Catalogs</string>
+</resources>

@@ -6,8 +6,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Before
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+/** Robolectric: the labels come from the app's English strings (sportsText). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class SportsLiveTableTest {
+
+    @Before fun strings() = SportsStrings.init(RuntimeEnvironment.getApplication())
+
 
     private fun row(id: String, pos: Int, played: Int, gd: Int, pts: Int, wins: Int = 0) = StandingsRow(
         id = id, name = id, shortName = id, abbr = id, logo = null, pos = pos,
@@ -72,9 +83,9 @@ class SportsLiveTableTest {
             .put(ev("penalty---missed", "Penalty - Missed", "1", "Taker")))
         val m = SportsExtras.moments(root, homeId = "1")
         assertEquals(listOf(MomentKind.GOAL, MomentKind.YELLOW, MomentKind.SUB, MomentKind.BREAK), m.map { it.kind })
-        assertEquals("Scorer", m[0].title); assertEquals("Assist: Helper", m[0].detail); assertEquals(true, m[0].home)
+        assertEquals("Scorer", m[0].title); assertEquals("Helper", m[0].assist); assertEquals(true, m[0].home)
         assertEquals(false, m[1].home)
-        assertEquals("Off: Off", m[2].detail)
+        assertEquals("Off", m[2].offPlayer)
         assertEquals("Half time", m[3].title)
     }
 }

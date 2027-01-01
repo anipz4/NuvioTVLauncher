@@ -160,6 +160,27 @@ internal data class PartySnapshot(
     val ok: Boolean? = null,
 )
 
+@Serializable
+internal data class PartyChatPayload(
+    val id: Long,
+    @SerialName("member_id") val memberId: String,
+    val name: String = "",
+    val body: String,
+    @SerialName("client_id") val clientId: String? = null,
+    @SerialName("sent_at") val sentAt: Long = 0L,
+    val mine: Boolean = false,
+)
+
+@Serializable
+internal data class PartyChatSendResult(val message: PartyChatPayload? = null, val error: String? = null)
+
+@Serializable
+internal data class PartyChatHistory(val messages: List<PartyChatPayload> = emptyList(), val error: String? = null)
+
+@Serializable
+internal data class PartyReactionPayload(@SerialName("member_id") val memberId: String, val emoji: String, val guest: String? = null)
+
+@Serializable
 enum class PartyError {
     NotFound,
     Full,
@@ -202,6 +223,10 @@ data class ActiveParty(
     val canControl: Boolean
         get() = !hostOnly || isHost
 
+    /** This device has the party's title in its player already (paused in the background counts). */
+    val isWatchingHere: Boolean
+        get() = presence[memberId]?.mediaKey == media.key
+
     fun member(id: String?): PartyMember? = members.firstOrNull { it.id == id }
 }
 
@@ -215,6 +240,8 @@ sealed interface PartyEvent {
     data class MemberLeft(val name: String) : PartyEvent
     data object Removed : PartyEvent
     data object Ended : PartyEvent
+    /** This device left, by its own choice. */
+    data object Left : PartyEvent
     data class MediaChanged(val media: PartyMedia) : PartyEvent
     data class ControlChanged(val hostOnly: Boolean) : PartyEvent
 }

@@ -6,10 +6,13 @@ import com.nuvio.tv.livetv.data.LiveTvRepository
 import com.nuvio.tv.livetv.model.EpgProgram
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.model.LiveTvSettings
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.verify
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,11 +53,18 @@ class KeywordRecordingSchedulerTest {
     @Before fun createScheduler() {
         val context = mockk<Context> {
             every { filesDir } returns files.root
+            every { getExternalFilesDir(any()) } returns null
+            every { getString(any(), *anyVararg()) } returns "Recording status"
+            every { getString(any()) } returns "Recording status"
             every { getSystemService(Context.ALARM_SERVICE) } returns null
+            every { getString(any()) } returns "text"
+            every { getString(any(), *anyVararg()) } returns "text"
         }
         coEvery { prefs.currentSettings() } returns LiveTvSettings()
+        every { prefs.currentProfile } returns 1
         every { recorder.recordings } returns MutableStateFlow(emptyList())
         every { recorder.stopServiceIfIdle() } returns Unit
+        coEvery { recorder.awaitSettings() } returns Unit
         every { repository.channels } returns MutableStateFlow(listOf(channel, otherChannel))
         coEvery { repository.upcomingListings(any(), 7) } coAnswers { listings[firstArg<String>()].orEmpty() }
         scheduler = LiveTvRecordingScheduler(context, recorder, repository, prefs)
@@ -129,6 +139,7 @@ class KeywordRecordingSchedulerTest {
 
     @Test fun `offset keyword schedules can be canceled from their displayed guide time`() = runBlocking {
         coEvery { prefs.currentSettings() } returns LiveTvSettings(epgOffsetMinutes = 30)
+        every { prefs.currentProfile } returns 1
         val offset = 30 * 60_000L
         val first = listing(2, "Cup Match one")
         listings[channel.key] = listOf(first)
@@ -166,16 +177,44 @@ class KeywordRecordingSchedulerTest {
         every {
             recorder.start(channel, channel.url, pending.title, pending.episode, pending.description,
                 pending.startMs, pending.stopMs, pending.stopMs + pending.post,
-                onFinished = any(), seriesId = pending.seriesId)
+                onFinished = any(), seriesId = pending.seriesId, profileId = 1)
         } returns previous
+        every { recorder.extend(previous.id, start) } just Runs
 
         scheduler.fire(pending.id)
         awaitScheduledWork()
 
-        val waiting = pending.copy(nextTryMs = previous.stopAtMs)
+        // The earlier recording gives up its extra time, and this one starts just after.
+        verify(exactly = 1) { recorder.extend(previous.id, start) }
+        val waiting = pending.copy(nextTryMs = start + 5_000L)
         assertEquals(waiting, scheduler.schedules.value.single())
         val disk = JSONObject(File(files.root, "livetv/recording_schedules.json").readText())
         assertEquals(waiting, RecordingSchedule.fromJson(disk.getJSONArray("schedules").getJSONObject(0)))
+    }
+
+    @Test fun `a scheduled show waits when the previous recording on that channel is still active`() = runBlocking {
+        val start = System.currentTimeMillis() + 150_000L
+        val program = EpgProgram(start, start + 30 * 60_000L, "Second Show", description = "Fixture synopsis")
+        scheduler.add(channel, program)
+        awaitScheduledWork()
+        val pending = scheduler.schedules.value.single()
+        val previous = LiveTvRecording(
+            id = "previous", channelKey = channel.key, channelName = channel.name, channelLogo = null,
+            title = "First Show", programStartMs = start - 30 * 60_000L, programStopMs = start,
+            startedAtMs = start - 30 * 60_000L, stopAtMs = start + 5 * 60_000L, dir = files.root.absolutePath
+        )
+        every {
+            recorder.start(channel, channel.url, pending.title, pending.episode, pending.description,
+                pending.startMs, pending.stopMs, pending.stopMs + pending.post,
+                onFinished = any(), seriesId = pending.seriesId, profileId = 1)
+        } returns previous
+        every { recorder.extend(previous.id, start) } just Runs
+
+        scheduler.fire(pending.id)
+        awaitScheduledWork()
+
+        verify(exactly = 1) { recorder.extend(previous.id, start) }
+        assertEquals(pending.copy(nextTryMs = start + 5_000L), scheduler.schedules.value.single())
     }
 
     @Test fun `legacy series JSON has no keyword behavior and keyword skips round trip`() {

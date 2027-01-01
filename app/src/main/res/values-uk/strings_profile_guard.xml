@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_guard_on">"Увімк"</string>
+    <string name="profile_guard_off">"Вимк"</string>
+    <string name="profile_guard_add_title">"Заблокувати додавання профілю"</string>
+    <string name="profile_guard_add_description">"Для нових профілів потрібен PIN-код %1$s"</string>
+    <string name="profile_guard_settings_title">"Заблокувати Налаштування"</string>
+    <string name="profile_guard_settings_description">"Для Налаштувань цього профілю потрібен PIN-код %1$s"</string>
+    <string name="profile_guard_needs_pin">"Потрібен PIN-код"</string>
+    <string name="profile_guard_add_locked">"Додавання профілю заблоковано PIN-кодом %2$s."</string>
+    <string name="profile_guard_add_unlocked">"Тепер будь-хто може додати профіль."</string>
+    <string name="profile_guard_settings_locked">"Налаштування %1$s заблоковано PIN-кодом %2$s."</string>
+    <string name="profile_guard_settings_unlocked">"%1$s знову може відкривати Налаштування."</string>
+    <string name="profile_guard_pin_heading">"Введіть PIN-код %1$s"</string>
+    <string name="profile_guard_pin_add_support">"Щоб додати профіль, потрібен PIN-код основного профілю."</string>
+    <string name="profile_guard_pin_settings_support">"Налаштування цього профілю заблоковано. Введіть PIN-код основного профілю, щоб відкрити."</string>
+    <string name="profile_guard_pin_change_support">"Введіть PIN-код основного профілю, щоб вимкнути це блокування."</string>
+    <string name="private_pin_title">"Приватне введення PIN-коду"</string>
+    <string name="private_pin_subtitle">"Вводьте PIN-код кнопками вгору та вниз для ряду, потім ліворуч, OK або праворуч для цифри, щоб ніхто біля телевізора не бачив, яку ви обрали."</string>
+    <string name="private_pin_hint">"Вгору та вниз обирають ряд. Ліворуч, OK або праворуч обирає цифру, а вниз в останньому ряду — це 0. Назад видаляє."</string>
+</resources>

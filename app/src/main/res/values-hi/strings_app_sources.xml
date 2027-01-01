@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">सोर्स पेज पर स्ट्रीमिंग ऐप्स</string>
+    <string name="app_sources_sub">इस डिवाइस के जिन स्ट्रीमिंग ऐप्स में फ़िल्म या एपिसोड है, जैसे Netflix या Prime Video, उन्हें आपके बाकी सोर्स के बाद दिखाता है और वहीं खोलता है। JustWatch को टाइटल का नाम और आपका देश भेजा जाता है।</string>
+    <string name="app_sources_group">स्ट्रीमिंग ऐप्स</string>
+    <string name="app_sources_watch_on">%1$s पर देखें</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · ऐप में एपिसोड जाँच लें</string>
+    <string name="app_sources_subscription">सब्सक्रिप्शन</string>
+    <string name="app_sources_free">मुफ़्त</string>
+    <string name="app_sources_free_with_ads">विज्ञापनों के साथ मुफ़्त</string>
+    <string name="app_sources_rent">किराया</string>
+    <string name="app_sources_buy">खरीदें</string>
+</resources>

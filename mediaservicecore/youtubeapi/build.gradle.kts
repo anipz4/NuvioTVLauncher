@@ -4,6 +4,8 @@ plugins {
 }
 
 android {
+    // Sources: SmartTube's, pinned, with ours on top (root build.gradle.kts, prepareEngineSources).
+    sourceSets["main"].java.srcDir(rootProject.layout.buildDirectory.dir("engine/youtubeapi"))
     namespace = "com.liskovsoft.youtubeapi"
     compileSdk = 36
     defaultConfig { minSdk = 24 }
@@ -14,6 +16,9 @@ android {
 }
 
 dependencies {
+    // javax.annotation.Nonnull and Nullable, which some engine files use.
+    compileOnly("com.google.code.findbugs:jsr305:3.0.2")
+
     implementation(project(":mediaservicecore:sharedutils"))
     api(project(":mediaservicecore:mediaserviceinterfaces"))
     implementation(project(":mediaservicecore:j2v8"))
@@ -22,9 +27,6 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.jayway.jsonpath:json-path:2.4.0")
-
-    implementation("com.google.net.cronet:cronet-okhttp:0.1.0")
-    implementation("org.chromium.net:cronet-api:105.5195.68")
 
     implementation("io.reactivex.rxjava2:rxandroid:2.1.1")
     implementation("io.reactivex.rxjava2:rxjava:2.2.21")
@@ -37,3 +39,5 @@ dependencies {
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) } }
+
+tasks.named("preBuild") { dependsOn(":prepareEngineSources") }

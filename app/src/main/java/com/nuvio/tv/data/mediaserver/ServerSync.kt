@@ -45,6 +45,9 @@ class ServerSyncSnapshot(
     val syncedKeys: Set<String>?
 )
 
+/** One profile's servers as Setup Sync saves them. [new]: this list's mark until a sync has written it here. */
+class SetupServers(val servers: List<SyncedServer>, val new: String?)
+
 /**
  * Server types the account backend has refused. One refused entry fails the whole upload, so these are left out for a
  * while and the other servers keep syncing; they join in by themselves once the backend accepts them.

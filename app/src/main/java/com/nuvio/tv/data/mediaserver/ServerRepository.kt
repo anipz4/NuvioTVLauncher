@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.mediaserver
 
 import android.util.Log
+import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -24,7 +25,9 @@ import kotlin.random.Random
 data class ServersUiState(
     val connections: List<ServerConnection> = emptyList(),
     val failures: Map<String, ServerFailure> = emptyMap(),
-    val revision: Int = 0
+    val revision: Int = 0,
+    /** The profile [connections] belong to; null before the first load and after a sign-out. */
+    val profileId: Int? = null
 ) {
     val enabledConnections: List<ServerConnection>
         get() = connections.filter { it.enabled }
@@ -52,6 +55,8 @@ class ServerRepository(
     private var tokens = emptyMap<String, String>()
     private var pendingPush = false
     private var syncedKeys: Set<String>? = null
+    private var setupOrigin = ""
+    private var setupIds = emptyMap<String, String>()
     private var localVersion = 0L
     private val mutableLocalChanges = MutableSharedFlow<Int>(extraBufferCapacity = 8)
     private val renewals = ConcurrentHashMap<String, Mutex>()
@@ -77,6 +82,14 @@ class ServerRepository(
         return mutableState.value.connections.firstOrNull { it.id == connectionId }
     }
 
+    /** [connectionId] as [profileId] stores it, or null while another profile's connections are loaded. */
+    fun connection(connectionId: String, profileId: Int): ServerConnection? {
+        ensureLoaded()
+        val state = mutableState.value
+        if (state.profileId != profileId) return null
+        return state.connections.firstOrNull { it.id == connectionId }
+    }
+
     fun enabledConnections(): List<ServerConnection> {
         ensureLoaded()
         return mutableState.value.enabledConnections
@@ -96,24 +109,33 @@ class ServerRepository(
     suspend fun <T> call(
         connectionId: String,
         block: suspend (ServerProvider, ServerSession) -> T
-    ): T {
+    ): T = callWithProfile(connectionId, block).second
+
+    suspend fun <T> callWithProfile(
+        connectionId: String,
+        block: suspend (ServerProvider, ServerSession) -> T
+    ): Pair<Int, T> {
+        ensureLoaded()
         val startedGeneration = generation
         val connection = connection(connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
+        val callProfileId = loadedProfileId ?: activeProfileId
         if (!connection.enabled) throw ServerException(ServerFailure.UNREACHABLE)
         val session = session(connectionId) ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
         return try {
             val current = if (provider.renewalDue(session)) renewedAhead(provider, session) else session
-            try {
+            val result = try {
                 block(provider, current)
             } catch (error: ServerException) {
                 if (error.failure != ServerFailure.AUTH_REQUIRED) throw error
                 val renewed = renewed(provider, current, error) ?: throw error
                 block(provider, renewed)
-            }.also {
-                if (startedGeneration != generation) throw CancellationException("Server scope changed")
-                setFailure(connectionId, null)
             }
+            if (startedGeneration != generation || loadedProfileId != callProfileId) {
+                throw CancellationException("Server scope changed")
+            }
+            setFailure(connectionId, null)
+            callProfileId to result
         } catch (error: ServerException) {
             if (startedGeneration == generation &&
                 (error.failure == ServerFailure.AUTH_REQUIRED || error.failure == ServerFailure.UNREACHABLE)
@@ -283,22 +305,44 @@ class ServerRepository(
         return ServerSyncSnapshot(
             profileId = profileId,
             version = localVersion,
-            servers = mutableState.value.connections.filter(::syncsSignIn).mapNotNull { connection ->
-                currentTokens[connection.credentialRef]
-                    ?.let { token -> provider(connection)?.tokenForAccount(token) ?: token }
-                    ?.takeIf { it.length <= MAX_ACCOUNT_TOKEN_LENGTH }
-                    ?.let(connection::toSynced)
-            },
+            servers = syncable(mutableState.value.connections, currentTokens),
             pendingPush = pendingPush,
             syncedKeys = syncedKeys
         )
     }
 
+    private fun syncable(connections: List<ServerConnection>, currentTokens: Map<String, String>): List<SyncedServer> =
+        connections.filter(::syncsSignIn).mapNotNull { connection ->
+            currentTokens[connection.credentialRef]
+                ?.let { token -> provider(connection)?.tokenForAccount(token) ?: token }
+                ?.takeIf { it.length <= MAX_ACCOUNT_TOKEN_LENGTH }
+                ?.let(connection::toSynced)
+        }
+
     fun applySync(snapshot: ServerSyncSnapshot, servers: List<SyncedServer>, keys: Set<String>): Boolean {
         if (loadedProfileId != snapshot.profileId || localVersion != snapshot.version) return false
         val current = mutableState.value.connections
-        val currentByKey = current.associateBy { serverKey(it.providerId, it.remoteServerId, it.remoteUserId) }
         val currentTokens = synchronized(lock) { tokens }
+        val (kept, updatedTokens) = withSynced(current, currentTokens, servers, snapshot.servers)
+        clearChangedFailures(current, currentTokens, kept, updatedTokens)
+        pendingPush = false
+        syncedKeys = keys
+        if (kept == current && updatedTokens == currentTokens) {
+            persist(current, currentTokens)
+        } else {
+            save(kept, updatedTokens, local = false)
+        }
+        return true
+    }
+
+    /** [servers] as this device's connections, with their tokens; what wasn't [offered] from here stays as well. */
+    private fun withSynced(
+        current: List<ServerConnection>,
+        currentTokens: Map<String, String>,
+        servers: List<SyncedServer>,
+        offered: List<SyncedServer>
+    ): Pair<List<ServerConnection>, Map<String, String>> {
+        val currentByKey = current.associateBy { it.key }
         val usedIds = mutableSetOf<String>()
         val updatedTokens = mutableMapOf<String, String>()
         val connections = servers.map { server ->
@@ -309,28 +353,72 @@ class ServerRepository(
             val localToken = local?.let { currentTokens[credentialRef] }
             val token = localToken?.takeIf { provider(local)?.keepsLocalToken(it, server.token) == true } ?: server.token
             updatedTokens[credentialRef] = token
-            if (local != null && currentTokens[credentialRef] != token) setFailure(local.id, null)
             server.toConnection(id, credentialRef)
         }
-        val offered = snapshot.servers.mapTo(mutableSetOf()) { it.key }
+        val offeredKeys = offered.mapTo(mutableSetOf()) { it.key }
         val deviceOnly = current.filter {
             it.id !in usedIds &&
-                (!syncsSignIn(it) || serverKey(it.providerId, it.remoteServerId, it.remoteUserId) !in offered)
+                (!syncsSignIn(it) || it.key !in offeredKeys)
         }
         deviceOnly.forEach { connection ->
             currentTokens[connection.credentialRef]?.let { updatedTokens[connection.credentialRef] = it }
         }
         val kept = connections.toMutableList()
         deviceOnly.forEach { connection -> kept.add(current.indexOf(connection).coerceAtMost(kept.size), connection) }
-        (current.map { it.id } - usedIds - deviceOnly.map { it.id }.toSet()).forEach { setFailure(it, null) }
-        pendingPush = false
-        syncedKeys = keys
-        if (kept == current && updatedTokens == currentTokens) {
-            persist(current, currentTokens)
-        } else {
-            save(kept, updatedTokens, local = false)
+        return kept to updatedTokens
+    }
+
+    /** A server that is gone, or has another token now, starts without its last failure. */
+    private fun clearChangedFailures(
+        current: List<ServerConnection>, currentTokens: Map<String, String>,
+        kept: List<ServerConnection>, updatedTokens: Map<String, String>
+    ) {
+        val ids = kept.mapTo(HashSet()) { it.id }
+        current.filter { it.id !in ids || updatedTokens[it.credentialRef] != currentTokens[it.credentialRef] }
+            .forEach { setFailure(it.id, null) }
+    }
+
+    /** Every profile's servers for Setup Sync. A profile that never had any, or can't be read, is left out: that is no removal. */
+    fun setupLists(): Map<Int, SetupServers> = synchronized(lock) {
+        val out = LinkedHashMap<Int, SetupServers>()
+        for (profileId in 1..ProfileManager.MAX_PROFILES) {
+            var stored = storedOrNull(profileId) ?: continue
+            if (stored.setupOrigin.isBlank()) {
+                stored = stored.copy(setupOrigin = newId("s"))
+                if (loadedProfileId == profileId) setupOrigin = stored.setupOrigin
+                write(profileId, stored)
+            }
+            out[profileId] = SetupServers(forSetup(stored), stored.setupOrigin.takeIf { it != StoredServers.IN_STEP })
         }
-        return true
+        out
+    }
+
+    private fun forSetup(stored: StoredServers): List<SyncedServer> =
+        syncable(stored.connections.filter { provider(it)?.signInLasts != false }, stored.tokens)
+            .map { server -> stored.setupIds[server.key]?.let { server.copy(id = it) } ?: server }
+
+    /** Makes profile [profileId]'s servers those of the saved setup; the ones that don't travel stay. */
+    fun applySetup(profileId: Int, servers: List<SyncedServer>) = synchronized(lock) {
+        val stored = storedOrNull(profileId) ?: if (servers.isEmpty()) return@synchronized else StoredServers()
+        val (kept, updatedTokens) = withSynced(stored.connections, stored.tokens, servers, forSetup(stored))
+        val localIds = kept.associate { it.key to it.id }
+        val ids = servers.filter { localIds[it.key] != it.id }.associate { it.key to it.id }
+        val same = kept == stored.connections && updatedTokens == stored.tokens
+        if (loadedProfileId != profileId) {
+            write(profileId, stored.copy(
+                connections = kept, tokens = updatedTokens, pendingPush = stored.pendingPush || !same,
+                setupOrigin = StoredServers.IN_STEP, setupIds = ids
+            ))
+            return@synchronized
+        }
+        setupOrigin = StoredServers.IN_STEP
+        setupIds = ids
+        if (same) {
+            persist(stored.connections, stored.tokens)
+        } else {
+            clearChangedFailures(stored.connections, stored.tokens, kept, updatedTokens)
+            save(kept, updatedTokens)
+        }
     }
 
     private fun syncsSignIn(connection: ServerConnection): Boolean = provider(connection)?.syncsSignIn != false
@@ -343,7 +431,12 @@ class ServerRepository(
     }
 
     override fun removeProfile(profileId: Int) {
-        runCatching { persistence.write(profileId, null) }
+        // An empty list rather than none: the removal goes along to the other devices with Setup Sync.
+        val had = storedOrNull(profileId) != null
+        runCatching {
+            persistence.write(profileId, null)
+            if (had) write(profileId, StoredServers(setupOrigin = StoredServers.IN_STEP))
+        }
             .onFailure { Log.w(TAG, "Unable to remove server connections", it) }
         if (loadedProfileId == profileId) load(profileId)
     }
@@ -354,6 +447,8 @@ class ServerRepository(
         loadedProfileId = null
         pendingPush = false
         syncedKeys = null
+        setupOrigin = ""
+        setupIds = emptyMap()
         runCatching { persistence.clear() }.onFailure { Log.w(TAG, "Unable to clear server storage", it) }
         mutableState.value = ServersUiState(revision = mutableState.value.revision + 1)
     }
@@ -364,10 +459,14 @@ class ServerRepository(
         synchronized(lock) { tokens = stored.tokens }
         pendingPush = stored.pendingPush
         syncedKeys = stored.syncedKeys?.toSet()
+        setupOrigin = stored.setupOrigin
+        setupIds = stored.setupIds
         loadedProfileId = profileId
+        // The connections and the profile they belong to change in one assignment.
         mutableState.value = ServersUiState(
             connections = stored.connections,
-            revision = mutableState.value.revision + 1
+            revision = mutableState.value.revision + 1,
+            profileId = profileId
         )
     }
 
@@ -391,9 +490,14 @@ class ServerRepository(
         if (local) mutableLocalChanges.tryEmit(profileId)
     }
 
-    private fun persist(connections: List<ServerConnection>, currentTokens: Map<String, String>) {
-        val profileId = loadedProfileId ?: return
-        val stored = StoredServers(connections, currentTokens, pendingPush, syncedKeys?.toList())
+    private fun persist(connections: List<ServerConnection>, currentTokens: Map<String, String>) = synchronized(lock) {
+        val profileId = loadedProfileId ?: return@synchronized
+        // A list that starts now gets its mark straight away, so one lost and begun again isn't taken for the old one.
+        if (setupOrigin.isBlank()) setupOrigin = newId("s")
+        write(profileId, StoredServers(connections, currentTokens, pendingPush, syncedKeys?.toList(), setupOrigin, setupIds))
+    }
+
+    private fun write(profileId: Int, stored: StoredServers) {
         runCatching {
             persistence.write(profileId, json.encodeToString(StoredServers.serializer(), stored))
         }.onFailure { Log.w(TAG, "Unable to save server connections", it) }
@@ -407,10 +511,14 @@ class ServerRepository(
         }
     }
 
-    private fun readStored(profileId: Int): StoredServers =
+    private fun readStored(profileId: Int): StoredServers = storedOrNull(profileId) ?: StoredServers()
+
+    private fun storedOrNull(profileId: Int): StoredServers? =
         runCatching {
             persistence.read(profileId)?.let { json.decodeFromString(StoredServers.serializer(), it) }
-        }.getOrNull() ?: StoredServers()
+        }.getOrNull()
+
+    private val ServerConnection.key: String get() = serverKey(providerId, remoteServerId, remoteUserId)
 
     private fun mergeLibraries(previous: List<ServerLibrary>, current: List<ServerLibrary>): List<ServerLibrary> {
         val selection = previous.associate { it.id to it.selected }

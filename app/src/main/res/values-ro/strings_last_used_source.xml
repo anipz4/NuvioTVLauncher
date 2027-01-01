@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_last_used">Ultima folosită</string>
+    <string name="stream_did_not_play">Nu a mers ultima dată</string>
+</resources>

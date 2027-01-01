@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Обмеження часу</string>
+    <string name="time_limits_description">Денний ліміт і години блокування. Потрібен PIN-код %1$s</string>
+    <string name="time_limits_off">Вимк</string>
+    <string name="time_limits_on">Увімк</string>
+    <string name="time_limits_pin_support">Введіть PIN-код основного профілю, щоб змінити обмеження часу для цього профілю.</string>
+    <string name="time_limits_watched">Переглянуто сьогодні: %1$s</string>
+    <string name="time_limits_watched_left">Переглянуто сьогодні: %1$s · Залишилося: %2$s</string>
+    <string name="time_limits_nothing">поки нічого</string>
+    <string name="time_limits_none_left">нічого</string>
+    <string name="time_limits_locked_now">Заблоковано до %1$s</string>
+    <string name="time_limits_daily">Денний ліміт</string>
+    <string name="time_limits_daily_subtitle">Враховуються фільми, серіали, Live TV і nuTube на всіх ваших пристроях разом. Музика не враховується.</string>
+    <string name="time_limits_locked_hours">Години блокування</string>
+    <string name="time_limits_locked_hours_subtitle">У ці години профіль відкривається лише за PIN-кодом %1$s.</string>
+    <string name="time_limits_starts">Початок</string>
+    <string name="time_limits_ends">Кінець</string>
+    <string name="time_limits_next_day">%1$s наступного дня</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Використати ці години для</string>
+    <string name="time_limits_every_day">Щодня</string>
+    <string name="time_limits_weekdays">З понеділка до п’ятниці</string>
+    <string name="time_limits_weekend">Субота й неділя</string>
+    <string name="time_limits_add">Додати час</string>
+    <string name="time_limits_add_subtitle">Скільки ще може дивитися %1$s?</string>
+    <string name="time_limits_rest_of_day">До кінця дня</string>
+    <string name="time_limits_added">Час додано: %1$s.</string>
+    <string name="time_limits_up_title">На сьогодні все</string>
+    <string name="time_limits_up_text">Час на сьогодні вичерпано (%2$s). Профіль: %1$s. Завтра буде ще.</string>
+    <string name="time_limits_locked_title">Заблоковано до %1$s</string>
+    <string name="time_limits_locked_text">Профіль %1$s поки закрито.</string>
+    <string name="time_limits_up_hint">%1$s може додати час тут за PIN-кодом або з іншого пристрою.</string>
+    <string name="time_limits_up_pin_support">Введіть PIN-код основного профілю, щоб додати час.</string>
+    <string name="time_limits_switch">Змінити профіль</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Залишилася %1$d хвилина</item>
+        <item quantity="few">Залишилося %1$d хвилини</item>
+        <item quantity="many">Залишилося %1$d хвилин</item>
+        <item quantity="other">Залишилося %1$d хвилини</item>
+    </plurals>
+</resources>

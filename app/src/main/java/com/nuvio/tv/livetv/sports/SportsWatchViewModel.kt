@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.profile.ProfileManager
@@ -10,6 +11,7 @@ import com.nuvio.tv.livetv.data.LiveTvPreferences
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.parental.ParentalControls
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 /** A small Sports source/permission adapter shared by the single-player strip and pane screen. */
 @HiltViewModel
 class SportsWatchViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repo: SportsRepository,
     private val channels: LiveTvChannelStore,
     preferences: LiveTvPreferences,
@@ -36,6 +39,7 @@ class SportsWatchViewModel @Inject constructor(
     private val selection: SportsWatchSelection,
 ) : ViewModel() {
     val settings = repo.settings
+    val follows = repo.follows
 
     /** Today's games with their latest scores (the game panel's live table counts the live ones in). */
     val events: StateFlow<List<SportsEvent>> = repo.events
@@ -70,7 +74,7 @@ class SportsWatchViewModel @Inject constructor(
             a.parentalPin == b.parentalPin && a.lockAdultContent == b.lockAdultContent
         },
         settings.distinctUntilChanged { a, b ->
-            a.showInSidebar == b.showInSidebar && a.hiddenLeagues == b.hiddenLeagues &&
+            a.inUse == b.inUse && a.hiddenLeagues == b.hiddenLeagues && a.includeHiddenGroups == b.includeHiddenGroups &&
                 a.eventChannels == b.eventChannels && a.networkChannels == b.networkChannels &&
                 a.teamChannels == b.teamChannels && a.leagueChannels == b.leagueChannels
         },
@@ -84,7 +88,7 @@ class SportsWatchViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val permissions: StateFlow<PermissionSnapshot?> = combine(
-        channels.displayChannels, repo.matches, rules, currentProfile, profiles.activeProfileReady,
+        channels.allDisplayChannels, repo.matches, rules, currentProfile, profiles.activeProfileReady,
     ) { playlist, matched, currentRules, profile, profileReady ->
         if (!profileReady || currentRules == null || !SportsWatchPolicy.sameProfile(openingProfile, profile)) null
         else PermissionSnapshot(playlist, matched, currentRules,
@@ -130,13 +134,13 @@ class SportsWatchViewModel @Inject constructor(
             val query = SportsWatchPolicy.pageQuery(input.selection, profile, input.follows)
             val page = SportsPageLists.build(repo, query, input.events, input.known, snapshot.matches,
                 input.follows, input.settings, snapshot.playlist.isNotEmpty(), now)
-            SportsWatchPolicy.rows(page, input.events, snapshot.matches, snapshot.allowed, input.settings, now)
+            SportsWatchPolicy.rows(page, input.events, snapshot.matches, snapshot.allowed, input.settings, now, context)
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Multiview's filter chips, from the games that are on now or about to start. */
     internal val filters: StateFlow<List<SportsWatchFilter>> = combine(games, repo.follows, settings) { list, follows, sports ->
-        SportsWatchPolicy.filters(list, follows, sports)
+        SportsWatchPolicy.filters(list, follows, sports, context)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** The chip that matches what the list shows now (the Sports page's filter, or the last chip picked). */
@@ -159,12 +163,15 @@ class SportsWatchViewModel @Inject constructor(
         if (!profileStillCurrent()) return null
         val event = repo.events.value.firstOrNull { it.id == eventId } ?: return null
         val currentSettings = settings.value
-        if (!currentSettings.showInSidebar || event.leagueId in currentSettings.hiddenLeagues ||
+        if (!currentSettings.inUse || SportsCatalog.takenOff(event.leagueId, currentSettings) ||
             !SportsWatchPolicy.liveEvent(event, System.currentTimeMillis())) return null
         val snapshot = permissions.value ?: return null
         val latestRules = (rules.value ?: return null).copy(
             sports = currentSettings, unlockedGroups = ParentalControls.unlocked.value)
-        val match = SportsWatchPolicy.resolveMatch(repo.matches.value[eventId].orEmpty(), channelKey) {
+        val matches = repo.matches.value[eventId].orEmpty()
+        val saved = if (channelKey == null) repo.lastGameChannel(eventId) else null
+        val ordered = if (saved == null) matches else matches.sortedByDescending { it.channel.key == saved }
+        val match = SportsWatchPolicy.resolveMatch(ordered, channelKey) {
             freshSource(it, snapshot, latestRules)
         } ?: return null
         return match.takeIf {
@@ -176,8 +183,8 @@ class SportsWatchViewModel @Inject constructor(
     /** Only the open picker owns these live add-on results. They expire when it closes. */
     internal fun liveAddonsForEndedGame(ev: SportsEvent) = flow {
         val current = rules.first { it != null }
-        if (!profileStillCurrent() || current == null || !current.sports.showInSidebar ||
-            ev.leagueId in current.sports.hiddenLeagues || !SportsWatchPolicy.lookupOvertimeAddons(ev, System.currentTimeMillis())) {
+        if (!profileStillCurrent() || current == null || !current.sports.inUse ||
+            SportsCatalog.takenOff(ev.leagueId, current.sports) || !SportsWatchPolicy.lookupOvertimeAddons(ev, System.currentTimeMillis())) {
             emit(emptyList())
             return@flow
         }
@@ -190,7 +197,7 @@ class SportsWatchViewModel @Inject constructor(
     internal fun mayPlayEndedGameAddon(ev: SportsEvent, channel: LiveChannel): Boolean {
         val sports = settings.value
         val current = rules.value ?: return false
-        return profileStillCurrent() && ev.leagueId !in sports.hiddenLeagues && "${ev.id}|${channel.key}" !in sports.blocked &&
+        return profileStillCurrent() && !SportsCatalog.takenOff(ev.leagueId, sports) && "${ev.id}|${channel.key}" !in sports.blocked &&
             current.copy(sports = sports, unlockedGroups = ParentalControls.unlocked.value).permitsAddon(channel)
     }
 
@@ -218,8 +225,8 @@ class SportsWatchViewModel @Inject constructor(
                 .firstOrNull { it.channel.key == candidate.key }?.channel ?: return null
             return published.takeIf { currentRules.permitsAddon(it) }
         }
-        val current = if (snapshot.playlist === channels.displayChannels.value) snapshot.allowed[candidate.key]
-        else channels.displayChannels.value.firstOrNull { it.key == candidate.key }
+        val current = if (snapshot.playlist === channels.allDisplayChannels.value) snapshot.allowed[candidate.key]
+        else channels.allDisplayChannels.value.firstOrNull { it.key == candidate.key }
         return current?.takeIf { currentRules.permits(it) }
     }
 

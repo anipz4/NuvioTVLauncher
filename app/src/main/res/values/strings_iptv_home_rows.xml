@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Reorder Home Catalogs: Live TV and Sports rows -->
-    <string name="home_rows_add_button">Add a row</string>
+    <string name="home_rows_add_button">Add a Row</string>
     <string name="home_rows_add_button_hint">Live TV channels, Sports games or On Demand titles</string>
     <string name="home_rows_edit">Edit</string>
     <string name="home_rows_type_live">Live TV</string>
@@ -13,13 +13,13 @@
     <string name="home_rows_hidden_empty">Nothing to show right now – hidden on Home</string>
 
     <!-- Add a row -->
-    <string name="home_rows_add_title">Add a row</string>
+    <string name="home_rows_add_title">Add a Row</string>
     <string name="home_rows_add_subtitle">It goes at the top of Home. Move it from this list like any other row.</string>
     <string name="home_rows_section_live">Live TV</string>
     <string name="home_rows_section_sports">Sports</string>
     <string name="home_rows_pick_favorites">Favorites</string>
     <string name="home_rows_pick_favorites_hint">Your favorite channels with what\'s on now.</string>
-    <string name="home_rows_pick_recent">Recently watched</string>
+    <string name="home_rows_pick_recent">Recently Watched</string>
     <string name="home_rows_pick_recent_hint">The channels you watched last, newest first.</string>
     <string name="home_rows_pick_playlist_group">A playlist group</string>
     <string name="home_rows_pick_playlist_group_title">Pick a playlist group</string>
@@ -50,6 +50,9 @@
     <string name="home_rows_channels_title">Channels</string>
     <string name="home_rows_sports_title">Live Sports Now</string>
     <string name="home_rows_sports_one_title">Live Now: %1$s</string>
+    <string name="home_rows_sports_mix_title">Live Now: %1$s + %2$d more</string>
+    <string name="home_rows_pick_sports_several">Choose several…</string>
+    <string name="home_rows_pick_sports_several_hint">Any mix of sports and leagues in one row</string>
     <string name="home_rows_next">Next: %1$s %2$s</string>
     <string name="home_rows_vod_recent_movies_title">Recently Added Movies</string>
     <string name="home_rows_vod_recent_series_title">Recently Added Series</string>
@@ -58,20 +61,20 @@
     <string name="home_rows_upcoming_day">%1$s %2$s</string>
 
     <!-- Row options -->
-    <string name="home_rows_options_channels_subtitle">Live TV row</string>
-    <string name="home_rows_options_sports_subtitle">Sports row</string>
-    <string name="home_rows_options_vod_subtitle">On Demand row</string>
+    <string name="home_rows_options_channels_subtitle">Live TV Row</string>
+    <string name="home_rows_options_sports_subtitle">Sports Row</string>
+    <string name="home_rows_options_vod_subtitle">On Demand Row</string>
     <string name="home_rows_option_vod">Titles from</string>
-    <string name="home_rows_option_name">Row name</string>
+    <string name="home_rows_option_name">Row Name</string>
     <string name="home_rows_option_name_hint">Leave empty for the group\'s own name</string>
     <string name="home_rows_option_channels">Channels from</string>
-    <string name="home_rows_option_sports">Sports &amp; leagues</string>
+    <string name="home_rows_option_sports">Sports &amp; Leagues</string>
     <string name="home_rows_option_sort">Order</string>
     <string name="home_rows_sort_yours">Same as the guide</string>
-    <string name="home_rows_sort_number">Channel number</string>
-    <string name="home_rows_sort_ending">Ending soonest</string>
-    <string name="home_rows_option_next">Show what\'s on next</string>
-    <string name="home_rows_option_hide_empty">Hide channels with no guide</string>
+    <string name="home_rows_sort_number">Channel Number</string>
+    <string name="home_rows_sort_ending">Ending Soonest</string>
+    <string name="home_rows_option_next">Show What\'s on Next</string>
+    <string name="home_rows_option_hide_empty">Hide Channels with No Guide</string>
     <string name="home_rows_option_hide_empty_hint">Leaves out channels showing \"No information\"</string>
     <string name="home_rows_option_ok">Pressing OK</string>
     <string name="home_rows_option_ok_full">Plays full screen</string>
@@ -80,14 +83,14 @@
     <string name="home_rows_option_ok_page_hint">Hold OK to play the game straight away</string>
     <string name="home_rows_option_ok_plays_game">Plays the game</string>
     <string name="home_rows_option_ok_plays_game_hint">Hold OK for the game page</string>
-    <string name="home_rows_option_soon">Show games starting soon</string>
+    <string name="home_rows_option_soon">Show Games Starting Soon</string>
     <string name="home_rows_option_soon_hint">After the live games, games starting in the next half hour</string>
-    <string name="home_rows_option_limit">Most cards in the row</string>
-    <string name="home_rows_option_shape">Card shape</string>
+    <string name="home_rows_option_limit">Most Cards in the Row</string>
+    <string name="home_rows_option_shape">Card Shape</string>
     <string name="home_rows_shape_auto">Same as your Home layout</string>
     <string name="home_rows_shape_portrait">Portrait</string>
     <string name="home_rows_shape_landscape">Landscape</string>
-    <string name="home_rows_option_remove">Remove this row</string>
+    <string name="home_rows_option_remove">Remove This Row</string>
     <string name="home_rows_vod_continue_title">Continue Watching On Demand</string>
     <string name="home_rows_add_pick_subtitle">Pick one. It becomes its own row on Home.</string>
     <string name="home_rows_add_position">%1$d of %2$d</string>
@@ -103,14 +106,14 @@
     <string name="home_rows_confirm_added">Home rows added</string>
     <string name="home_rows_confirm_removed">Home rows removed</string>
     <string name="home_rows_confirm_changed">Home row settings changed</string>
-    <string name="home_rows_shape_step_title">"Card shape"</string>
+    <string name="home_rows_shape_step_title">"Card Shape"</string>
     <string name="home_rows_shape_step_subtitle">"How this row\'s cards look. You can change it later in the row\'s options."</string>
     <string name="home_rows_shape_landscape_hint">"Wide cards: best for sports (tennis, golf, boxing and more) and channels"</string>
     <string name="home_rows_shape_portrait_hint">"Tall cards, like movie posters"</string>
     <string name="home_rows_shape_auto_hint">"Matches the rest of your Home rows"</string>
     <string name="home_rows_shape_recommended">"Recommended"</string>
     <string name="home_rows_until">"Until %1$s"</string>
-    <string name="home_rows_playlist_names">"Playlist name in row titles"</string>
+    <string name="home_rows_playlist_names">"Playlist Name in Row Titles"</string>
     <string name="home_rows_playlist_names_hint">"Live TV and On Demand rows from a playlist\'s group show which playlist it is (UK: Entertainment - HBStrong)."</string>
     <!-- Home's hero for a highlighted Live TV or Sports card -->
     <string name="home_hero_live">LIVE</string>
@@ -125,5 +128,50 @@
     <string name="home_rows_pick_downloads_hint">Movies and shows you\'ve downloaded, newest first</string>
     <string name="home_rows_recordings_title">Recordings</string>
     <string name="home_rows_pick_recordings_hint">Shows you\'ve recorded from Live TV, newest first</string>
-    <string name="home_rows_options_saved_subtitle">Saved row</string>
+    <string name="home_rows_options_saved_subtitle">Saved Row</string>
+    <string name="iptv_home_row_live_tv">"Live TV"</string>
+    <string name="iptv_home_row_next">"Next: %1$s %2$s"</string>
+    <string name="home_rows_section_nutube_music">nuTube and Music</string>
+    <string name="home_rows_nutube_home_title">nuTube: Recommended</string>
+    <string name="home_rows_nutube_subs_title">nuTube: Subscriptions</string>
+    <string name="home_rows_music_playlists_title">Music: Your Playlists</string>
+    <string name="home_rows_pick_nutube_home_hint">Videos YouTube recommends for you. OK plays one</string>
+    <string name="home_rows_pick_nutube_subs_hint">The newest videos from channels you follow. OK plays one</string>
+    <string name="home_rows_pick_music_hint">Your YouTube Music playlists. OK starts one playing</string>
+    <string name="home_rows_music_recent_title">Music: Recently Played</string>
+    <string name="home_rows_pick_music_recent_hint">Songs you played lately. OK plays from that song</string>
+    <string name="home_rows_music_liked_title">Music: Liked Songs</string>
+    <string name="home_rows_pick_music_liked_hint">Songs you have liked. OK plays from that song</string>
+    <string name="home_rows_music_quick_title">Music: Quick Picks</string>
+    <string name="home_rows_pick_music_quick_hint">Songs picked from what you play. Fills in once Music has learned your taste</string>
+    <string name="home_rows_music_mixes_title">Music: Daily Mixes</string>
+    <string name="home_rows_pick_music_mixes_hint">Mixes built around the artists you play most. OK plays one</string>
+    <string name="home_rows_music_repeat_title">Music: On Repeat</string>
+    <string name="home_rows_pick_music_repeat_hint">The songs you keep coming back to</string>
+    <string name="home_rows_music_forgotten_title">Music: Forgotten Favorites</string>
+    <string name="home_rows_pick_music_forgotten_hint">Songs you loved but have not played in a while</string>
+    <string name="home_rows_music_discover_title">Music: Discover Weekly</string>
+    <string name="home_rows_pick_music_discover_hint">New songs picked for you</string>
+    <string name="home_rows_music_downloaded_title">Music: Downloaded Songs</string>
+    <string name="home_rows_pick_music_downloaded_hint">Songs saved for offline. OK plays from that song</string>
+    <string name="home_rows_music_ytmixes_title">Music: YouTube Mixes</string>
+    <string name="home_rows_pick_music_ytmixes_hint">Mixes and playlists YouTube Music made for you. Needs Music signed in</string>
+    <string name="home_rows_nutube_history_title">nuTube: Watch Again</string>
+    <string name="home_rows_pick_nutube_history_hint">Videos you watched lately. OK plays one</string>
+    <string name="home_rows_nutube_live_title">nuTube: Live Now</string>
+    <string name="home_rows_pick_nutube_live_hint">Streams that are on right now. OK plays one</string>
+    <string name="home_rows_nutube_music_title">nuTube: Music Videos</string>
+    <string name="home_rows_pick_nutube_music_hint">Music videos and songs from YouTube. OK plays one</string>
+    <string name="home_rows_nutube_gaming_title">nuTube: Gaming</string>
+    <string name="home_rows_pick_nutube_gaming_hint">Popular gaming videos and streams. OK plays one</string>
+    <string name="home_rows_nutube_news_title">nuTube: News</string>
+    <string name="home_rows_pick_nutube_news_hint">The latest news videos and live coverage. OK plays one</string>
+    <string name="home_rows_nutube_sports_title">nuTube: Sports</string>
+    <string name="home_rows_pick_nutube_sports_hint">Sports highlights and live games. OK plays one</string>
+    <string name="home_rows_add_hint">Pick what the row shows.</string>
+    <string name="home_rows_pick_sports_all_detail">Games on right now that have a channel, then games about to start. When nothing is on, the next games coming up. The same cards as the Sports page.</string>
+    <string name="home_rows_vod_continue_hint">The movies and episodes from your provider that you started and haven\'t finished, last watched first. OK picks up where you left off</string>
+    <string name="home_rows_limit_all">"All"</string>
+    <string name="home_rows_sports_live_title">Live Now in Sports</string>
+    <string name="home_rows_started_at">Started %1$s</string>
 </resources>

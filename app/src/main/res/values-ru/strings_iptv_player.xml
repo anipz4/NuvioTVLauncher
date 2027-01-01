@@ -7,4 +7,26 @@
     <string name="iptv_gear_screen_size">"Размер экрана"</string>
     <string name="iptv_gear_sleep_timer">"Таймер"</string>
     <string name="iptv_gear_stream_info">"Информация о потоке"</string>
+    <string name="iptv_player_ok_to_play_now_back_to_stop">OK — смотреть сейчас · Назад — остановить</string>
+    <string name="iptv_player_audio">Аудио</string>
+    <string name="iptv_player_subtitles">Субтитры</string>
+    <string name="iptv_player_no_tracks_available">Нет доступных дорожек</string>
+    <string name="iptv_player_off">Выкл</string>
+    <string name="iptv_player_backups">Резервные копии</string>
+    <string name="iptv_player_watching">Смотрю</string>
+    <string name="iptv_player_stops_playback_after">Останавливает воспроизведение через</string>
+    <string name="iptv_player_tv_guide">"Телегид"</string>
+    <string name="iptv_player_close">Закрыть</string>
+    <string name="iptv_player_no_program_information">Нет информации о программе</string>
+    <string name="iptv_player_live">"В ЭФИРЕ"</string>
+    <string name="iptv_player_no_program_information_for_this_channel">Нет информации о программе для этого канала</string>
+    <string name="iptv_player_up_next_in">Далее через %1$d</string>
+    <string name="iptv_player_notice_pause_failed">Этот канал не удалось записать для паузы, поэтому вернулись к прямому эфиру</string>
+    <string name="iptv_player_notice_switched_same_game">%1$s сейчас не работает. Переключено на %2$s — та же игра.</string>
+    <string name="iptv_player_notice_thumbs_paused">Миниатюры перемотки приостановлены для плавного воспроизведения (мало памяти)</string>
+    <string name="iptv_player_a11y_sources">Источники</string>
+    <string name="iptv_player_a11y_back">"Назад"</string>
+    <string name="iptv_player_notice_torrent_only">"Это есть только в виде P2P-торрента, а каналы из списков пока не умеют их воспроизводить"</string>
+    <string name="iptv_player_rec">"● REC"</string>
+    <string name="iptv_player_a11y_now">"%1$s, %2$s"</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.ui.theme.NuvioColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.nuvio.tv.R
 import com.nuvio.tv.livetv.ui.LiveText
 import com.nuvio.tv.ui.navigation.Screen
 import dagger.hilt.android.EntryPointAccessors
@@ -85,7 +89,7 @@ fun SportsPinsHost(navController: NavController) {
     }
 
     val show = pins.isNotEmpty() && playing && !hidden &&
-        settings.showInSidebar && settings.pinnedScores && !settings.hideScores
+        settings.inUse && settings.pinnedScores && !settings.hideScores
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         AnimatedVisibility(
             visible = show,
@@ -108,6 +112,7 @@ fun SportsPinsHost(navController: NavController) {
 /** One pinned game: each team on its colour with the score, the clock or "Final" underneath. */
 @Composable
 private fun PinStrip(ev: SportsEvent) {
+    val context = LocalContext.current
     val league = SportsCatalog.league(ev.leagueId) ?: return
     val sides = ev.ordered(league.sport)
     if (sides.size != 2) return
@@ -117,7 +122,7 @@ private fun PinStrip(ev: SportsEvent) {
             .width(138.dp)
             .clip(shape)
             .background(SportsLook.Card)
-            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .border(1.dp, NuvioColors.TextPrimary.copy(alpha = 0.14f), shape)
     ) {
         Row(Modifier.fillMaxWidth()) {
             sides.forEach { s ->
@@ -130,19 +135,19 @@ private fun PinStrip(ev: SportsEvent) {
                 ) {
                     LiveText(
                         s.team.abbr.ifBlank { s.team.name },
-                        color = Color.White, size = 11.sp, weight = FontWeight.Black, maxLines = 1,
+                        color = NuvioColors.TextPrimary, size = SportsType.Small, weight = FontWeight.Black, maxLines = 1,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(Modifier.width(4.dp))
-                    ScoreLabel(ev.id, s.score.orEmpty(), dim = false, size = 12.sp, teamId = s.team.id)
+                    ScoreLabel(ev.id, s.score.orEmpty(), dim = false, size = SportsType.Small, teamId = s.team.id)
                 }
             }
         }
-        val status = if (ev.state == GameState.POST) "Final" else ev.status
+        val status = if (ev.state == GameState.POST) stringResource(R.string.iptv_sports_status_final) else displayStatus(context, ev)
         if (!status.isNullOrBlank()) {
             LiveText(
                 status,
-                color = Color.White, size = 10.sp, weight = FontWeight.Bold, maxLines = 1,
+                color = NuvioColors.TextPrimary, size = SportsType.Tiny, weight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
             )
         }

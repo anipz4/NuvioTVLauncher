@@ -3,12 +3,16 @@ package com.nuvio.tv.livetv.sync
 import android.content.Context
 import android.content.SharedPreferences
 import com.nuvio.tv.LocaleCache
+import com.nuvio.tv.data.mediaserver.ServerRepository
 import com.nuvio.tv.domain.model.AppIconOption
 import com.nuvio.tv.launcher.AppIconManager
 import com.nuvio.tv.livetv.multiview.MultiviewLayout
 import com.nuvio.tv.livetv.thumbs.SeekThumbSettings
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -20,6 +24,7 @@ class TvSharedSettingsSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val playback: PlaybackSettingsBackup,
     private val icons: Lazy<AppIconManager>,
+    private val servers: Lazy<ServerRepository>? = null,
 ) {
     private fun prefs(file: String) = context.getSharedPreferences(file, Context.MODE_PRIVATE)
 
@@ -49,7 +54,7 @@ class TvSharedSettingsSync @Inject constructor(
         // Some values constrain each other. A user's validated configuration is one merge unit.
         if (config.length() > 0) data.put(USENET_WIRE, JSONObject().put("t", "str").put("v", config.toString()))
         LauncherSettingsSync.exportInto(context, data)
-
+        servers?.let { MediaServerMerge.exportInto(it.get(), data) }
     }
 
     fun observeChanges(onChange: () -> Unit): AutoCloseable {
@@ -62,9 +67,11 @@ class TvSharedSettingsSync @Inject constructor(
             store to listener
         }
         val launcher = LauncherSettingsSync.observeChanges(context, onChange)
+        val signIns = servers?.let { repository -> CoroutineScope(Dispatchers.Default).launch { repository.get().localChanges.collect { onChange() } } }
         return AutoCloseable {
             registrations.forEach { (store, listener) -> store.unregisterOnSharedPreferenceChangeListener(listener) }
             launcher.close()
+            signIns?.cancel()
         }
     }
 
@@ -82,9 +89,10 @@ class TvSharedSettingsSync @Inject constructor(
                 }
             }
             DNS -> {com.nuvio.tv.livetv.data.ForkDns.init(context);mapOf("choice" to com.nuvio.tv.livetv.data.ForkDns.choice.name)}
-            ICON -> icons.get().state.value.let {mapOf("color" to it.selected.name,"iptv_branding" to it.iptvBranding)}
+            ICON -> icons.get().state.value.let {mapOf("color" to it.selected.name,"launcher_follows_icon_color" to it.launcherFollowsColour)}
             LANGUAGE -> mapOf("locale_tag" to "")
             "image_performance" -> mapOf("rgb565_enabled" to true,"hardware_bitmaps_enabled" to (android.os.Build.VERSION.SDK_INT<=30))
+            PARTY -> com.nuvio.tv.core.party.PartyLookStore.of(context).look.value.let {mapOf("shown" to it.shown.name,"corner" to it.corner.name,"size" to it.size.name,"background" to it.background,"no_spoilers" to it.noSpoilers)}
             NETWORK -> mapOf("buffer_mb" to com.nuvio.tv.livetv.record.NetworkFolderStore.bufferMb(context))
             "nuvio_tv_autosync" -> mapOf("automatic_subtitle_sync_enabled" to true,"automatic_subtitle_sync_aggressive_mode" to true,"automatic_subtitle_sync_tolerance_ms" to 300)
             "nuvio_audio_sync_settings" -> mapOf("audio_sync_fallback_enabled" to false,"audio_sync_sampling_mode" to "LOW")
@@ -135,6 +143,7 @@ class TvSharedSettingsSync @Inject constructor(
 
     fun restoreFrom(data: JSONObject) {
         LauncherSettingsSync.restoreFrom(context, data)
+        servers?.let { MediaServerMerge.restoreFrom(it.get(), data) }
         val choices = playbackChoices(data)
         if (choices.length() > 0) playback.restoreDeviceSettings(choices)
         fun value(file: String, key: String): Any? = data.optJSONObject(wire(file, key))?.opt("v")
@@ -163,11 +172,7 @@ class TvSharedSettingsSync @Inject constructor(
             if (manager.state.value.selected == option) prefs(ICON).edit().putString("color", name).apply()
             else check(manager.select(option)) { "Could not restore the launcher icon" }
         }
-        (value(ICON, "iptv_branding") as? Boolean)?.let { enabled ->
-            val manager = icons.get()
-            if (manager.state.value.iptvBranding == enabled) prefs(ICON).edit().putBoolean("iptv_branding", enabled).apply()
-            else check(manager.setIptvBranding(enabled)) { "Could not restore the launcher branding" }
-        }
+        (value(ICON, "launcher_follows_icon_color") as? Boolean)?.let { icons.get().setLauncherFollowsColour(it) }
     }
 
     private fun playbackChoices(data: JSONObject): JSONObject {
@@ -186,6 +191,7 @@ class TvSharedSettingsSync @Inject constructor(
         const val SEEK_PREFIX = "seek_thumbs_"
         private const val SEEK = "seek_thumbnails"
         private const val DNS = "livetv_dns"
+        private const val PARTY = "watch_party_messages"
         private const val NETWORK = "livetv_network_folder_info"
         private const val USENET = "usenet_performance"
         private const val USENET_WIRE = "${PREFIX}usenet_performance"
@@ -198,6 +204,7 @@ class TvSharedSettingsSync @Inject constructor(
             // the image memory options, which depend on each device's memory.
             SEEK to mapOf("enabled" to "b", "when" to "str", "storage_mb" to "i"),
             DNS to mapOf("choice" to "str"),
+            PARTY to mapOf("no_spoilers" to "b"), // How a TV shows the messages is its own
             USENET to mapOf(
                 "profile" to "str", "readAhead" to "i", "maxConnections" to "i", "prewarmOnLaunch" to "b",
                 "fastMkvStartup" to "b", "fastNzbFetch" to "b", "prefetchResults" to "b", "cacheNzb" to "b",
@@ -205,7 +212,7 @@ class TvSharedSettingsSync @Inject constructor(
                 "maxConsecutiveMissing" to "i", "fallbackEnabled" to "b", "fallbackMaxAttempts" to "i",
                 "searchUserAgent" to "str", "downloadUserAgent" to "str",
             ),
-            ICON to mapOf("iptv_branding" to "b", "color" to "str"),
+            ICON to mapOf("launcher_follows_icon_color" to "b", "color" to "str"),
             LANGUAGE to mapOf("locale_tag" to "str"),
             MULTIVIEW to mapOf("layout" to "str", "collapsed_playlists" to "s"),
         )

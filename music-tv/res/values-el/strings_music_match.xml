@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Διόρθωση τραγουδιού</string>
+    <string name="music_fix_match_pick">Επιλέξτε το σωστό τραγούδι</string>
+    <string name="music_fix_match_search">Αναζήτηση άλλου</string>
+    <string name="music_fix_match_used">Σε χρήση</string>
+    <string name="music_fix_match_note">Η επιλογή σας ισχύει όπου υπάρχει αυτό το τραγούδι, και στις άλλες συσκευές σας.</string>
+</resources>

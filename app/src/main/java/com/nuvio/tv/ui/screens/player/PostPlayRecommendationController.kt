@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.nuvio.tv.core.tmdb.fetchMoreLikeThis
 
 internal class PostPlayRecommendationController(
     private val playbackController: PlayerRuntimeController,
@@ -240,6 +241,11 @@ internal class PostPlayRecommendationController(
     }
 
     private fun evaluate(snapshot: PlaybackSnapshot) {
+        // The queue or a Discover Mix has something to play next.
+        if (playbackController.isInMix() || playbackController.queuedNext() != null) {
+            clearRecommendationState()
+            return
+        }
         // If the player already has an active auto-play (next episode found and queued),
         // recommendations must not appear — clear any in-flight state and bail out.
         if (snapshot.hasActiveAutoPlay) {

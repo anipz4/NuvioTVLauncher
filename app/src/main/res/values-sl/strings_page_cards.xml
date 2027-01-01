@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"Kartice na drugih straneh"</string>
+    <string name="page_cards_page">"Stran"</string>
+    <string name="page_cards_same">"Kot domača stran"</string>
+</resources>

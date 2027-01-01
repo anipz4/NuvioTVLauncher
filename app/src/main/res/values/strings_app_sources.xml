@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The streaming apps on this device that have a title, among its sources (core/appsources/AppSources.kt). -->
+<resources>
+    <string name="app_sources_title">Streaming Apps on Source Pages</string>
+    <string name="app_sources_sub">Lists the streaming apps on this device that have the movie or episode, such as Netflix or Prime Video, after your other sources, and opens it there. JustWatch is asked, with the title\'s name and your country.</string>
+    <string name="app_sources_group">Streaming Apps</string>
+    <string name="app_sources_watch_on">Watch on %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Check the episode in the app</string>
+    <string name="app_sources_subscription">Subscription</string>
+    <string name="app_sources_free">Free</string>
+    <string name="app_sources_free_with_ads">Free With Ads</string>
+    <string name="app_sources_rent">Rent</string>
+    <string name="app_sources_buy">Buy</string>
+</resources>

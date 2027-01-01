@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">Rätta låtmatchning</string>
+    <string name="music_fix_match_pick">Välj rätt låt</string>
+    <string name="music_fix_match_search">Sök efter en annan</string>
+    <string name="music_fix_match_used">Används nu</string>
+    <string name="music_fix_match_note">Ditt val gäller överallt där låten finns, även på dina andra enheter.</string>
+</resources>

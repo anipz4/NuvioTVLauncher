@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Profile options: a daily limit and locked hours for a child's profile, opened with the main profile's PIN -->
+    <string name="time_limits_title">Time Limits</string>
+    <string name="time_limits_description">A daily limit and locked hours, opened with %1$s\'s PIN</string>
+    <string name="time_limits_off">Off</string>
+    <string name="time_limits_on">On</string>
+    <string name="time_limits_pin_support">Enter the main profile\'s PIN to change this profile\'s time limits.</string>
+
+    <!-- The menu. %1$s: a length of time, such as 1h 30m -->
+    <string name="time_limits_watched">Watched today: %1$s</string>
+    <string name="time_limits_watched_left">Watched today: %1$s. Left: %2$s</string>
+    <string name="time_limits_nothing">nothing yet</string>
+    <string name="time_limits_none_left">nothing</string>
+    <string name="time_limits_locked_now">Locked until %1$s</string>
+    <string name="time_limits_daily">Daily Limit</string>
+    <string name="time_limits_daily_subtitle">Movies, shows, Live TV and nuTube count, on all your devices together. Music doesn\'t.</string>
+    <string name="time_limits_locked_hours">Locked Hours</string>
+    <string name="time_limits_locked_hours_subtitle">In these hours the profile opens only with %1$s\'s PIN.</string>
+    <string name="time_limits_starts">Starts</string>
+    <string name="time_limits_ends">Ends</string>
+    <string name="time_limits_next_day">%1$s the Next Day</string>
+    <string name="time_limits_range">%1$s to %2$s</string>
+    <string name="time_limits_copy">Use These Hours For</string>
+    <string name="time_limits_every_day">Every Day</string>
+    <string name="time_limits_weekdays">Monday to Friday</string>
+    <string name="time_limits_weekend">Saturday and Sunday</string>
+
+    <!-- Extra time -->
+    <string name="time_limits_add">Add Time</string>
+    <string name="time_limits_add_subtitle">How much more may %1$s watch?</string>
+    <string name="time_limits_rest_of_day">Rest of Today</string>
+    <string name="time_limits_added">%1$s has more time.</string>
+
+    <!-- The page over everything when time is up. %1$s: the child's profile, %2$s: a length of time or a time of day -->
+    <string name="time_limits_up_title">That\'s All for Today</string>
+    <string name="time_limits_up_text">%1$s has used today\'s %2$s. There\'s more tomorrow.</string>
+    <string name="time_limits_locked_title">Locked Until %1$s</string>
+    <string name="time_limits_locked_text">%1$s\'s profile is closed for now.</string>
+    <string name="time_limits_up_hint">%1$s can add time here with a PIN, or from another device.</string>
+    <string name="time_limits_up_pin_support">Enter the main profile\'s PIN to add time.</string>
+    <string name="time_limits_switch">Switch Profile</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">تطبيقات البث في صفحات المصادر</string>
+    <string name="app_sources_sub">يعرض تطبيقات البث على هذا الجهاز التي تتوفر فيها المشاهدة، مثل Netflix أو Prime Video، بعد مصادرك الأخرى، ويفتحها هناك. يُسأل JustWatch باسم العنوان وبلدك.</string>
+    <string name="app_sources_group">تطبيقات البث</string>
+    <string name="app_sources_watch_on">شاهد على %1$s</string>
+    <string name="app_sources_check_episode">م%1$d ح%2$d · تحقق من الحلقة في التطبيق</string>
+    <string name="app_sources_subscription">اشتراك</string>
+    <string name="app_sources_free">مجاني</string>
+    <string name="app_sources_free_with_ads">مجاني مع إعلانات</string>
+    <string name="app_sources_rent">استئجار</string>
+    <string name="app_sources_buy">شراء</string>
+</resources>

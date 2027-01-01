@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Themes and Look > Posters and Cards: cards for one page. -->
+<resources>
+    <string name="page_cards_title">"Κάρτες σε άλλες σελίδες"</string>
+    <string name="page_cards_page">"Σελίδα"</string>
+    <string name="page_cards_same">"Όπως η Αρχική"</string>
+</resources>

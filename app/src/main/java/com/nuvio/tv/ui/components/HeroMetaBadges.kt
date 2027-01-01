@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -37,28 +36,25 @@ internal fun heroAgeRatingBadgeText(ageRating: String?): String? =
  */
 @Composable
 internal fun rememberHeroStatusBadgeText(status: String?, isSeries: Boolean): String? {
-    val strEnded = stringResource(if (isSeries) R.string.series_status_ended else R.string.movie_status_ended)
-    val strContinuing = stringResource(if (isSeries) R.string.series_status_continuing else R.string.movie_status_continuing)
-    val strCurrent = stringResource(if (isSeries) R.string.series_status_current else R.string.movie_status_current)
-    val strCancelled = stringResource(if (isSeries) R.string.series_status_cancelled else R.string.movie_status_cancelled)
-    val strReleased = stringResource(if (isSeries) R.string.series_status_released else R.string.movie_status_released)
-    val strPlanned = stringResource(if (isSeries) R.string.series_status_planned else R.string.movie_status_planned)
-    val strRumored = stringResource(if (isSeries) R.string.series_status_rumored else R.string.movie_status_rumored)
-    val strInProduction = stringResource(if (isSeries) R.string.series_status_in_production else R.string.movie_status_in_production)
-    val strPostProduction = stringResource(if (isSeries) R.string.series_status_post_production else R.string.movie_status_post_production)
-    return remember(status, isSeries, strEnded, strContinuing, strCurrent, strCancelled, strReleased, strPlanned, strRumored, strInProduction, strPostProduction) {
-        when (status?.trim()?.lowercase()) {
-            "ended" -> strEnded.uppercase()
-            "continuing", "returning series" -> strContinuing.uppercase()
-            "current" -> strCurrent.uppercase()
-            "cancelled", "canceled" -> strCancelled.uppercase()
-            "released" -> strReleased.uppercase()
-            "planned" -> strPlanned.uppercase()
-            "rumored" -> strRumored.uppercase()
-            "in production" -> strInProduction.uppercase()
-            "post production" -> strPostProduction.uppercase()
-            else -> status?.trim()?.takeIf { it.isNotBlank() }?.uppercase()
-        }
+    val trimmed = status?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val normalized = trimmed.lowercase()
+    val resId = when (normalized) {
+        "ended" -> if (isSeries) R.string.series_status_ended else R.string.movie_status_ended
+        "continuing", "returning series" -> if (isSeries) R.string.series_status_continuing else R.string.movie_status_continuing
+        "current" -> if (isSeries) R.string.series_status_current else R.string.movie_status_current
+        "cancelled", "canceled" -> if (isSeries) R.string.series_status_cancelled else R.string.movie_status_cancelled
+        "released" -> if (isSeries) R.string.series_status_released else R.string.movie_status_released
+        "planned" -> if (isSeries) R.string.series_status_planned else R.string.movie_status_planned
+        "rumored" -> if (isSeries) R.string.series_status_rumored else R.string.movie_status_rumored
+        "in production" -> if (isSeries) R.string.series_status_in_production else R.string.movie_status_in_production
+        "post production" -> if (isSeries) R.string.series_status_post_production else R.string.movie_status_post_production
+        else -> 0
+    }
+    return if (resId != 0) {
+        val localized = stringResource(resId)
+        remember(localized) { localized.uppercase() }
+    } else {
+        remember(trimmed) { trimmed.uppercase() }
     }
 }
 
@@ -96,10 +92,10 @@ internal fun HeroCombinedMetaBadge(
     val dividerColor = contentColor.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(NuvioTheme.skin.parts.badgeCorner))
             .border(
                 border = BorderStroke(NuvioTheme.spacing.hairline, dividerColor),
-                shape = RoundedCornerShape(6.dp)
+                shape = RoundedCornerShape(NuvioTheme.skin.parts.badgeCorner)
             )
             .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -137,10 +133,10 @@ internal fun HeroMetaBadge(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(NuvioTheme.skin.parts.badgeCorner))
             .border(
                 border = BorderStroke(NuvioTheme.spacing.hairline, contentColor.copy(alpha = 0.55f)),
-                shape = RoundedCornerShape(6.dp)
+                shape = RoundedCornerShape(NuvioTheme.skin.parts.badgeCorner)
             )
             .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),
         contentAlignment = Alignment.Center

@@ -11,6 +11,9 @@ import com.nuvio.tv.data.local.TraktAuthState
 import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.WatchProgressSource
 import com.nuvio.tv.data.mdblist.MdbListTestHarness
+import com.nuvio.tv.data.wetrakr.WeTrakrAuthScope
+import com.nuvio.tv.data.wetrakr.WeTrakrAuthState
+import com.nuvio.tv.data.wetrakr.WeTrakrAuthStore
 import com.nuvio.tv.data.simkl.SimklAnimeIdPreference
 import com.nuvio.tv.data.simkl.SimklAuthRepository
 import com.nuvio.tv.data.simkl.SimklAuthState
@@ -65,16 +68,24 @@ class TrackingSettingsViewModelTest {
             every { simklWatchedThresholdPercent } returns MutableStateFlow(
                 TraktSettingsDataStore.DEFAULT_SIMKL_WATCHED_THRESHOLD_PERCENT
             )
+            every { mdbListWatchedThresholdPercent } returns MutableStateFlow(
+                TraktSettingsDataStore.DEFAULT_MDBLIST_WATCHED_THRESHOLD_PERCENT
+            )
         }
         val trakt = mockk<TraktAuthDataStore> { every { state } returns flowOf(TraktAuthState()) }
         val simkl = mockk<SimklAuthRepository> { every { state } returns MutableStateFlow(SimklAuthState()) }
+        val weTrakrState = MutableStateFlow(WeTrakrAuthState())
+        val weTrakr = mockk<WeTrakrAuthStore> { every { state } returns weTrakrState }
         val ratings = mockk<TrackingRatings> {
             every { source } returns MutableStateFlow(null)
             every { availableSources(any()) } returns emptyList()
         }
-        val viewModel = TrackingSettingsViewModel(controller, settings, mockk(), ratings, trakt, simkl, harness.store, profiles)
+        val viewModel = TrackingSettingsViewModel(controller, settings, mockk(), ratings, trakt, simkl, harness.store, weTrakr, profiles)
         runCurrent()
         assertEquals(setOf(TrackingProviderId.MDBLIST), viewModel.uiState.value.connectedProviderIds)
+        weTrakrState.value = WeTrakrAuthState(WeTrakrAuthScope(1, 1), isAuthenticated = true)
+        runCurrent()
+        assertEquals(setOf(TrackingProviderId.MDBLIST, TrackingProviderId.WETRAKR), viewModel.uiState.value.connectedProviderIds)
         val previousCount = reconciliations.size
         activeProfile.value = 2
         runCurrent()

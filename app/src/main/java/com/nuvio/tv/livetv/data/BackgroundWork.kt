@@ -1,12 +1,29 @@
 package com.nuvio.tv.livetv.data
 
+import android.os.SystemClock
+import com.nuvio.tv.core.performance.PerformanceMode
+import com.nuvio.tv.core.runtime.BackgroundJobs
+import com.nuvio.tv.core.runtime.JobNeed
+import com.nuvio.tv.core.runtime.JobTurns
+import com.nuvio.tv.livetv.home.LiveTvHomeFocus
+import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Keeps Live TV and On Demand's heavy background jobs (playlist, guide and catalog downloads,
@@ -16,6 +33,70 @@ import kotlinx.coroutines.sync.withLock
  * player closes. Updates you start yourself (Update now) aren't held back.
  */
 object BackgroundWork {
+    // A large channel snapshot wakes several independent builders together. Share one
+    // worker on small heaps so their temporary data doesn't all peak at the same time.
+    // Only derived indexes use this dispatcher. Guide reads and playback stay independent.
+    internal val channelIndexing by lazy {
+        val cpu = kotlinx.coroutines.Dispatchers.Default
+        if (MemoryBudget.isLowRamTier) cpu.limitedParallelism(1) else cpu
+    }
+
+    @Volatile private var liveTuneUntil: TimeMark? = null
+    @Volatile private var lastRemoteInputAt = -AFTER_PLAYER_GAP_MS // No key yet counts as still, for the longest wait too
+
+    private const val REMOTE_QUIET_MS = 250L
+    private const val MAX_REMOTE_HOLD_MS = 500L
+    private const val AFTER_PLAYER_GAP_MS = 750L
+    private const val AFTER_PLAYER_MAX_MS = 5_000L
+    private const val HEAVY_LIMIT_MS = 20 * 60_000L
+    internal const val LIVE_HOLD_MS = 3 * 60 * 60_000L
+    internal const val LIVE_BREAK_MS = 10 * 60_000L
+
+    fun noteRemoteInput(at: Long) {
+        lastRemoteInputAt = at
+    }
+
+    /** Let focused work run first, with a deadline so held keys cannot starve a refresh. */
+    suspend fun awaitRemoteIdle(manual: kotlinx.coroutines.flow.StateFlow<Boolean>? = null) {
+        if (!MemoryBudget.isLowRamTier || !remoteInputActive()) return
+        val deadline = SystemClock.uptimeMillis() + MAX_REMOTE_HOLD_MS
+        while (manual?.value != true) {
+            val now = SystemClock.uptimeMillis()
+            val remaining = minOf(deadline - now, lastRemoteInputAt + REMOTE_QUIET_MS - now)
+            if (remaining <= 0) return
+            if (manual == null) delay(remaining)
+            else withTimeoutOrNull(remaining) { manual.first { it } }
+        }
+    }
+
+    fun remoteInputActive(withinMs: Long = REMOTE_QUIET_MS): Boolean = SystemClock.uptimeMillis() - lastRemoteInputAt < withinMs
+
+    /** Short foreground priority for opening a channel, including provider link resolution. */
+    fun protectLiveTune() {
+        liveTuneUntil = TimeSource.Monotonic.markNow() + 1_500.milliseconds
+    }
+
+    private val artworkPrefetchSlot = Semaphore(1)
+
+    /** Drop overlapping speculative requests and leave visible artwork outside this slot. */
+    internal suspend fun prefetchArtworkWhenIdle(load: suspend () -> Unit) {
+        if (nuvioPlaying.value || liveHold.value || liveTuneUntil?.hasNotPassedNow() == true) return
+        if (!artworkPrefetchSlot.tryAcquire()) return
+        try {
+            load()
+        } finally {
+            artworkPrefetchSlot.release()
+        }
+    }
+
+    /** A bounded wait between optional stages. An explicit update can wake a waiting worker. */
+    suspend fun awaitLiveTune(manual: kotlinx.coroutines.flow.StateFlow<Boolean>? = null) {
+        val remainingMs = liveTuneUntil?.elapsedNow()?.inWholeMilliseconds ?: return
+        if (remainingMs >= 0) return
+        if (manual == null) delay(-remainingMs)
+        else withTimeoutOrNull(-remainingMs) { manual.first { it } }
+    }
+
     /** Published by the current UI lifecycle, including when the recorder is created after Resume. */
     val appResumed = MutableStateFlow(false)
     /** A visible idle conversion keeps the display awake until its work has stopped. */
@@ -39,6 +120,8 @@ object BackgroundWork {
         onDemandPlaying.first { !it }
     }
 
+    internal class ProjectionReleased : kotlinx.coroutines.CancellationException("Guide projection released")
+
     private class BrowsingReadDeferred : RuntimeException(null, null, false, false)
 
     /**
@@ -46,10 +129,18 @@ object BackgroundWork {
      * checkpoint unwinds the cursor before waiting, so no database lock or partial guide is
      * retained. The read starts again after playback; mandatory recording reads don't use it.
      */
-    suspend fun <T> browsingRead(block: (checkpoint: () -> Unit) -> T): T {
+    suspend fun <T> browsingRead(
+        discardOnTrim: Boolean = false,
+        block: (checkpoint: () -> Unit) -> T
+    ): T {
         val jobContext = currentCoroutineContext()
         while (true) {
-            awaitOnDemandIdle()
+            if (discardOnTrim && onDemandPlaying.value) {
+                val trimmed = kotlinx.coroutines.flow.combine(onDemandPlaying, PlaybackMemory.compact) { playing, compact ->
+                    playing to compact
+                }.first { (playing, compact) -> !playing || compact }.second
+                if (trimmed) throw ProjectionReleased()
+            } else awaitOnDemandIdle()
             jobContext.ensureActive()
             try {
                 return block {
@@ -96,7 +187,9 @@ object BackgroundWork {
      * full priority after all, right alongside the video.
      */
     suspend fun cpu(): kotlinx.coroutines.CoroutineDispatcher =
-        if (kotlinx.coroutines.currentCoroutineContext()[QuietMark] != null) quiet else kotlinx.coroutines.Dispatchers.IO
+        if (isAutomaticUpdate()) quiet else kotlinx.coroutines.Dispatchers.IO
+
+    suspend fun isAutomaticUpdate(): Boolean = currentCoroutineContext()[QuietMark] != null
 
     /**
      * Reading listings out of the guide database for the channels (all of them, once the guide
@@ -115,25 +208,72 @@ object BackgroundWork {
     }
 
     /**
-     * Only for people with "Start in Full Screen" on: true from the moment the app opens until
-     * the last channel is playing full screen (at most 20 s), and then for as long as Live TV
-     * stays full screen. Set from the app's navigation (LiveTvLoadingHost). The start-up work
-     * used to run right while the channel was starting, which made it choppy on slower boxes.
+     * True while Live TV is full screen ([holdWhileWatching]). With "Start in Full Screen" on, also from the moment
+     * the app opens until the last channel is playing full screen (at most 20 s). Set from the app's navigation
+     * (LiveTvLoadingHost). Background work beside a channel made it choppy on slower boxes.
      */
     val liveHold = MutableStateFlow(false)
 
     /** The 20 s hold at app start has been used up (it only happens once per app launch). */
     @Volatile var launchHoldDone = false
 
-    /** Waits while Nuvio's player is open, or while the start-in-full-screen hold is on. */
+    /**
+     * Keeps [liveHold] on while Live TV is [fullScreen] and Nuvio is in front, not in standby. A channel left on all day
+     * lets the work go ahead for a few minutes now and then, or its guide would run out.
+     */
+    suspend fun holdWhileWatching(fullScreen: kotlinx.coroutines.flow.Flow<Boolean>) {
+        kotlinx.coroutines.flow.combine(fullScreen, appResumed) { full, resumed -> full && resumed }
+            .distinctUntilChanged().collectLatest { watching ->
+                liveHold.value = watching
+                while (watching) {
+                    delay(LIVE_HOLD_MS)
+                    liveHold.value = false
+                    delay(LIVE_BREAK_MS)
+                    liveHold.value = true
+                }
+            }
+    }
+
+    /** Waits while Nuvio's player is open, or a channel plays full screen ([liveHold]). */
     suspend fun awaitIdle() {
         com.nuvio.tv.core.launcher.LauncherInFront.await() // Also waits while another app is in front
-        if (nuvioPlaying.value || liveHold.value) {
+        while (nuvioPlaying.value || liveHold.value) {
             kotlinx.coroutines.flow.combine(nuvioPlaying, liveHold) { a, b -> !a && !b }.first { it }
+            awaitTurnAfterPlayer()
         }
     }
 
-    /** Waits only for the start-in-full-screen hold (Nuvio's player doesn't hold this work back). */
+    private val afterPlayer = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Work held back by the player goes on one job at a time once it closes, each when the remote has been still for a
+     * moment. A film paused overnight held back a day's updates, and all of them starting at the same instant froze
+     * the page behind it. An update you start yourself ([manual]) doesn't wait.
+     */
+    internal suspend fun awaitTurnAfterPlayer(manual: kotlinx.coroutines.flow.StateFlow<Boolean>? = null) {
+        val turn: suspend () -> Unit = {
+            afterPlayer.withLock {
+                val giveUp = TimeSource.Monotonic.markNow() + AFTER_PLAYER_MAX_MS.milliseconds
+                do delay(AFTER_PLAYER_GAP_MS) while (giveUp.hasNotPassedNow() && remoteInputActive(AFTER_PLAYER_GAP_MS))
+            }
+        }
+        if (manual == null) turn()
+        else kotlinx.coroutines.flow.merge(manual.filter { it }.map { }, kotlinx.coroutines.flow.flow { emit(turn()) }).first()
+    }
+
+    /**
+     * Performance Mode only: waits until the remote has been still for a few seconds, so updates don't take the
+     * processor while someone moves around. Goes ahead after a minute whatever happens, or as soon as [urgent].
+     */
+    suspend fun awaitRemoteStill(urgent: () -> Boolean = { false }) {
+        if (!PerformanceMode.active.value) return
+        val giveUpAt = SystemClock.uptimeMillis() + 60_000
+        while (!urgent() && SystemClock.uptimeMillis() < giveUpAt && SystemClock.uptimeMillis() - LiveTvHomeFocus.lastKeyAt < 5_000) {
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
+
+    /** Waits only for a channel playing full screen (Nuvio's player doesn't hold this work back). */
     suspend fun awaitLiveHold() {
         if (liveHold.value) liveHold.first { !it }
     }
@@ -149,7 +289,7 @@ object BackgroundWork {
     val guideBuilding = MutableStateFlow(false)
 
     /** One heavy job at a time: the next one waits for the one under way, instead of both running together. */
-    private val oneAtATime = kotlinx.coroutines.sync.Mutex()
+    private val oneAtATime = JobTurns(ready = {}, overdue = BackgroundJobs::reportOverdue)
 
     suspend fun <T> heavy(block: suspend () -> T): T {
         heavyJobs.update { it + 1 }
@@ -157,7 +297,7 @@ object BackgroundWork {
             // At start-up the guide and Sports' channel search both started within moments of
             // each other (often with the scores update too), and together they kept a slower box
             // busy for minutes. One after the other they take the same work, but never pile up.
-            return oneAtATime.withLock { block() }
+            return oneAtATime.run("Guide or Sports channel search", JobNeed.SOON, HEAVY_LIMIT_MS, block)
         } finally { heavyJobs.update { (it - 1).coerceAtLeast(0) } }
     }
 

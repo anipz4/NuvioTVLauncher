@@ -75,15 +75,10 @@ internal sealed class CardSpec {
         val home: Team,
         /** "NFL · Started 1:00 PM". */
         val status: String?,
-        override val tags: List<CardTag>,
-        /**
-         * "78 – 81" in place of "vs" on the seam. Only for Home's own rows, which redraw as the
-         * score changes; launcher rows leave it out (they refresh too rarely to stay right).
-         */
-        val score: String? = null
+        override val tags: List<CardTag>
     ) : CardSpec() {
         override fun signature() = listOf(
-            "game", channelName, away.sig(), home.sig(), status, tags.joinToString(), score
+            "game", channelName, away.sig(), home.sig(), status, tags.joinToString()
         ).joinToString("\u0001")
     }
 
@@ -102,7 +97,7 @@ internal sealed class CardSpec {
  */
 internal object LauncherCards {
     /** Goes up when the look changes, so every card is drawn again. */
-    const val VERSION = "c3"
+    const val VERSION = "c4"
 
     private val BOLD: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
     private val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -144,7 +139,8 @@ internal object LauncherCards {
     private fun drawShow(c: Canvas, shape: CardShape, s: CardSpec.Show, logo: LogoArt?) {
         val f = Frame(shape)
         val q = f.cq
-        c.drawColor(blend(logo?.tint ?: hueColor(s.channelName), 0.62f))
+        val card = blend(logo?.tint ?: hueColor(s.channelName), 0.62f)
+        c.drawColor(card)
 
         val gap = 2.5f * q
         val tagH = 7f * q
@@ -183,7 +179,7 @@ internal object LauncherCards {
             markH = 9f
         }
 
-        val mark = planLogo(logo, s.channelName, maxW = f.width * (if (f.tall) 0.9f else 0.6f), h = markH * k * q)
+        val mark = planLogo(logo, s.channelName, card, maxW = f.width * (if (f.tall) 0.9f else 0.6f), h = markH * k * q)
         val block = mark.h + gap + title.height +
             (if (withDetail) gap + detailPaint.fontSpacing else 0f) +
             (if (hasRow) gap + tagH else 0f)
@@ -217,13 +213,14 @@ internal object LauncherCards {
     private fun drawChannel(c: Canvas, shape: CardShape, s: CardSpec.Channel, logo: LogoArt?) {
         val f = Frame(shape)
         val q = f.cq
-        c.drawColor(blend(logo?.tint ?: hueColor(s.channelName), 0.62f))
+        val card = blend(logo?.tint ?: hueColor(s.channelName), 0.62f)
+        c.drawColor(card)
         val gap = 3f * q
         val tagH = 7f * q
         val namePaint = textPaint(6f * q, 0xFFC3CCD8.toInt(), MEDIUM).apply { textAlign = Paint.Align.CENTER }
         val rest = namePaint.fontSpacing + gap + (if (s.tags.isNotEmpty()) gap + tagH else 0f)
         val markH = minOf((if (f.tall) 34f else 26f) * q, f.availH - rest).coerceAtLeast(8f * q)
-        val mark = planLogo(logo, s.channelName, maxW = f.width * 0.75f, h = markH)
+        val mark = planLogo(logo, s.channelName, card, maxW = f.width * 0.75f, h = markH)
         val block = mark.h + gap + namePaint.fontSpacing + (if (s.tags.isNotEmpty()) gap + tagH else 0f)
         var y = f.top + (f.availH - block) / 2f
         mark.draw(c, f.cx - mark.w / 2f, y)
@@ -312,7 +309,7 @@ internal object LauncherCards {
             drawName(c, s.away.name, f.cx, topA + 2 * r + nameGap - nameAscent, nameSize, f.width)
             badge(c, s.home, homeLogo, b, f.cx, topB + r, r)
             drawName(c, s.home.name, f.cx, topB + 2 * r + nameGap - nameAscent, nameSize, f.width)
-            vsBox(c, vsPaint, f.cx, h / 2f, q, s.score, maxW = f.width)
+            vsBox(c, vsPaint, f.cx, h / 2f, q)
         } else {
             val off = w * 0.25f
             val nameMax = w * 0.40f
@@ -323,15 +320,13 @@ internal object LauncherCards {
             val baseline = top + 2 * r + nameGap - nameAscent
             drawName(c, s.away.name, f.cx - off, baseline, nameSize, nameMax)
             drawName(c, s.home.name, f.cx + off, baseline, nameSize, nameMax)
-            vsBox(c, vsPaint, f.cx, cy, q, s.score, maxW = 2 * (w * 0.25f - r) - 2f * q)
+            vsBox(c, vsPaint, f.cx, cy, q)
         }
     }
 
-    /** "vs" (or the score, when given) in a dark rounded box, centred on ([cx], [cy]). */
-    private fun vsBox(c: Canvas, p: TextPaint, cx: Float, cy: Float, q: Float, score: String? = null, maxW: Float = Float.MAX_VALUE) {
-        val text = score?.takeIf { it.isNotBlank() } ?: "vs"
-        // A long score ("105 – 102") is set smaller so its box stays clear of the badges.
-        if (p.measureText(text) + 5f * q > maxW) p.textSize = p.textSize * ((maxW - 5f * q) / p.measureText(text)).coerceIn(0.5f, 1f)
+    /** "vs" in a dark rounded box, centred on ([cx], [cy]). */
+    private fun vsBox(c: Canvas, p: TextPaint, cx: Float, cy: Float, q: Float) {
+        val text = "vs" // theme-check: ok: drawn into the launcher's picture, the same in every language
         val bw = p.measureText(text) + 5f * q
         val bh = p.fontSpacing + 1.2f * q
         c.drawRoundRect(
@@ -385,11 +380,11 @@ internal object LauncherCards {
     private class LogoPlan(val w: Float, val h: Float, val draw: (Canvas, Float, Float) -> Unit)
 
     /**
-     * How a channel's logo is shown, at most [h] high and [maxW] wide: light logos straight on the
-     * card, dark or coloured ones on a white tile, logos with their own background as they are
+     * How a channel's logo is shown, at most [h] high and [maxW] wide: logos that stand out
+     * from the [card] colour straight on it, the others on a white tile ([LogoContrast]), logos with their own background as they are
      * (corners rounded). No logo: the channel's initials.
      */
-    private fun planLogo(logo: LogoArt?, name: String, maxW: Float, h: Float): LogoPlan {
+    private fun planLogo(logo: LogoArt?, name: String, card: Int, maxW: Float, h: Float): LogoPlan {
         if (logo == null) {
             val text = initials(name)
             val p = textPaint(h * 0.72f, Color.WHITE, BOLD).apply { textAlign = Paint.Align.CENTER }
@@ -420,7 +415,7 @@ internal object LauncherCards {
                     c.restoreToCount(layer)
                 }
             }
-            logo.lum >= 0.55f -> {
+            !LogoContrast.needsTile(logo.solid, card) -> {
                 val (tw, th) = fit(maxW, h)
                 LogoPlan(tw, th) { c, l, t -> c.drawBitmap(art, null, RectF(l, t, l + tw, t + th), bmpPaint) }
             }
@@ -553,30 +548,26 @@ internal object LauncherCards {
     // ------------------------------------------------------------------ logos
 
     /** A logo ready to draw: trimmed of empty edges, with what it's like (for the tile and the tint). */
-    private class LogoArt(val bitmap: Bitmap, val opaque: Boolean, val lum: Float, val tint: Int?) {
+    private class LogoArt(val bitmap: Bitmap, val opaque: Boolean, val solid: IntArray, val tint: Int?) {
         companion object {
             fun of(raw: Bitmap?): LogoArt? {
                 if (raw == null || raw.width < 2 || raw.height < 2) return null
                 val art = trim(raw)
                 if (art.width < 2 || art.height < 2) return null
-                // Look at a small copy: is it see-through, mostly white, and what's its main colour?
+                // Look at a small copy: is it see-through, and what's its main colour?
                 val sw = 32
                 val sh = maxOf(1, (32f * art.height / art.width).toInt().coerceAtMost(64))
                 val small = Bitmap.createScaledBitmap(art, sw, sh, true)
                 val px = IntArray(sw * sh)
                 small.getPixels(px, 0, sw, 0, 0, sw, sh)
                 var seeThrough = 0
-                var solid = 0
-                var lumSum = 0.0
                 val buckets = DoubleArray(12)
                 val rs = DoubleArray(12); val gs = DoubleArray(12); val bs = DoubleArray(12)
                 val hsv = FloatArray(3)
                 for (p in px) {
                     val a = Color.alpha(p)
                     if (a < 200) { seeThrough++; continue }
-                    solid++
                     val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
-                    lumSum += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
                     Color.colorToHSV(p, hsv)
                     val weight = (hsv[1] * hsv[2]).toDouble()
                     if (hsv[1] > 0.25f && hsv[2] > 0.2f) {
@@ -585,7 +576,7 @@ internal object LauncherCards {
                     }
                 }
                 val opaque = seeThrough < px.size / 40
-                val lum = if (solid > 0) (lumSum / solid).toFloat() else 0f
+                val solid = px.filter { Color.alpha(it) >= 200 }.toIntArray()
                 val best = buckets.indices.maxByOrNull { buckets[it] } ?: 0
                 val tint = if (buckets[best] > px.size * 0.02) {
                     val k = buckets[best]
@@ -593,7 +584,7 @@ internal object LauncherCards {
                     Color.colorToHSV(c, hsv)
                     Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceAtMost(0.8f), 0.7f))
                 } else null
-                return LogoArt(art, opaque, lum, tint)
+                return LogoArt(art, opaque, solid, tint)
             }
         }
     }

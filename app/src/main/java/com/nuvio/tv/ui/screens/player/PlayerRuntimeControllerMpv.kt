@@ -5,6 +5,7 @@ import androidx.media3.exoplayer.SeekParameters
 import com.nuvio.tv.data.local.InternalPlayerEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -33,6 +34,7 @@ internal fun PlayerRuntimeController.attachMpvView(view: NuvioMpvSurfaceView?) {
         val effectiveHeaders = PlayerPlaybackNetworking.resolvePlaybackHeadersForUrl(currentStreamUrl, currentHeaders)
         currentHeaders = effectiveHeaders
         mpvLastRequestedStartPositionMs = 0L
+        mpvLastRequestedStartPercent = null
         view.setMedia(currentStreamUrl, effectiveHeaders)
         watchStatsMpvMediaRequested = true
         view.setPlaybackSpeed(_uiState.value.playbackSpeed)
@@ -148,8 +150,12 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         view.applyClearKeys(currentClearKeys)
         val effectiveHeaders = PlayerPlaybackNetworking.resolvePlaybackHeadersForUrl(url, headers)
         currentHeaders = effectiveHeaders
+        val initialResumePercent = pendingResumeProgress
+            ?.takeIf { initialResumePosition <= 0L && it.isPercentOnlyResume() }
+            ?.progressPercent
         mpvLastRequestedStartPositionMs = initialResumePosition.coerceAtLeast(0L)
-        view.setMedia(url, effectiveHeaders, initialResumePosition)
+        mpvLastRequestedStartPercent = initialResumePercent
+        view.setMedia(url, effectiveHeaders, initialResumePosition, initialResumePercent)
         watchStatsMpvMediaRequested = true
         playbackAnalyticsDiagnostics.recordRawEventLine(
             "PLAYER_INIT: engine=MPV host=${url.safeMpvTraceHost()} " +
@@ -257,6 +263,7 @@ internal fun PlayerRuntimeController.pauseForLifecycle() {
     }
     // Mark we're in background so onPlayerError can defer recovery to onResume.
     isInBackground = true
+    webhookSession.events.pause()
     pauseWatchStatsPlayback()
 
     // Release the session while backgrounded so Bluetooth controls cannot resume playback.
@@ -293,7 +300,30 @@ internal fun PlayerRuntimeController.pauseForLifecycle() {
  * the decoder it only turns a screensaver or a quick app switch into a full player rebuild.
  */
 internal fun PlayerRuntimeController.releaseForBackground() {
-    if (!releaseDecoderOnBackground || isUsingMpvEngine() || pendingBackgroundCrashRecovery) return
+    if (isUsingMpvEngine() || pendingBackgroundCrashRecovery) return
+    if (!releaseDecoderOnBackground) {
+        if (!com.nuvio.tv.mobile.MobileMode.isPhoneDevice(context)) releaseInStandby()
+        return
+    }
+    freePlayerUntilReturn()
+}
+
+/**
+ * A film left open when the TV goes to standby gives up its player: overnight its connection and often its decoder die,
+ * and closing it the next day kept the screen waiting for them. It comes back paused at the same place. A screensaver
+ * or another app in front leaves the player as it is.
+ */
+internal fun PlayerRuntimeController.releaseInStandby(
+    screenIsOn: kotlinx.coroutines.flow.Flow<Boolean> = com.nuvio.tv.core.launcher.LauncherInFront.screenIsOn
+) {
+    standbyReleaseJob?.cancel()
+    standbyReleaseJob = scope.launch {
+        screenIsOn.first { !it }
+        if (isInBackground && !isUsingMpvEngine() && !pendingBackgroundCrashRecovery) freePlayerUntilReturn()
+    }
+}
+
+private fun PlayerRuntimeController.freePlayerUntilReturn() {
     val player = _exoPlayer ?: return
     if (currentStreamUrl.isEmpty()) return
     backgroundCrashSavedPositionMs = if (_uiState.value.isLive) 0L else player.currentPosition.coerceAtLeast(0L)
@@ -315,8 +345,23 @@ internal fun isAppBackgroundStop(
     !isChangingConfigurations &&
     !hostState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
 
+/** The player whose page was last on screen. */
+private var onScreen: java.lang.ref.WeakReference<PlayerRuntimeController>? = null
+
+/**
+ * One player at a time: a video left open under another page (Home pressed while it was paused, say) gives up its
+ * decoder and connection once another plays. It comes back paused at the same place.
+ */
+internal fun PlayerRuntimeController.takesOverFromLast() {
+    val last = onScreen?.get()
+    onScreen = java.lang.ref.WeakReference(this)
+    if (last != null && last !== this && last.isInBackground && !last.isUsingMpvEngine() && !last.pendingBackgroundCrashRecovery) last.freePlayerUntilReturn()
+}
+
 internal fun PlayerRuntimeController.resumeForLifecycle() {
     isInBackground = false
+    standbyReleaseJob?.cancel()
+    takesOverFromLast()
 
     // If the codec crashed while in background, the player was released to free
     // resources. Rebuild it now with the saved position so the user comes back
@@ -431,6 +476,17 @@ internal fun PlayerRuntimeController.updateMpvAvailableTracks() {
     }
 }
 
+internal fun formatMpvAudioCodec(codec: String?, codecProfile: String?): String? {
+    val rawCodec = codec?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val profileLower = codecProfile?.trim()?.lowercase().orEmpty()
+    val hasAtmos = profileLower.contains("atmos")
+    return when (rawCodec.lowercase()) {
+        "eac3" -> if (hasAtmos) "E-AC-3 · Dolby Atmos" else rawCodec
+        "truehd" -> if (hasAtmos) "TrueHD · Dolby Atmos" else rawCodec
+        else -> rawCodec
+    }
+}
+
 private fun PlayerRuntimeController.applyMpvTrackSnapshot(snapshot: MpvTrackSnapshot) {
     val switchPending = pendingEngineSwitchTrackPreference
         ?.takeIf { it.streamUrl == currentStreamUrl && it.sourceEngine == InternalPlayerEngine.EXOPLAYER }
@@ -444,8 +500,9 @@ private fun PlayerRuntimeController.applyMpvTrackSnapshot(snapshot: MpvTrackSnap
 
     val audioTracks = snapshot.audioTracks
         .mapIndexed { index, track ->
+            val displayCodec = formatMpvAudioCodec(track.codec, track.codecProfile)
             val codecSuffix = buildList {
-                track.codec?.takeIf { it.isNotBlank() }?.let { add(it) }
+                displayCodec?.takeIf { it.isNotBlank() }?.let { add(it) }
                 track.channelCount?.takeIf { it > 0 }?.let { add("${it}ch") }
             }.joinToString(" ")
             val displayName = if (codecSuffix.isBlank()) {
@@ -458,7 +515,7 @@ private fun PlayerRuntimeController.applyMpvTrackSnapshot(snapshot: MpvTrackSnap
                 name = displayName,
                 language = track.language,
                 trackId = track.id.toString(),
-                codec = track.codec,
+                codec = displayCodec,
                 channelCount = track.channelCount,
                 isSelected = track.isSelected
             )
@@ -571,6 +628,12 @@ internal fun PlayerRuntimeController.applyPendingMpvSeekIfNeeded(
     if (queuedPosition <= 0L && savedResume == null) {
         _uiState.update { it.copy(pendingSeekPosition = null) }
         pendingResumeProgress = null
+        return
+    }
+
+    if (savedResume != null && mpvLastRequestedStartPercent != null &&
+        savedResume.isPercentOnlyResume() && !hasRenderedFirstFrame
+    ) {
         return
     }
 
@@ -714,7 +777,10 @@ internal fun PlayerRuntimeController.setPlaybackSpeedInternal(speed: Float) {
 
 internal fun PlayerRuntimeController.setPlaybackPaused(paused: Boolean) {
     if (isUsingMpvEngine()) {
-        if (paused) pauseWatchStatsPlayback()
+        if (paused) {
+            pauseWatchStatsPlayback()
+            webhookSession.events.pause()
+        }
         mpvView?.setPaused(paused)
         _uiState.update { it.copy(isPlaying = !paused) }
         refreshMpvMediaSession()

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">আপনার ফোনে Nuvio-তে সাইন ইন করুন। এর মধ্যে বাকিটা আপনার টিভি করে নেবে।</string>
+    <string name="setup_check_phone">আপনার ফোন দেখুন</string>
+    <string name="setup_waiting_login">Nuvio-তে লগইনের অপেক্ষায়</string>
+</resources>

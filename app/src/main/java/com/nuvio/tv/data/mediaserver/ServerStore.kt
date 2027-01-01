@@ -18,9 +18,17 @@ data class StoredServers(
     val connections: List<ServerConnection> = emptyList(),
     val tokens: Map<String, String> = emptyMap(),
     val pendingPush: Boolean = false,
-    val syncedKeys: List<String>? = null
+    val syncedKeys: List<String>? = null,
+    /** Setup Sync's own bookkeeping: see [SetupServers.new]; [IN_STEP] once a sync has written this list. */
+    val setupOrigin: String = "",
+    /** The ids the saved setup knows servers by, where this device's differ, by [serverKey]. */
+    val setupIds: Map<String, String> = emptyMap()
 ) {
     override fun toString(): String = "StoredServers(connections=${connections.size})"
+
+    companion object {
+        const val IN_STEP = "-"
+    }
 }
 
 @Singleton

@@ -56,7 +56,9 @@ internal class SportsPageData(
      * The picked league has no games this day: the day (offset from today) of its next games,
      * which the sections hold instead. Null when it has games this day, or none coming up.
      */
-    val nextDay: Int? = null
+    val nextDay: Int? = null,
+    /** The ones of [sportLeagues] in the Football page's row, before See All (see [SportsLeagueRow]). */
+    val leagueRow: List<League> = emptyList()
 )
 
 /**
@@ -74,7 +76,8 @@ internal object SportsPageLists {
         follows: SportsFollows,
         settings: SportsSettings,
         hasChannels: Boolean,
-        now: Long
+        now: Long,
+        restoredRows: MyTeamsPage? = null
     ): SportsPageData {
         val listings = SportsEventListings.forPage(
             events, known, follows, repo.dayStart(-SportsRepository.DAYS_BACK - 1),
@@ -82,7 +85,9 @@ internal object SportsPageLists {
         )
         val dayStart = repo.dayStart(q.day)
         val dayEnd = repo.dayStart(q.day + 1)
-        val active = repo.activeLeagues(settings, follows).map { it.id }.toSet() + SportsMatcher.OTHER_ID
+        // A league opened from the full leagues list is shown even when your region doesn't switch it on by default.
+        val pickedExtra = q.leaguePick?.let { SportsCatalog.league(it) }
+        val active = repo.activeLeagues(settings, follows).map { it.id }.toSet() + SportsMatcher.OTHER_ID + listOfNotNull(pickedExtra?.id)
         // "Only games on my channels": once channels have been looked for, games on now or coming up
         // that none of them show are left out (results, your teams' games and names you follow stay).
         val filterToChannels = settings.onlyOnMyChannels && hasChannels && matches.isNotEmpty()
@@ -97,7 +102,7 @@ internal object SportsPageLists {
                     val finished = if (ev.hasTime) ev.startMs else minOf(ev.endMs ?: ev.startMs, now)
                     finished in dayStart until dayEnd
                 }
-                ev.hasTime -> ev.startMs in dayStart until dayEnd
+                ev.hasTime -> SportsEventListings.dayMoment(ev, now) in dayStart until dayEnd
                 // A tournament or race weekend still to come: on the day it starts only.
                 ev.state == GameState.PRE -> ev.startMs in dayStart until dayEnd
                 // One under way: today and the days ahead it still runs (not the days before today).
@@ -115,14 +120,18 @@ internal object SportsPageLists {
         val order = SportsCatalog.sportsOrder(settings)
         val allSports = dayEvents.mapNotNull { SportsCatalog.league(it.leagueId)?.sport }.distinct()
             .sortedBy { order.indexOf(it).let { i -> if (i < 0) 99 else i } }
-        val allSport = q.allSportPick?.takeIf { p -> allSports.any { it.name == p } }
+        // The sport picked in the top bar stays the picked one on a day it has no games: its page then says so
+        // (it used to fall back to every sport, which showed unrelated football under "UFC").
+        val allSport = q.allSportPick?.takeIf { p -> Sport.values().any { it.name == p } }
         // All Events with a sport picked: that sport's leagues for the league row (ones with games
         // this day first, then the rest, each in your league order), and the one picked.
         val sportLeagues = if (q.chip == CHIP_ALL && leagueView == null && allSport != null) {
             val withGames = dayEvents.mapTo(HashSet()) { it.leagueId }
-            repo.activeLeagues(settings, follows).filter { it.sport.name == allSport && !it.guideOnly }
+            (repo.activeLeagues(settings, follows) + listOfNotNull(pickedExtra)).distinctBy { it.id }.filter { it.sport.name == allSport && !it.guideOnly }
                 .sortedBy { if (it.id in withGames) 0 else 1 }
         } else emptyList()
+        val leagueRow = if (sportLeagues.isEmpty()) emptyList() else SportsLeagueRow.of(
+            sportLeagues, SportsLeagueRow.mine(settings, repo.followedLeagueIds(follows)), dayEvents.mapTo(HashSet()) { it.leagueId })
         val league = q.leaguePick?.takeIf { p -> sportLeagues.any { it.id == p } }
         // The picked league with nothing this day: its next match day instead (up to a week ahead).
         var nextDay: Int? = null
@@ -164,7 +173,7 @@ internal object SportsPageLists {
             .sortedWith(compareByDescending<SportsEvent> { it.startMs }.thenBy { rank(it) })
             .let { if (leagueView != null) it.take(12) else it }
         val liveCount = dayEvents.count { it.state == GameState.LIVE && (it.hasTime || airingNow(it)) }
-        val rows = if (q.rowsPage) SportsRows.build(known, follows, now, q.rowsSport) { isMine(it, follows) } else null
-        return SportsPageData(q, dayEvents, allSports, allSport, DaySections(weekLong, live, upcoming, finished, liveCount), rows, sportLeagues, league, nextDay)
+        val rows = if (q.rowsPage) restoredRows ?: SportsRows.build(known, follows, now, q.rowsSport, liveUpcomingTitle = repo.liveUpcomingTitle()) { isMine(it, follows) } else null
+        return SportsPageData(q, dayEvents, allSports, allSport, DaySections(weekLong, live, upcoming, finished, liveCount), rows, sportLeagues, league, nextDay, leagueRow)
     }
 }

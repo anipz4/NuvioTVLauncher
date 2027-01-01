@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_last_used">Última usada</string>
+    <string name="stream_did_not_play">Não reproduziu da última vez</string>
+</resources>

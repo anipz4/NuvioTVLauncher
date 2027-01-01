@@ -1,0 +1,314 @@
+@file:OptIn(ExperimentalTvMaterial3Api::class)
+
+package com.nuvio.tv.ui.screens.player
+
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import com.nuvio.tv.ui.components.rowEdgeFade
+import com.nuvio.tv.ui.util.isRtlLayout
+import com.nuvio.tv.ui.theme.NuvioTheme
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.NuvioPlayerCard
+import com.nuvio.tv.ui.components.PlayerCardRing
+import com.nuvio.tv.ui.components.NuvioStepButton
+import com.nuvio.tv.ui.components.NuvioColorDot
+import com.nuvio.tv.ui.components.skinShape
+
+@Composable
+internal fun StepperRow(
+    value: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    valueWidth: Dp = 84.dp,
+    valueFontFamily: FontFamily? = null,
+    onMoveLeft: (() -> Unit)? = null,
+    decrementFocusRequester: FocusRequester? = null,
+    incrementFocusRequester: FocusRequester? = null,
+    decrementFocusKey: String? = null,
+    incrementFocusKey: String? = null,
+    onFocusChanged: ((String) -> Unit)? = null
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        StepperButton(
+            icon = Icons.Default.Remove,
+            contentDescription = stringResource(R.string.cd_decrease),
+            onClick = onDecrease,
+            onMoveLeft = onMoveLeft,
+            focusRequester = decrementFocusRequester,
+            focusKey = decrementFocusKey,
+            onFocused = onFocusChanged
+        )
+        Box(
+            modifier = Modifier
+                .width(valueWidth)
+                .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(NuvioTheme.radii.md))
+                .padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.sm),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White,
+                fontFamily = valueFontFamily,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        StepperButton(
+            icon = Icons.Default.Add,
+            contentDescription = stringResource(R.string.cd_increase),
+            onClick = onIncrease,
+            focusRequester = incrementFocusRequester,
+            focusKey = incrementFocusKey,
+            onFocused = onFocusChanged
+        )
+    }
+}
+
+@Composable
+private fun StepperButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    onMoveLeft: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    focusKey: String? = null,
+    onFocused: ((String) -> Unit)? = null
+) {
+    val isRtl = isRtlLayout()
+    val moveLeftKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT
+
+    NuvioStepButton(
+        icon = icon,
+        label = contentDescription,
+        onClick = onClick,
+        modifier = Modifier.then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onPreviewKeyEvent { event ->
+                when (event.nativeKeyEvent.keyCode) {
+                    moveLeftKey -> {
+                        val moveLeft = onMoveLeft ?: return@onPreviewKeyEvent false
+                        when (event.nativeKeyEvent.action) {
+                            android.view.KeyEvent.ACTION_DOWN -> {
+                                moveLeft()
+                                true
+                            }
+
+                            android.view.KeyEvent.ACTION_UP -> true
+                            else -> false
+                        }
+                    }
+
+                    else -> false
+                }
+            }
+            .onFocusChanged {
+                if (it.isFocused && focusKey != null) {
+                    onFocused?.invoke(focusKey)
+                }
+            },
+        size = 40.dp,
+        iconSize = NuvioTheme.spacing.xl,
+        shape = skinShape(NuvioTheme.skin.parts.rowCorner),
+        fill = Color.White.copy(alpha = 0.08f),
+        focusFill = Color.White.copy(alpha = 0.14f),
+        lift = 1f
+    )
+}
+
+@Composable
+internal fun ToggleChip(
+    label: String,
+    isEnabled: Boolean,
+    onMoveLeft: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    focusKey: String? = null,
+    onFocused: ((String) -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val isRtl = isRtlLayout()
+    val moveLeftKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT
+    val switchSemantics = Modifier.semantics {
+        role = Role.Switch
+        toggleableState = if (isEnabled) ToggleableState.On else ToggleableState.Off
+    }
+    NuvioPlayerCard(
+        onClick = onClick,
+        modifier = if (focusRequester != null) {
+            Modifier
+                .focusRequester(focusRequester)
+                .onPreviewKeyEvent { event ->
+                    when (event.nativeKeyEvent.keyCode) {
+                        moveLeftKey -> {
+                            val moveLeft = onMoveLeft ?: return@onPreviewKeyEvent false
+                            when (event.nativeKeyEvent.action) {
+                                android.view.KeyEvent.ACTION_DOWN -> {
+                                    moveLeft()
+                                    true
+                                }
+
+                                android.view.KeyEvent.ACTION_UP -> true
+                                else -> false
+                            }
+                        }
+
+                        else -> false
+                    }
+                }
+                .onFocusChanged {
+                    if (it.isFocused && focusKey != null) onFocused?.invoke(focusKey)
+                }
+                .then(switchSemantics)
+        } else {
+            Modifier
+                .onPreviewKeyEvent { event ->
+                    when (event.nativeKeyEvent.keyCode) {
+                        moveLeftKey -> {
+                            val moveLeft = onMoveLeft ?: return@onPreviewKeyEvent false
+                            when (event.nativeKeyEvent.action) {
+                                android.view.KeyEvent.ACTION_DOWN -> {
+                                    moveLeft()
+                                    true
+                                }
+
+                                android.view.KeyEvent.ACTION_UP -> true
+                                else -> false
+                            }
+                        }
+
+                        else -> false
+                    }
+                }
+                .onFocusChanged {
+                    if (it.isFocused && focusKey != null) onFocused?.invoke(focusKey)
+                }
+                .then(switchSemantics)
+        },
+        selected = isEnabled,
+        ring = PlayerCardRing.STOCK
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isEnabled) NuvioTheme.colors.OnSecondary else Color.White,
+            modifier = Modifier.padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.sm)
+        )
+    }
+}
+
+@Composable
+internal fun ColorChipRow(
+    colors: List<Color>,
+    selectedColor: Int,
+    enabled: Boolean = true,
+    onMoveLeft: (() -> Unit)? = null,
+    focusRequesters: Map<String, FocusRequester>,
+    focusKeyPrefix: String,
+    onFocused: ((String) -> Unit)? = null,
+    onColorSelected: (Int) -> Unit
+) {
+    val swatchRow = rememberLazyListState()
+    // clip-check: ok: its swatches keep their size when highlighted
+    LazyRow(modifier = Modifier.rowEdgeFade(swatchRow), state = swatchRow, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(colors) { color ->
+            val focusKey = "$focusKeyPrefix:${color.toArgb()}"
+            ColorChip(
+                color = if (enabled) color else color.copy(alpha = 0.35f),
+                isSelected = color.toArgb() == selectedColor,
+                enabled = enabled,
+                onMoveLeft = if (color == colors.firstOrNull()) onMoveLeft else null,
+                focusRequester = focusRequesters[focusKey],
+                focusKey = focusKey,
+                onFocused = onFocused,
+                onClick = { onColorSelected(color.toArgb()) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ColorChip(
+    color: Color,
+    isSelected: Boolean,
+    enabled: Boolean,
+    onMoveLeft: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    focusKey: String? = null,
+    onFocused: ((String) -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val isRtl = isRtlLayout()
+    val moveLeftKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT
+
+    NuvioColorDot(
+        color = color,
+        selected = isSelected,
+        onClick = { if (enabled) onClick() },
+        modifier = Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onPreviewKeyEvent { event ->
+                when (event.nativeKeyEvent.keyCode) {
+                    moveLeftKey -> {
+                        val moveLeft = onMoveLeft ?: return@onPreviewKeyEvent false
+                        when (event.nativeKeyEvent.action) {
+                            android.view.KeyEvent.ACTION_DOWN -> {
+                                moveLeft()
+                                true
+                            }
+
+                            android.view.KeyEvent.ACTION_UP -> true
+                            else -> false
+                        }
+                    }
+
+                    else -> false
+                }
+            }
+            .onFocusChanged {
+                if (it.isFocused && focusKey != null) {
+                    onFocused?.invoke(focusKey)
+                }
+            }
+    )
+}

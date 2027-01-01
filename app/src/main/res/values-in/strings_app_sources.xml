@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">Aplikasi Streaming di Halaman Sumber</string>
+    <string name="app_sources_sub">Menampilkan aplikasi streaming di perangkat ini yang memiliki film atau episodenya, seperti Netflix atau Prime Video, setelah sumber lain, dan membukanya di sana. JustWatch menerima nama judul dan negara Anda.</string>
+    <string name="app_sources_group">Aplikasi Streaming</string>
+    <string name="app_sources_watch_on">Tonton di %1$s</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · Periksa episodenya di aplikasi</string>
+    <string name="app_sources_subscription">Langganan</string>
+    <string name="app_sources_free">Gratis</string>
+    <string name="app_sources_free_with_ads">Gratis dengan Iklan</string>
+    <string name="app_sources_rent">Sewa</string>
+    <string name="app_sources_buy">Beli</string>
+</resources>

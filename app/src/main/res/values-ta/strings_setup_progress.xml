@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_phone">உங்கள் ஃபோனில் Nuvio-இல் உள்நுழையவும். இதற்கிடையில் மீதியை உங்கள் டிவி பார்த்துக்கொள்ளும்.</string>
+    <string name="setup_check_phone">உங்கள் ஃபோனைப் பாருங்கள்</string>
+    <string name="setup_waiting_login">Nuvio உள்நுழைவுக்காகக் காத்திருக்கிறது</string>
+</resources>

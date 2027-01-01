@@ -1,9 +1,14 @@
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.ui.text.style.TextAlign
+import com.nuvio.tv.mobile.rememberIsMobileView
+import com.nuvio.tv.ui.components.skinNavContent
+import com.nuvio.tv.ui.components.skinNavFill
 import com.nuvio.tv.mobile.mobileTap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +64,8 @@ import com.nuvio.tv.ui.theme.ThemeColors
 import com.nuvio.tv.ui.theme.accentBrush
 import com.nuvio.tv.ui.theme.createFocusRingStyle
 import com.nuvio.tv.ui.theme.toColorPalette
+import com.nuvio.tv.ui.components.NuvioButtonSurface
+import com.nuvio.tv.ui.components.skinShape
 
 @Composable
 internal fun CustomThemeDialog(
@@ -133,7 +140,9 @@ internal fun CustomThemeEditor(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
+    val phone = rememberIsMobileView() // One column there, with the example on top
+    Column(verticalArrangement = Arrangement.spacedBy(if (phone) NuvioTheme.spacing.md else NuvioTheme.spacing.sm)) {
+        if (phone) CustomThemeSample(colors, phone = true)
         if (onGradientChanged != null) {
             Row(
                 modifier = Modifier.selectableGroup().settingsOptionRow(modeFocusRequester),
@@ -191,16 +200,16 @@ internal fun CustomThemeEditor(
                     firstSwatchFocusRequester = firstSwatchFocusRequester
                 )
 
-                Card(
+                Card( // theme-check: ok: white ring: the colour being made is no highlight
                     onClick = { restoreHexFocus = true; showHexEditor = true },
                     modifier = Modifier.mobileTap(onClick = { restoreHexFocus = true; showHexEditor = true }).fillMaxWidth().focusRequester(hexFocusRequester),
                     colors = CardDefaults.colors(
-                        containerColor = NuvioTheme.colors.Background,
-                        focusedContainerColor = NuvioTheme.colors.Background
+                        containerColor = NuvioTheme.colors.Inset,
+                        focusedContainerColor = NuvioTheme.colors.Inset
                     ),
-                    shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+                    shape = CardDefaults.shape(skinShape(NuvioTheme.skin.parts.overlayCorner)),
                     border = CardDefaults.border(
-                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(10.dp))
+                        focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = skinShape(NuvioTheme.skin.parts.overlayCorner))
                     ),
                     scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
                 ) {
@@ -217,13 +226,13 @@ internal fun CustomThemeEditor(
                         )
                         Text(
                             formatHexColor(selectedColor),
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace) // theme-check: ok: a colour code
                         )
                     }
                 }
             }
 
-            CustomThemeSample(colors, modifier = Modifier.weight(1f).fillMaxHeight())
+            if (!phone) CustomThemeSample(colors, modifier = Modifier.weight(1f).fillMaxHeight())
         }
 
         Row(
@@ -231,31 +240,32 @@ internal fun CustomThemeEditor(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            if (!phone) Text(
                 stringResource(R.string.custom_theme_remote_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = NuvioTheme.colors.TextSecondary,
                 modifier = Modifier.weight(1f)
             )
-            Button(
+            NuvioButtonSurface( // theme-check: ok: short, so the page fits without scrolling
                 onClick = onDismiss,
-                modifier = Modifier.mobileTap(onClick = { onDismiss() }) // A finger tap in the mobile view
-                    .height(36.dp)
+                modifier = (if (phone) Modifier.weight(1f).height(48.dp) else Modifier.height(36.dp))
                     .focusRequester(cancelFocusRequester)
-                    .focusProperties { up = hexFocusRequester }
+                    .focusProperties { up = hexFocusRequester },
+                contentPadding = ShortButtonPadding
             ) {
-                Text(stringResource(R.string.action_cancel))
+                Text(stringResource(R.string.action_cancel), if (phone) Modifier.weight(1f).fillMaxHeight().wrapContentHeight() else Modifier, textAlign = TextAlign.Center)
             }
-            Button(
+            Button( // theme-check: ok: white, or the theme's highlight: the accent is being changed
                 onClick = { onSave(colors) },
-                modifier = Modifier.mobileTap(onClick = { onSave(colors) }).height(36.dp).focusProperties { up = hexFocusRequester },
+                modifier = Modifier.mobileTap(onClick = { onSave(colors) }).then(if (phone) Modifier.weight(1f).height(48.dp) else Modifier.height(36.dp)).focusProperties { up = hexFocusRequester },
+                contentPadding = ShortButtonPadding,
                 colors = ButtonDefaults.colors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black
+                    containerColor = skinNavFill(true, Color.White),
+                    contentColor = skinNavContent(true, Color.Black),
+                    focusedContainerColor = skinNavFill(true, Color.White),
+                    focusedContentColor = skinNavContent(true, Color.Black)
                 )
-            ) { Text(stringResource(R.string.custom_theme_save)) }
+            ) { Text(stringResource(R.string.custom_theme_save), if (phone) Modifier.weight(1f).fillMaxHeight().wrapContentHeight() else Modifier, textAlign = TextAlign.Center) }
         }
     }
 
@@ -279,9 +289,9 @@ private fun ThemeColorSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(NuvioTheme.radii.md)
     val label = stringResource(R.string.custom_theme_color_number, index + 1)
-    Card(
+    Card( // theme-check: ok: white ring: the colour being made is no highlight
         onClick = onClick,
         modifier = modifier.mobileTap(onClick = { onClick() }).semantics {
             role = Role.RadioButton
@@ -290,8 +300,8 @@ private fun ThemeColorSlot(
         },
         shape = CardDefaults.shape(shape),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.Background,
-            focusedContainerColor = NuvioTheme.colors.Background
+            containerColor = NuvioTheme.colors.Inset,
+            focusedContainerColor = NuvioTheme.colors.Inset
         ),
         border = CardDefaults.border(
             border = if (selected) Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)), shape = shape) else Border.None,
@@ -306,7 +316,7 @@ private fun ThemeColorSlot(
         ) {
             Box(Modifier.size(22.dp).background(Color(color or 0xFF000000.toInt()), CircleShape))
             Text(
-                label,
+                if (rememberIsMobileView()) "${index + 1}" else label, // Three side by side on a phone have no room for the word
                 style = MaterialTheme.typography.labelMedium,
                 color = NuvioTheme.colors.TextPrimary
             )
@@ -314,36 +324,24 @@ private fun ThemeColorSlot(
     }
 }
 
+/** A highlighted item in the [colors] being made; on a [phone] a low one, with a bar. */
 @Composable
-private fun CustomThemeSample(colors: CustomThemeColors, modifier: Modifier = Modifier) {
+private fun CustomThemeSample(colors: CustomThemeColors, modifier: Modifier = Modifier, phone: Boolean = false) {
     val palette = remember(colors) { colors.toColorPalette() }
     val brush = palette.accentBrush()
-    val sampleShape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
-            .background(palette.background, RoundedCornerShape(16.dp))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            stringResource(R.string.custom_theme_preview),
-            style = MaterialTheme.typography.labelMedium,
-            color = NuvioTheme.colors.TextSecondary
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .border(BorderStroke(2.dp, brush), sampleShape)
-                .background(palette.backgroundElevated, sampleShape)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                stringResource(R.string.custom_theme_preview_ring),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
-            )
+    val sampleShape = RoundedCornerShape(NuvioTheme.radii.md)
+    val item = Modifier.border(BorderStroke(2.dp, brush), sampleShape).background(palette.backgroundElevated, sampleShape).padding(NuvioTheme.spacing.lg)
+    val page = modifier.background(palette.background, RoundedCornerShape(NuvioTheme.radii.xl))
+    val name = @Composable { Text(stringResource(R.string.custom_theme_preview_ring), style = MaterialTheme.typography.titleMedium, color = Color.White) } // theme-check: ok: on the theme being made
+    if (phone) Box(page.fillMaxWidth().padding(NuvioTheme.spacing.lg)) {
+        Column(item.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
+            name()
+            Box(Modifier.fillMaxWidth().height(NuvioTheme.spacing.sm).background(NuvioTheme.colors.TextTertiary.copy(alpha = 0.4f), CircleShape)) {
+                Box(Modifier.fillMaxWidth(0.6f).fillMaxHeight().background(brush, CircleShape))
+            }
         }
+    } else Column(page.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.custom_theme_preview), style = MaterialTheme.typography.labelMedium, color = NuvioTheme.colors.TextSecondary)
+        Box(item.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { name() }
     }
 }

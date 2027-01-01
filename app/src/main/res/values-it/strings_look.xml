@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_black_background">Nero AMOLED</string>
+    <string name="look_fine_tune">Regolazione fine</string>
+    <string name="look_one_theme">Usa un solo tema ovunque</string>
+    <string name="look_same_as_theme">Come il tema principale</string>
+    <string name="look_posters">Locandine e schede</string>
+    <string name="look_title_pages">Pagine dei titoli</string>
+    <string name="look_live">TV in diretta e sport</string>
+    <string name="look_player">Lettore e sottotitoli</string>
+    <string name="look_text">Testo e dimensioni</string>
+    <string name="look_modern">Moderno</string>
+    <string name="look_hide_until_opened">Nascondi barra laterale</string>
+    <string name="look_hide_until_opened_sub">Premi Sinistra per aprirla</string>
+    <string name="look_divider_lines">Linee divisorie</string>
+    <string name="look_divider_lines_sub">Linee sottili tra i gruppi di pagine</string>
+    <string name="look_reset">Ripristina %1$s</string>
+    <string name="look_reset_sub">Riporta queste impostazioni a com’erano all’inizio</string>
+    <string name="look_darkness_sub">Quanto sono scure la guida e la barra di riproduzione</string>
+    <string name="look_phone_tablet">Telefono e tablet</string>
+    <string name="look_same_as_tv">Come la TV</string>
+    <string name="look_same_as_tv_sub">Disattiva per dare a telefoni e tablet un tema tutto loro</string>
+    <string name="look_black_about">Nero assoluto per schermi AMOLED e OLED</string>
+    <string name="look_theme">Tema</string>
+    <string name="sharing_f_profile_theme_settings_sidebar_skin">Barra laterale: Tema</string>
+    <string name="sharing_f_profile_theme_settings_menu_bar_skin">Barra dei menu: Tema</string>
+    <string name="sharing_f_profile_theme_settings_quick_settings_skin">Impostazioni rapide: Tema</string>
+    <string name="look_about_classic">Pannelli scuri e pieni</string>
+    <string name="look_about_glass">Pannelli trasparenti con una sfocatura leggera</string>
+    <string name="look_about_material">Colori pastello tenui e forme più tonde</string>
+</resources>

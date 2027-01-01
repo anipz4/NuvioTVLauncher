@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_fix_match">গানের মিল ঠিক করুন</string>
+    <string name="music_fix_match_pick">সঠিক গানটি বেছে নিন</string>
+    <string name="music_fix_match_search">অন্য গান খুঁজুন</string>
+    <string name="music_fix_match_used">এখন ব্যবহৃত</string>
+    <string name="music_fix_match_note">এই গানটি যেখানে আছে সবখানে এবং আপনার অন্য ডিভাইসেও আপনার পছন্দ ব্যবহার হবে।</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Limites de tempo</string>
+    <string name="time_limits_description">Um limite diário e horas bloqueadas, com o PIN de %1$s</string>
+    <string name="time_limits_off">Desativado</string>
+    <string name="time_limits_on">Ativado</string>
+    <string name="time_limits_pin_support">Digite o PIN do perfil principal para mudar os limites de tempo deste perfil.</string>
+    <string name="time_limits_watched">Assistido hoje: %1$s</string>
+    <string name="time_limits_watched_left">Assistido hoje: %1$s · Resta: %2$s</string>
+    <string name="time_limits_nothing">nada ainda</string>
+    <string name="time_limits_none_left">nada</string>
+    <string name="time_limits_locked_now">Bloqueado até %1$s</string>
+    <string name="time_limits_daily">Limite diário</string>
+    <string name="time_limits_daily_subtitle">Filmes, séries, Live TV e nuTube contam, somando todos os seus dispositivos. Música não.</string>
+    <string name="time_limits_locked_hours">Horas bloqueadas</string>
+    <string name="time_limits_locked_hours_subtitle">Nestas horas, o perfil só abre com o PIN de %1$s.</string>
+    <string name="time_limits_starts">Início</string>
+    <string name="time_limits_ends">Fim</string>
+    <string name="time_limits_next_day">%1$s do dia seguinte</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Usar estas horas para</string>
+    <string name="time_limits_every_day">Todos os dias</string>
+    <string name="time_limits_weekdays">De segunda a sexta</string>
+    <string name="time_limits_weekend">Sábado e domingo</string>
+    <string name="time_limits_add">Adicionar tempo</string>
+    <string name="time_limits_add_subtitle">Quanto tempo a mais %1$s pode assistir?</string>
+    <string name="time_limits_rest_of_day">Resto do dia</string>
+    <string name="time_limits_added">%1$s tem mais tempo.</string>
+    <string name="time_limits_up_title">Por hoje é só</string>
+    <string name="time_limits_up_text">%1$s já usou o tempo de hoje (%2$s). Amanhã tem mais.</string>
+    <string name="time_limits_locked_title">Bloqueado até %1$s</string>
+    <string name="time_limits_locked_text">O perfil de %1$s está fechado por enquanto.</string>
+    <string name="time_limits_up_hint">%1$s pode adicionar tempo aqui com um PIN ou de outro dispositivo.</string>
+    <string name="time_limits_up_pin_support">Digite o PIN do perfil principal para adicionar tempo.</string>
+    <string name="time_limits_switch">Mudar de perfil</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Resta %1$d minuto</item>
+        <item quantity="many">Restam %1$d minutos</item>
+        <item quantity="other">Restam %1$d minutos</item>
+    </plurals>
+</resources>

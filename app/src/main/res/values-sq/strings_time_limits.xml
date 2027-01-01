@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Kufizimet e kohës</string>
+    <string name="time_limits_description">Një kufi ditor dhe orë të kyçura, me PIN-in e %1$s</string>
+    <string name="time_limits_off">Joaktiv</string>
+    <string name="time_limits_on">Aktiv</string>
+    <string name="time_limits_pin_support">Fut PIN-in e profilit kryesor për të ndryshuar kufizimet e kohës të këtij profili.</string>
+    <string name="time_limits_watched">Parë sot: %1$s</string>
+    <string name="time_limits_watched_left">Parë sot: %1$s · Mbetet: %2$s</string>
+    <string name="time_limits_nothing">ende asgjë</string>
+    <string name="time_limits_none_left">asgjë</string>
+    <string name="time_limits_locked_now">I kyçur deri në %1$s</string>
+    <string name="time_limits_daily">Kufiri ditor</string>
+    <string name="time_limits_daily_subtitle">Numërohen filmat, serialet, Live TV dhe nuTube, në të gjitha pajisjet e tua bashkë. Muzika jo.</string>
+    <string name="time_limits_locked_hours">Orët e kyçura</string>
+    <string name="time_limits_locked_hours_subtitle">Në këto orë profili hapet vetëm me PIN-in e %1$s.</string>
+    <string name="time_limits_starts">Fillon</string>
+    <string name="time_limits_ends">Mbaron</string>
+    <string name="time_limits_next_day">%1$s ditën tjetër</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Përdor këto orë për</string>
+    <string name="time_limits_every_day">Çdo ditë</string>
+    <string name="time_limits_weekdays">Nga e hëna në të premte</string>
+    <string name="time_limits_weekend">E shtunë dhe e diel</string>
+    <string name="time_limits_add">Shto kohë</string>
+    <string name="time_limits_add_subtitle">Sa kohë më shumë mund të shohë %1$s?</string>
+    <string name="time_limits_rest_of_day">Pjesa tjetër e ditës</string>
+    <string name="time_limits_added">%1$s ka më shumë kohë.</string>
+    <string name="time_limits_up_title">Kaq për sot</string>
+    <string name="time_limits_up_text">%1$s e ka përdorur kohën e sotme (%2$s). Nesër ka më shumë.</string>
+    <string name="time_limits_locked_title">I kyçur deri në %1$s</string>
+    <string name="time_limits_locked_text">Profili i %1$s është i mbyllur tani për tani.</string>
+    <string name="time_limits_up_hint">%1$s mund të shtojë kohë këtu me një PIN ose nga një pajisje tjetër.</string>
+    <string name="time_limits_up_pin_support">Fut PIN-in e profilit kryesor për të shtuar kohë.</string>
+    <string name="time_limits_switch">Ndërro profilin</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Mbetet %1$d minutë</item>
+        <item quantity="other">Mbeten %1$d minuta</item>
+    </plurals>
+</resources>

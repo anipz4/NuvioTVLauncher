@@ -14,7 +14,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.nuvio.tv.R
 import com.nuvio.tv.core.apps.INSTALLED_APPS_CATALOG_KEY
 import com.nuvio.tv.core.apps.InstalledApp
@@ -29,12 +28,16 @@ import com.nuvio.tv.ui.components.rememberAppMoveState
 /**
  * The launcher's Apps row inside Modern Home, kept out of `ModernHomeRows.kt` so that file stays close to
  * Nuvio One's. `ModernRowSection` calls [rememberModernAppsRow] once, then [ModernAppsRowEffects], the
- * [moveKeysModifier] and [ModernAppsRowTile] at the places the row needs them (see LAUNCHER_RULES.md).
+ * [moveKeysModifier] and [ModernAppsRowTile] at the places the row needs them (see docs/LAUNCHER_RULES.md).
  */
 /** Where the row was scrolled to before an app moved, and the carried app's last seen index. */
 internal class AppMoveHolder {
     var seenIndex = -1
     var before: Pair<Int, Int>? = null
+    /** An app just hidden from the row, and where it was: the highlight goes to the app that takes its place. */
+    var hiddenFrom by androidx.compose.runtime.mutableStateOf<Pair<String, Int>?>(null)
+    /** Bumped to make the tile the row's focus index names take the focus again (after an app was hidden). */
+    var refocus by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 internal class ModernAppsRowState(
@@ -81,17 +84,20 @@ internal fun rememberModernAppsRow(row: HeroCarouselRow): ModernAppsRowState {
         if (appsViewModel == null || index < 0) contextMenuApp.value = null else InstalledAppActionsDialog(
             app = app,
             canMove = shown.size > 1,
-            onOpen = { appsViewModel.launch(app) },
             onMove = {
                 appMove.pickUp(app.packageName)
-                android.widget.Toast.makeText(appMoveContext, R.string.app_move_hint, android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(appMoveContext, com.nuvio.tv.mobile.touchHint(R.string.app_move_hint, R.string.mobile_move_hint_touch), android.widget.Toast.LENGTH_SHORT).show()
             },
             onAppInfo = { appsViewModel.openAppInfo(app) },
             onRename = { appsViewModel.rename(app, it) },
             iconChooser = appsViewModel.iconChooser(app),
-            onSetHidden = { appsViewModel.setHidden(app, it) },
+            onSetHidden = {
+                if (it) moveHolder.hiddenFrom = app.packageName to index
+                appsViewModel.setHidden(app, it)
+            },
             onSetHiddenOnPage = null, // on Home, Hide means from Home
             onSetPinned = { appsViewModel.setPinned(app, it) },
+            canChangeBackground = true,
             onDismiss = { contextMenuApp.value = null }
         )
     }
@@ -129,6 +135,17 @@ internal fun ModernAppsRowEffects(
             moveHolder.seenIndex = carriedAppIndex
         }
     }
+    // An app hidden from the row: once it's gone, the app that slid into its place (or the new last one) gets the
+    // highlight. Left alone, the focus went to the app after that one.
+    val shownPackages = apps.shownApps().map { it.packageName }
+    LaunchedEffect(moveHolder.hiddenFrom, shownPackages) {
+        val (gone, at) = moveHolder.hiddenFrom ?: return@LaunchedEffect
+        if (gone in shownPackages) return@LaunchedEffect
+        moveHolder.hiddenFrom = null
+        if (shownPackages.isEmpty()) return@LaunchedEffect
+        onRowItemFocused(row.key, at.coerceAtMost(shownPackages.lastIndex), false)
+        moveHolder.refocus++
+    }
     LaunchedEffect(appMove.carrying, carriedAppIndex) {
         if (appMove.carrying == null || carriedAppIndex < 0) return@LaunchedEffect
         // The row's focus index follows the app (it is where the carried tile is now).
@@ -164,7 +181,7 @@ internal fun LazyItemScope.ModernAppsRowTile(
     // before the reordered list arrives, and the neighbour used to be given the focus then.
     val carryingNow = appMove.carrying
     val wantsFocus = if (carryingNow != null) carryingNow == payload.app.packageName else isTargetItem
-    LaunchedEffect(wantsFocus) {
+    LaunchedEffect(wantsFocus, apps.moveHolder.refocus) {
         if (wantsFocus) runCatching { requester.requestFocus() }
     }
     val appsVm = apps.viewModel
@@ -174,7 +191,7 @@ internal fun LazyItemScope.ModernAppsRowTile(
             loadImage = appsVm::image,
             onClick = {
                 onFocused()
-                appsVm.launch(payload.app)
+                if (!appMove.placeAt(payload.app.packageName, apps.shownApps().map { it.packageName })) appsVm.launch(payload.app)
             },
             onLongClick = { apps.contextMenuApp.value = payload.app },
             modifier = Modifier

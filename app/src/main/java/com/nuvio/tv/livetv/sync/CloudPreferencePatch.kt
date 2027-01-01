@@ -18,6 +18,9 @@ internal object CloudPreferencePatch {
                 it.optString("host").isNotBlank() && it.optString("share").isNotBlank()
             } == true
         }
+        // The same for the profiles' own ones (profile → folder).
+        if (name == "network_folder_profiles") return runCatching { JSONObject(entry?.optString("v").orEmpty()).length() > 0 }.getOrDefault(false)
+        if (MusicListMerge.isSignIn(key) || MediaServerMerge.combines(key)) return true
         if (name == "device_settings_v1") return false
         if (name == "usenet_sources_v1") return false
         return when (SyncParts.partOf(key)) {
@@ -42,11 +45,13 @@ internal object CloudPreferencePatch {
                 "s" -> value is JSONArray && (0 until value.length()).all { value.opt(it) is String }
                 else -> false
             }
-            if (!typed) return@any false
+            if (!typed || DiscoverSync.isKey(key) && !DiscoverSync.hasItems(entry)) return@any false
             if (includeInitialValues) return@any true
             // Launcher settings don't make a TV "already set up": a new TV signing in takes the saved copy straight
             // away rather than asking which to keep over a tile shape or an app order it barely has.
-            if (LauncherSettingsSync.isKey(key)) return@any false
+            // Discover's thumbs and rows are combined with the saved ones there, so nothing made here is lost.
+            // So are the media servers.
+            if (LauncherSettingsSync.isKey(key) || DiscoverSync.isKey(key) || MediaServerMerge.combines(key)) return@any false
             if (key.startsWith("tv_setting_v1_datastore_")) return@any TvPreferenceSettingsSync.isBootstrapChoice(key, entry)
             // These two choices can be written by startup before the person opens Settings.
             when (key) {

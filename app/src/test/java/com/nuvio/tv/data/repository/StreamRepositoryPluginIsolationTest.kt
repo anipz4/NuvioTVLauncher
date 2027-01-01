@@ -133,6 +133,7 @@ class StreamRepositoryPluginIsolationTest {
         val harness = newHarness(emptyList(), networkGeneration = generation)
         coEvery { harness.api.getStreams(any()) } throws java.io.IOException("Temporary network failure")
         val context = mockk<Context>(relaxed = true)
+        every { context.getString(com.nuvio.tv.R.string.iptv_od_streams_group) } returns "Provider copies"
         val entry = mockk<com.nuvio.tv.livetv.ondemand.OnDemandEntryPoint>()
         val provider = mockk<com.nuvio.tv.livetv.ondemand.OnDemandRepository>(relaxed = true)
         val preferences = mockk<com.nuvio.tv.livetv.data.LiveTvPreferences>()
@@ -141,9 +142,9 @@ class StreamRepositoryPluginIsolationTest {
         every { entry.liveTvPreferences() } returns preferences
         every { entry.onDemandRepository() } returns provider
         every { entry.tmdbService() } returns harness.tmdbService
-        coEvery { harness.tmdbService.imdbToTmdb("tt1341338", "movie") } returns 123
+        coEvery { harness.tmdbService.ensureTmdbId("tt1341338", "movie") } returns "123"
         coEvery { provider.contentReady() } returns true
-        coEvery { provider.sourcesFor(any(), any(), any(), any(), any(), any()) } returns listOf(
+        coEvery { provider.sourcesFor(any(), any(), any(), any(), any(), any(), any()) } returns listOf(
             com.nuvio.tv.livetv.ondemand.OnDemandRepository.OnDemandSource(
                 "IPTV copy", "https://provider.example/movie.mp4", emptyMap(), title = "Example"))
         io.mockk.mockkStatic(dagger.hilt.android.EntryPointAccessors::class)
@@ -160,8 +161,7 @@ class StreamRepositoryPluginIsolationTest {
             coEvery { harness.api.getStreams(any()) } returns Response.success(StreamResponseDto(
                 streams = listOf(StreamDto(name = "Recovered", url = "https://addon.example/movie.mp4"))))
             val recovered = search().last() as NetworkResult.Success
-            assertEquals(setOf("Fast Addon", com.nuvio.tv.livetv.ondemand.OnDemandStreams.GROUP_NAME),
-                recovered.data.map { it.addonName }.toSet())
+            assertEquals(setOf("Fast Addon", com.nuvio.tv.livetv.ondemand.OnDemandStreams.GROUP_NAME), recovered.data.map { it.addonName }.toSet())
             coVerify(exactly = 2) { harness.api.getStreams(any()) }
         } finally { io.mockk.unmockkStatic(dagger.hilt.android.EntryPointAccessors::class) }
     }
@@ -447,7 +447,7 @@ class StreamRepositoryPluginIsolationTest {
 
     private suspend fun assertPluginProviderNames(groupByRepository: Boolean) {
         val scrapers = listOf(
-            compatibleScraper().copy(id = "first", name = "First provider"),
+            compatibleScraper().copy(id = "first", name = "First provider", logo = ADDON_LOGO),
             compatibleScraper().copy(id = "second", name = "Second provider")
         )
         val harness = newHarness(scrapers)
@@ -477,6 +477,7 @@ class StreamRepositoryPluginIsolationTest {
         )
         val streams = pluginGroups.flatMap { it.streams }
         assertEquals(scrapers.map { it.name }, streams.map { it.pluginSourceName })
+        assertEquals(listOf(ADDON_LOGO, null), streams.map { it.addonLogo })
         assertEquals(scrapers.map { pluginBingeGroup(scraperId = it.id, url = "https://stream.example/" + it.id + ".m3u8", title = "Shared title") }, streams.map { it.behaviorHints?.bingeGroup })
         assertEquals(listOf("Shared title", "Shared title"), streams.map { it.title })
         assertTrue(streams.all { stream ->

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_sources_title">সোর্স পেজে স্ট্রিমিং অ্যাপ</string>
+    <string name="app_sources_sub">এই ডিভাইসের যেসব স্ট্রিমিং অ্যাপে মুভি বা পর্বটি আছে, যেমন Netflix বা Prime Video, সেগুলো আপনার অন্য সোর্সের পরে দেখায় এবং সেখানেই খোলে। JustWatch-কে শিরোনামের নাম ও আপনার দেশ জানানো হয়।</string>
+    <string name="app_sources_group">স্ট্রিমিং অ্যাপ</string>
+    <string name="app_sources_watch_on">%1$s-এ দেখুন</string>
+    <string name="app_sources_check_episode">S%1$d E%2$d · অ্যাপে পর্বটি মিলিয়ে নিন</string>
+    <string name="app_sources_subscription">সাবস্ক্রিপশন</string>
+    <string name="app_sources_free">বিনামূল্যে</string>
+    <string name="app_sources_free_with_ads">বিজ্ঞাপনসহ বিনামূল্যে</string>
+    <string name="app_sources_rent">ভাড়া</string>
+    <string name="app_sources_buy">কিনুন</string>
+</resources>

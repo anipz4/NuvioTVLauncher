@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music services beside YouTube Music: Spotify and Gemini. -->
+    <string name="music_spotify_about">"Deine Spotify-Playlists und Lieblingssongs direkt in Musik."</string>
+    <string name="music_integrations_spotify_account">Ihr Spotify-Konto</string>
+    <string name="music_integrations_spotify_sign_in_help">"Du meldest dich auf der Seite von Spotify an. Nuvio sieht dein Passwort nie."</string>
+    <string name="music_spotify_synced">"Playlists: %1$d · Lieblingssongs: %2$d"</string>
+    <string name="music_spotify_both_ways">"Songs, die du in Nuvio likst oder entfernst, ändern sich auch auf Spotify, und umgekehrt."</string>
+    <string name="music_integrations_relink">"Neu verbinden"</string>
+    <string name="music_spotify_timeout">"Zeitüberschreitung bei der Spotify-Anmeldung. Klicken Sie auf „Abbrechen“ und versuchen Sie es erneut."</string>
+    <string name="music_spotify_sign_in">"Melden Sie sich bei Spotify an"</string>
+    <string name="music_spotify_cursor_on">"Cursor: ein"</string>
+    <string name="music_spotify_cursor_off">"Cursor: aus"</string>
+    <string name="music_spotify_loading">"Spotify wird geladen."</string>
+    <string name="music_spotify_cursor_off_hint">"Cursor aus. Drücken Sie Zurück oder Abbrechen."</string>
+    <string name="music_spotify_dpad_hint">"D-Pad bewegt den Cursor · OK klickt · Zurück blendet ihn aus"</string>
+    <string name="music_spotify_waiting">"Warten auf Spotify-Anmeldung."</string>
+    <string name="music_spotify_not_google">"Google-Anmeldung geht hier nicht. Nutze deine Spotify-E-Mail."</string>
+    <string name="music_spotify_reading_library">"Lesen Sie Ihre Spotify-Bibliothek…"</string>
+    <string name="music_youtube_music_busy">"YouTube Music ist beschäftigt; ich warte 20 Sekunden."</string>
+</resources>

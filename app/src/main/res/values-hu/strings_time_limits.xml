@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_limits_title">Időkorlátok</string>
+    <string name="time_limits_description">Napi korlát és zárolt órák, %1$s PIN-kódjával</string>
+    <string name="time_limits_off">Ki</string>
+    <string name="time_limits_on">Be</string>
+    <string name="time_limits_pin_support">A profil időkorlátainak módosításához írd be a fő profil PIN-kódját.</string>
+    <string name="time_limits_watched">Ma megnézve: %1$s</string>
+    <string name="time_limits_watched_left">Ma megnézve: %1$s · Hátravan: %2$s</string>
+    <string name="time_limits_nothing">még semmi</string>
+    <string name="time_limits_none_left">semmi</string>
+    <string name="time_limits_locked_now">Zárolva eddig: %1$s</string>
+    <string name="time_limits_daily">Napi korlát</string>
+    <string name="time_limits_daily_subtitle">A filmek, a sorozatok, a Live TV és a nuTube számít, az összes eszközödön együtt. A zene nem.</string>
+    <string name="time_limits_locked_hours">Zárolt órák</string>
+    <string name="time_limits_locked_hours_subtitle">Ezekben az órákban a profil csak %1$s PIN-kódjával nyílik meg.</string>
+    <string name="time_limits_starts">Kezdés</string>
+    <string name="time_limits_ends">Vége</string>
+    <string name="time_limits_next_day">%1$s másnap</string>
+    <string name="time_limits_range">%1$s – %2$s</string>
+    <string name="time_limits_copy">Ezek az órák legyenek érvényesek</string>
+    <string name="time_limits_every_day">Minden nap</string>
+    <string name="time_limits_weekdays">Hétfőtől péntekig</string>
+    <string name="time_limits_weekend">Szombat és vasárnap</string>
+    <string name="time_limits_add">Idő hozzáadása</string>
+    <string name="time_limits_add_subtitle">Mennyi időt nézhet még %1$s?</string>
+    <string name="time_limits_rest_of_day">A nap hátralévő része</string>
+    <string name="time_limits_added">%1$s több időt kapott.</string>
+    <string name="time_limits_up_title">Mára ennyi volt</string>
+    <string name="time_limits_up_text">%1$s felhasználta a mai időt (%2$s). Holnap lesz újra.</string>
+    <string name="time_limits_locked_title">Zárolva eddig: %1$s</string>
+    <string name="time_limits_locked_text">%1$s profilja most zárva van.</string>
+    <string name="time_limits_up_hint">%1$s itt PIN-kóddal vagy egy másik eszközről adhat hozzá időt.</string>
+    <string name="time_limits_up_pin_support">Idő hozzáadásához írd be a fő profil PIN-kódját.</string>
+    <string name="time_limits_switch">Profilváltás</string>
+    <plurals name="time_limits_left_notice">
+        <item quantity="one">Még %1$d perc</item>
+        <item quantity="other">Még %1$d perc</item>
+    </plurals>
+</resources>
