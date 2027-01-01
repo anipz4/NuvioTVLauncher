@@ -18,8 +18,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -87,9 +95,14 @@ fun HomeTopBarHeader(
     modifier: Modifier = Modifier,
     /** Nuvio One's Downloads button: shown first in the bar when set; [downloadsFocusRequester] is its focus target. */
     onDownloadsClick: (() -> Unit)? = null,
-    downloadsFocusRequester: FocusRequester? = null
+    downloadsFocusRequester: FocusRequester? = null,
+    /** True when an overlay button (such as HomeMusicPill) sits directly beneath the top bar. */
+    hasBelowOverlay: Boolean = false
 ) {
     val context = LocalContext.current
+    val contentFocusRequester = com.nuvio.tv.LocalContentFocusRequester.current
+    val focusManager = LocalFocusManager.current
+    var topBarHasFocus by remember { mutableStateOf(false) }
     val notifications by LauncherNotificationListenerService.notifications.collectAsStateWithLifecycle()
     val notificationCount = notifications.size
 
@@ -144,7 +157,23 @@ fun HomeTopBarHeader(
 
     Row(
         modifier = modifier
-            .padding(end = com.nuvio.tv.mobile.mobileHomeRowPadding(48.dp), top = 28.dp), // Phone edge
+            .padding(end = com.nuvio.tv.mobile.mobileHomeRowPadding(48.dp), top = 28.dp) // Phone edge
+            .onFocusChanged { topBarHasFocus = it.hasFocus }
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    val liveTvOpen = com.nuvio.tv.livetv.home.LiveTvHomeReveal.open.value
+                    if (liveTvOpen || hasBelowOverlay) {
+                        val moved = focusManager.moveFocus(FocusDirection.Down)
+                        if (moved && !topBarHasFocus) return@onKeyEvent true
+                    }
+                    val restored = runCatching {
+                        contentFocusRequester.requestFocus(FocusDirection.Enter)
+                    }.getOrDefault(false)
+                    if (restored) true else focusManager.moveFocus(FocusDirection.Down)
+                } else {
+                    false
+                }
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {

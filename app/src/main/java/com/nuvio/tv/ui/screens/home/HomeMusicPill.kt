@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,12 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.tv.music.MusicLaunchRequest
@@ -35,9 +39,14 @@ import kotlinx.coroutines.delay
  * highlight would jump to the Downloads button and the release would press it.
  */
 @Composable
-fun BoxScope.HomeMusicPill(onOpenMusic: () -> Unit) {
+fun BoxScope.HomeMusicPill(
+    onOpenMusic: () -> Unit,
+    onVisibilityChanged: (Boolean) -> Unit = {}
+) {
     val playback by MusicPlayer.state.collectAsStateWithLifecycle()
     val context: Context = LocalContext.current
+    val contentFocusRequester = com.nuvio.tv.LocalContentFocusRequester.current
+    val focusManager = LocalFocusManager.current
     var lastShown by remember { mutableStateOf<MusicPlayer.State?>(null) }
     var releasing by remember { mutableStateOf(false) }
     if (playback.song != null) lastShown = playback
@@ -48,10 +57,14 @@ fun BoxScope.HomeMusicPill(onOpenMusic: () -> Unit) {
         }
     }
     val shown = if (playback.song != null) playback else if (releasing) lastShown else null
-    if (shown?.song == null) return
     // The Now playing card in the top bar shows Music already; a OneTube video carried on as audio is never Music's.
     val nowPlayingCard by remember { com.nuvio.tv.launcher.LauncherNowPlayingSettings.cardOnHome(context) }.collectAsStateWithLifecycle()
-    if (nowPlayingCard || com.nuvio.tv.youtube.OneTubeBackground.owns(shown?.song)) return
+    val isVisible = shown?.song != null && !nowPlayingCard && !com.nuvio.tv.youtube.OneTubeBackground.owns(shown.song)
+    DisposableEffect(isVisible) {
+        onVisibilityChanged(isVisible)
+        onDispose { if (isVisible) onVisibilityChanged(false) }
+    }
+    if (!isVisible || shown == null) return
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
@@ -61,6 +74,18 @@ fun BoxScope.HomeMusicPill(onOpenMusic: () -> Unit) {
                 val ok = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (releasing && ok && event.type == KeyEventType.KeyUp) releasing = false
                 false
+            }
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    val liveTvOpen = com.nuvio.tv.livetv.home.LiveTvHomeReveal.open.value
+                    if (liveTvOpen && focusManager.moveFocus(FocusDirection.Down)) return@onKeyEvent true
+                    val restored = runCatching {
+                        contentFocusRequester.requestFocus(FocusDirection.Enter)
+                    }.getOrDefault(false)
+                    if (restored) true else focusManager.moveFocus(FocusDirection.Down)
+                } else {
+                    false
+                }
             }
     ) {
         NowPlayingChip(

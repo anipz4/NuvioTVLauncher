@@ -47,14 +47,16 @@ fun BoxScope.LauncherHomeOverlays(
         }
     }
 
+    var musicPillVisible by remember { mutableStateOf(false) }
     if (!showHomeLoader && !com.nuvio.tv.mobile.rememberIsMobileView()) { // No top bar in the mobile view
         HomeTopBarHeader(
             onNotificationsClick = { showNotificationsDrawer = true },
             onSettingsClick = { settingsDrawerInApps = false; showSettingsDrawer = true },
+            hasBelowOverlay = musicPillVisible,
             modifier = Modifier.align(Alignment.TopEnd)
         )
     }
-    if (!showHomeLoader) HomeMusicPill(onOpenMusic)
+    if (!showHomeLoader) HomeMusicPill(onOpenMusic, onVisibilityChanged = { musicPillVisible = it })
     if (showSettingsDrawer) {
         HomeSettingsDrawer(
             onDismiss = { showSettingsDrawer = false; settingsDrawerInApps = false },
